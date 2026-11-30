@@ -1,0 +1,1859 @@
+/* 伪网页工坊 · 编辑器主体 */
+(function () {
+  const MD = (window.MD = window.MD || {});
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  let host = null;
+  let shadow = null;
+  let root = null;
+  let ready = false;
+  let scale = 1;
+  let zoomMode = 'fit';
+  let pageH = 720;
+  let selectedId = null;
+  let selectedRegion = null;
+  let showRegionMarks = true;
+  let editing = false;
+  let canvasRaf = null;
+
+  const undoStack = [];
+  const redoStack = [];
+
+  const state = () => MD.Store.get();
+  const activePage = () => {
+    const s = state();
+    return s.pages.find((p) => p.id === s.activePage) || s.pages[0];
+  };
+  const findNode = (id) => {
+    if (!id) return null;
+    const p = activePage();
+    return (p.nodes || []).find((n) => n.id === id) || null;
+  };
+  const nodeEl = (id) => (root ? root.querySelector('.md-node[data-node-id="' + id + '"]') : null);
+
+  function getRegions(node) {
+    const def = node ? MD.COMPONENTS[node.type] : null;
+    if (!def || !def.regions) return [];
+    return typeof def.regions === 'function' ? def.regions(node) : def.regions;
+  }
+
+  function regionEl(nodeId, regionKey) {
+    if (!root) return null;
+    return root.querySelector('.md-node[data-node-id="' + nodeId + '"] [data-region="' + regionKey + '"]');
+  }
+
+  /* ============ 启动 ============ */
+
+  function boot() {
+    MD.Store.load();
+    MD.Store.onSave(onSaveState);
+    onSaveState(MD.Store.canPersist() ? 'saved' : 'readonly');
+
+    buildPalette();
+    renderTabs();
+    bindTopbar();
+    bindTabs();
+    bindPalette();
+    bindInspector();
+    bindMenu();
+    bindPreview();
+    bindModalInputs();
+
+    initCanvas();
+    window.addEventListener('resize', onResize);
+    document.addEventListener('keydown', onKey);
+
+    window.addEventListener('error', (e) => crash(e.message || '未知错误'));
+
+    renderInspector();
+    updateBrand();
+    updateStatus();
+    updateHistoryButtons();
+    if (!MD.Store.canPersist()) {
+      setTimeout(function () {
+        toast('预览环境不能本地保存：请用「导出工程 JSON」备份，或双击 打开工坊.cmd 本地运行');
+      }, 800);
+    }
+    applyDeepLink();
+  }
+
+  function applyDeepLink() {
+    try {
+      const params = new URLSearchParams(location.search);
+      const page = params.get('page');
+      if (page) {
+        const s = state();
+        if (s.pages.some((p) => p.id === page)) {
+          s.activePage = page;
+          selectedId = null;
+          renderTabs();
+          renderCanvas();
+          renderInspector();
+          updateStatus();
+        }
+      }
+      if (params.get('preview')) setTimeout(openPreview, 700);
+    } catch (_) {}
+  }
+
+  /* ============ 画布 ============ */
+
+  function initCanvas() {
+    host = $('#stage');
+    if (!host) {
+      crash('找不到画布容器 #stage');
+      return;
+    }
+    shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML =
+      '<style>' + MD.PAGE_CSS + MD.EDITOR_CSS + '</style>' +
+      '<div id="md-root" class="md-page"></div>';
+    root = shadow.querySelector('#md-root');
+    host.__md = { shadow: shadow, root: root };
+    ready = true;
+    bindCanvas();
+    computeScale();
+    renderCanvas();
+  }
+
+  function bindCanvas() {
+    shadow.addEventListener('pointerdown', onCanvasDown, true);
+    shadow.addEventListener('dblclick', onCanvasDblClick, true);
+    shadow.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      try {
+        e.dataTransfer.dropEffect = 'copy';
+      } catch (_) {}
+    });
+    shadow.addEventListener('drop', onCanvasDrop, false);
+    shadow.addEventListener('load', onCanvasLoad, true);
+    shadow.addEventListener('click', onCanvasClick, false);
+    shadow.addEventListener('click', function (e) {
+      const a = e.target.closest && e.target.closest('a');
+      if (a) e.preventDefault();
+    });
+  }
+
+  function renderCanvas() {
+    if (!ready) return;
+    const s = state();
+    const p = activePage();
+    if (!p) return;
+    root.style.width = s.width + 'px';
+    root.style.background = p.background || '#f2f3f5';
+    root.innerHTML = MD.renderPage(p);
+    decoratePosts();
+    applyPostPanels();
+    applyRegionMarks();
+    highlightRegion();
+    requestAnimationFrame(reflow);
+    setTimeout(reflow, 180);
+  }
+
+  function decoratePosts() {
+    if (!root) return;
+    root.querySelectorAll('.md-node[data-type="post"]').forEach(function (el) {
+      if (el.querySelector('.md-post-tools')) return;
+      const tools = document.createElement('div');
+      tools.className = 'md-post-tools';
+      tools.innerHTML =
+        '<button type="button" data-post-add>+ 增加</button>' +
+        '<button type="button" class="del" data-post-del>删除</button>';
+      el.appendChild(tools);
+    });
+  }
+
+  function applyPostPanels() {
+    if (!root) return;
+    root.querySelectorAll('.md-node[data-type="post"]').forEach(function (el) {
+      const isSel = el.getAttribute('data-node-id') === selectedId;
+      el.querySelectorAll('[data-panel]').forEach(function (panel) {
+        panel.hidden = !(isSel && selectedRegion === panel.getAttribute('data-panel'));
+      });
+    });
+  }
+
+  function onCanvasClick(e) {
+    const add = e.target.closest ? e.target.closest('[data-post-add]') : null;
+    const del = e.target.closest ? e.target.closest('[data-post-del]') : null;
+    if (!add && !del) return;
+    const el = (add || del).closest('.md-node');
+    const node = el ? findNode(el.getAttribute('data-node-id')) : null;
+    if (!node) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (add) addPostAfter(node);
+    else deletePost(node);
+  }
+
+  function addPostAfter(node) {
+    const s = state();
+    const p = activePage();
+    const idx = p.nodes.indexOf(node);
+    if (idx < 0) return;
+    pushUndo(JSON.stringify(s));
+    const n = MD.makeNode(
+      'post',
+      node.x,
+      node.y + 0.5,
+      node.w,
+      {
+        avatar: MD.avatar('新', '#e9ecef', '#ced4da'),
+        name: '新用户',
+        time: '刚刚 · 来自 微界网页版',
+        content: '在这里写一条新帖子……',
+        image: '',
+        reposts: '0',
+        comments: '0',
+        likes: '0',
+        verified: false,
+        commentList: [],
+        repostList: [],
+      },
+      [],
+      {
+        regionActions: {
+          repost: [{ type: 'toggle', panel: 'repost' }],
+          comment: [{ type: 'toggle', panel: 'comment' }],
+        },
+      }
+    );
+    p.nodes.splice(idx + 1, 0, n);
+    MD.Store.saveSoon();
+    renderCanvas();
+    selectNode(n.id);
+    toast('已在下方新增帖子');
+  }
+
+  function deletePost(node) {
+    const s = state();
+    const p = activePage();
+    pushUndo(JSON.stringify(s));
+    p.nodes = p.nodes.filter(function (x) { return x.id !== node.id; });
+    if (selectedId === node.id) {
+      selectedId = null;
+      selectedRegion = null;
+    }
+    MD.Store.saveSoon();
+    renderCanvas();
+    renderInspector();
+    updateStatus();
+    toast('已删除帖子');
+  }
+
+  function reflow() {
+    if (!ready) return;
+    const s = state();
+    const p = activePage();
+    if (!p) return;
+    const flow = MD.computeFlow(p);
+    flow.forEach(function (group) {
+      let top = group.start;
+      group.ids.forEach(function (id) {
+        const node = findNode(id);
+        const el = nodeEl(id);
+        if (!node || !el) return;
+        node.y = Math.round(top);
+        el.style.top = node.y + 'px';
+        top += el.offsetHeight + group.gap;
+      });
+    });
+    let bottom = 0;
+    (p.nodes || []).forEach(function (n) {
+      const el = nodeEl(n.id);
+      bottom = Math.max(bottom, n.y + (el ? el.offsetHeight : 80));
+    });
+    pageH = Math.max(660, Math.round(bottom + 60));
+    root.style.minHeight = pageH + 'px';
+    host.style.width = s.width + 'px';
+    host.style.height = pageH + 'px';
+    host.style.transformOrigin = 'top left';
+    host.style.transform = 'scale(' + scale + ')';
+    const wrap = $('#stageWrap');
+    wrap.style.width = Math.round(s.width * scale) + 'px';
+    wrap.style.height = Math.round(pageH * scale) + 'px';
+    updateSelection();
+    updateStatus();
+  }
+
+  function measure() {
+    reflow();
+  }
+
+  function renderCanvasSoon() {
+    if (canvasRaf) cancelAnimationFrame(canvasRaf);
+    canvasRaf = requestAnimationFrame(function () {
+      canvasRaf = null;
+      renderCanvas();
+    });
+  }
+
+  function computeScale() {
+    const s = state();
+    const wb = $('#workbench');
+    const avail = Math.max(320, wb.clientWidth - 80);
+    if (zoomMode === 'fit') scale = Math.min(1, avail / s.width);
+    else scale = Number(zoomMode) || 1;
+    scale = clamp(scale, 0.3, 1.5);
+    return scale;
+  }
+
+  function onResize() {
+    computeScale();
+    measure();
+  }
+
+  /* ============ 选中层 ============ */
+
+  function selectNode(id, regionKey) {
+    selectedId = id || null;
+    selectedRegion = selectedId ? regionKey || null : null;
+    applyPostPanels();
+    updateSelection();
+    renderInspector();
+    updateStatus();
+    highlightRegion();
+    if (ready) requestAnimationFrame(reflow);
+  }
+
+  function updateSelection() {
+    const box = $('#selBox');
+    if (!box) return;
+    if (!ready || !selectedId) {
+      box.hidden = true;
+      return;
+    }
+    const node = findNode(selectedId);
+    const el = nodeEl(selectedId);
+    if (!node || !el) {
+      box.hidden = true;
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const f = $('#stageWrap').getBoundingClientRect();
+    box.hidden = false;
+    box.style.left = r.left - f.left + 'px';
+    box.style.top = r.top - f.top + 'px';
+    box.style.width = r.width + 'px';
+    box.style.height = r.height + 'px';
+    const def = MD.COMPONENTS[node.type];
+    $('#selLabel').textContent = def ? def.name : node.type;
+    const handle = $('#selHandle');
+    if (handle) handle.style.display = 'none';
+  }
+
+  function applyRegionMarks() {
+    if (!root) return;
+    root.querySelectorAll('[data-region]').forEach(function (el) {
+      el.classList.remove('md-region-mark');
+      if (!showRegionMarks) return;
+      const nodeEl = el.closest('.md-node');
+      const node = nodeEl ? findNode(nodeEl.getAttribute('data-node-id')) : null;
+      if (!node) return;
+      const key = el.getAttribute('data-region');
+      const acts = node.regionActions && node.regionActions[key];
+      if (acts && acts.length) el.classList.add('md-region-mark');
+    });
+  }
+
+  function highlightRegion() {
+    if (!root) return;
+    root.querySelectorAll('.md-region-active').forEach(function (el) {
+      el.classList.remove('md-region-active');
+    });
+    if (!selectedId || !selectedRegion) return;
+    const el = regionEl(selectedId, selectedRegion);
+    if (el) el.classList.add('md-region-active');
+  }
+
+  /* ============ 画布事件 ============ */
+
+  function onCanvasDown(e) {
+    if (e.button !== 0) return;
+    const t = e.target;
+    if (!t) return;
+    if (t.closest && t.closest('.md-post-tools')) return;
+    if (t.isContentEditable) return;
+    const el = t.closest ? t.closest('.md-node') : null;
+    if (!el) {
+      selectNode(null);
+      return;
+    }
+    const node = findNode(el.getAttribute('data-node-id'));
+    if (!node) return;
+    const panel = t.closest ? t.closest('[data-panel]') : null;
+    if (panel) {
+      selectNode(node.id, panel.getAttribute('data-panel'));
+      return;
+    }
+    const region = t.closest ? t.closest('[data-region]') : null;
+    selectNode(node.id, region ? region.getAttribute('data-region') : null);
+  }
+
+  function startMove(e, node, el) {
+    const before = JSON.stringify(state());
+    const sx = e.screenX;
+    const sy = e.screenY;
+    const ox = node.x;
+    const oy = node.y;
+    let moved = false;
+
+    const shield = document.createElement('div');
+    shield.className = 'drag-shield';
+    document.body.appendChild(shield);
+    document.body.classList.add('md-dragging');
+
+    function move(ev) {
+      const dx = (ev.screenX - sx) / scale;
+      const dy = (ev.screenY - sy) / scale;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+      moved = true;
+      node.x = Math.round(clamp(ox + dx, 0, Math.max(0, state().width - node.w)));
+      node.y = Math.max(0, Math.round(oy + dy));
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+      updateSelection();
+    }
+
+    function up() {
+      shield.remove();
+      document.body.classList.remove('md-dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (moved) {
+        pushUndo(before);
+        MD.Store.saveSoon();
+        renderInspector();
+        updateStatus();
+      }
+    }
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  function startResize(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const node = findNode(selectedId);
+    const el = node ? nodeEl(node.id) : null;
+    if (!node || !el) return;
+
+    const before = JSON.stringify(state());
+    const sx = e.clientX;
+    const w0 = node.w;
+    let changed = false;
+
+    const shield = document.createElement('div');
+    shield.className = 'drag-shield';
+    document.body.appendChild(shield);
+
+    function move(ev) {
+      const w = clamp(
+        Math.round(w0 + (ev.clientX - sx) / scale),
+        80,
+        Math.max(80, state().width - node.x)
+      );
+      if (w === node.w) return;
+      node.w = w;
+      changed = true;
+      el.style.width = w + 'px';
+      updateSelection();
+    }
+
+    function up() {
+      shield.remove();
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (changed) {
+        pushUndo(before);
+        MD.Store.saveSoon();
+        measure();
+        renderInspector();
+      }
+    }
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  function onCanvasLoad(e) {
+    if (e.target && e.target.tagName === 'IMG') {
+      requestAnimationFrame(measure);
+    }
+  }
+
+  function onCanvasDblClick(e) {
+    const t = e.target;
+    const img = t.closest ? t.closest('[data-img]') : null;
+    if (img) {
+      const el = img.closest('.md-node');
+      const node = el ? findNode(el.getAttribute('data-node-id')) : null;
+      if (node) {
+        const panel = t.closest('[data-panel]');
+        selectNode(node.id, panel ? panel.getAttribute('data-panel') : null);
+        pickImage(img.getAttribute('data-img'));
+      }
+      return;
+    }
+    const ed = t.closest ? t.closest('[data-edit]') : null;
+    if (!ed) return;
+    const el = ed.closest('.md-node');
+    const node = el ? findNode(el.getAttribute('data-node-id')) : null;
+    if (!node) return;
+    const panel = t.closest('[data-panel]');
+    selectNode(node.id, panel ? panel.getAttribute('data-panel') : null);
+    startInlineEdit(ed, node, ed.getAttribute('data-edit'));
+  }
+
+  function onCanvasDrop(e) {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    const targetImg = e.target.closest ? e.target.closest('[data-img]') : null;
+    const files = dt.files;
+    if (!files || !files.length) return;
+    const f = files[0];
+    if (!/^image\//.test(f.type)) return;
+    if (!targetImg) {
+      toast('位置已锁定：请把图片拖到已有图片上替换');
+      return;
+    }
+    readImage(f, function (data) {
+      const el = targetImg.closest('.md-node');
+      const node = el ? findNode(el.getAttribute('data-node-id')) : null;
+      if (!node) return;
+      pushUndo(JSON.stringify(state()));
+      MD.setPath(node.props, targetImg.getAttribute('data-img'), data);
+      MD.Store.saveSoon();
+      renderCanvas();
+      renderInspector();
+      toast('图片已替换');
+    });
+  }
+
+  /* ============ 文本内联编辑 ============ */
+
+  function startInlineEdit(el, node, path) {
+    if (editing) return;
+    editing = true;
+    const field = MD.fieldFor(node.type, path);
+    const multiline = field && field.type === 'textarea';
+    const before = el.innerText;
+    const snap = JSON.stringify(state());
+
+    el.setAttribute('contenteditable', 'true');
+    el.classList.add('md-editing');
+    el.focus();
+
+    try {
+      const d = el.ownerDocument;
+      const range = d.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = d.defaultView.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } catch (_) {}
+
+    let done = false;
+    function finish(save) {
+      if (done) return;
+      done = true;
+      editing = false;
+      el.removeAttribute('contenteditable');
+      el.classList.remove('md-editing');
+      if (save) {
+        let val = el.innerText.replace(/\u00a0/g, ' ');
+        if (!multiline) val = val.trim();
+        if (val !== before) {
+          pushUndo(snap);
+          MD.setPath(node.props, path, val);
+          MD.Store.saveSoon();
+          renderCanvas();
+          renderInspector();
+          return;
+        }
+      }
+      renderCanvas();
+    }
+
+    el.addEventListener('blur', function () { finish(true); }, { once: true });
+    el.addEventListener('keydown', function (ev) {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        el.innerText = before;
+        el.blur();
+      }
+      if (ev.key === 'Enter' && !multiline && !ev.shiftKey) {
+        ev.preventDefault();
+        el.blur();
+      }
+    });
+    el.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  }
+
+  /* ============ 图片 ============ */
+
+  function readImage(file, cb) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const max = 1600;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          const k = Math.min(1, max / Math.max(w, h));
+          w = Math.max(1, Math.round(w * k));
+          h = Math.max(1, Math.round(h * k));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0, w, h);
+          let out = c.toDataURL('image/webp', 0.86);
+          if (!out || out.indexOf('data:image/webp') !== 0) out = c.toDataURL('image/jpeg', 0.86);
+          cb(out);
+        } catch (err) {
+          cb(reader.result);
+        }
+      };
+      img.onerror = function () { cb(reader.result); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function pickImage(path) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.onchange = function () {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      readImage(f, function (data) {
+        pushUndo(JSON.stringify(state()));
+        MD.setPath(node.props, path, data);
+        MD.Store.saveSoon();
+        renderCanvas();
+        renderInspector();
+        toast('图片已更新');
+      });
+    };
+    inp.click();
+  }
+
+  function clearImage(path) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    pushUndo(JSON.stringify(state()));
+    const fallback = /(^|\.)avatar$/.test(path)
+      ? MD.avatar('?', '#eef0f3', '#d5d9df')
+      : '';
+    MD.setPath(node.props, path, fallback);
+    MD.Store.saveSoon();
+    renderCanvas();
+    renderInspector();
+  }
+
+  /* ============ 增删改组件 ============ */
+
+  function addComponent(type) {
+    const def = MD.COMPONENTS[type];
+    if (!def) return;
+    const s = state();
+    const p = activePage();
+    if (type === 'header' && p.nodes.some((n) => n.type === 'header')) {
+      toast('每页只能有一个顶栏');
+      return;
+    }
+    let x = 140;
+    let y = 80;
+    let w = 600;
+    if (type === 'header') {
+      x = 0;
+      y = 0;
+      w = s.width;
+    } else if (type === 'sideNav') {
+      x = 20;
+      w = 110;
+    } else if (type === 'trending' || type === 'peopleCard') {
+      x = 760;
+      w = 220;
+    }
+    pushUndo(JSON.stringify(s));
+    const node = MD.makeNode(type, x, y, w, {}, [], type === 'hotspot' ? { h: 56 } : null);
+    if (type === 'post') {
+      node.props.commentList = [];
+      node.props.repostList = [];
+      node.regionActions = {
+        repost: [{ type: 'toggle', panel: 'repost' }],
+        comment: [{ type: 'toggle', panel: 'comment' }],
+      };
+    }
+    let idx = p.nodes.length;
+    if (type === 'header') {
+      idx = 0;
+    } else if (type === 'post' && selectedId) {
+      const sel = findNode(selectedId);
+      if (sel && sel.type === 'post') idx = p.nodes.indexOf(sel) + 1;
+    } else {
+      const footerIdx = p.nodes.findIndex(function (n) {
+        return (
+          n.type === 'text' &&
+          n.x === 140 &&
+          n.w === 600 &&
+          String((n.props || {}).content || '').indexOf('让每一次发声') >= 0
+        );
+      });
+      if (footerIdx >= 0) idx = footerIdx;
+    }
+    p.nodes.splice(idx, 0, node);
+    MD.Store.saveSoon();
+    renderCanvas();
+    selectNode(node.id);
+    setTimeout(scrollToNode, 90);
+  }
+
+  function pageBottom() {
+    const p = activePage();
+    let b = 0;
+    (p.nodes || []).forEach(function (n) {
+      const el = nodeEl(n.id);
+      b = Math.max(b, n.y + (el ? el.offsetHeight : 90));
+    });
+    return b;
+  }
+
+  function addImageNode(data, x, y) {
+    const s = state();
+    const p = activePage();
+    pushUndo(JSON.stringify(s));
+    const node = MD.makeNode('image', Math.round(clamp(x - 180, 0, s.width - 360)), Math.round(Math.max(0, y - 20)), 360, {
+      src: data,
+      caption: '',
+    });
+    p.nodes.push(node);
+    MD.Store.saveSoon();
+    renderCanvas();
+    selectNode(node.id);
+  }
+
+  function deleteNode() {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const p = activePage();
+    const idx = p.nodes.indexOf(node);
+    if (idx < 0) return;
+    pushUndo(JSON.stringify(state()));
+    p.nodes.splice(idx, 1);
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveSoon();
+    renderCanvas();
+    renderInspector();
+    updateStatus();
+    toast('已删除组件');
+  }
+
+  function duplicateNode() {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const p = activePage();
+    pushUndo(JSON.stringify(state()));
+    const copy = JSON.parse(JSON.stringify(node));
+    copy.id = MD.uid('n');
+    copy.x += 24;
+    copy.y += 24;
+    p.nodes.push(copy);
+    selectedId = copy.id;
+    selectedRegion = null;
+    MD.Store.saveSoon();
+    renderCanvas();
+    renderInspector();
+    updateSelection();
+    toast('已复制组件');
+  }
+
+  function moveLayer(dir) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const p = activePage();
+    const i = p.nodes.indexOf(node);
+    const j = dir === 'up' ? i + 1 : i - 1;
+    if (j < 0 || j >= p.nodes.length) return;
+    pushUndo(JSON.stringify(state()));
+    p.nodes[i] = p.nodes[j];
+    p.nodes[j] = node;
+    MD.Store.saveSoon();
+    renderCanvas();
+    updateSelection();
+  }
+
+  /* ============ 页面 ============ */
+
+  function renderTabs() {
+    const s = state();
+    const host = $('#tabs');
+    host.innerHTML =
+      s.pages
+        .map(
+          (p) =>
+            '<button class="tab' + (p.id === s.activePage ? ' on' : '') + '" data-tab="' + p.id + '" title="双击重命名">' +
+            MD.esc(p.name) +
+            '</button>'
+        )
+        .join('') + '<button class="tab add" data-tab-add title="新建页面">+</button>';
+  }
+
+  function switchPage(id) {
+    const s = state();
+    if (!s.pages.some((p) => p.id === id)) return;
+    s.activePage = id;
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveSoon();
+    renderTabs();
+    renderInspector();
+    renderCanvas();
+    updateStatus();
+    const wb = $('#workbench');
+    if (wb) wb.scrollTop = 0;
+  }
+
+  function addPage() {
+    const s = state();
+    const id = 'p_' + Math.random().toString(36).slice(2, 7);
+    const page = {
+      id: id,
+      name: '新页面 ' + (s.pages.length + 1),
+      url: 'page/' + (s.pages.length + 1) + '.html',
+      background: '#f2f3f5',
+      nodes: [],
+    };
+    pushUndo(JSON.stringify(s));
+    page.nodes.push(MD.makeNode('header', 0, 0, s.width, {}));
+    page.nodes.push(
+      MD.makeNode('text', 140, 100, 520, {
+        content: '新页面。从左侧拖组件进来，或双击这里改字。',
+      })
+    );
+    s.pages.push(page);
+    s.activePage = id;
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveNow();
+    renderTabs();
+    renderInspector();
+    renderCanvas();
+    updateStatus();
+    toast('已新建页面');
+  }
+
+  function deletePage(id) {
+    const s = state();
+    if (s.pages.length <= 1) return;
+    const p = s.pages.find((x) => x.id === id);
+    if (!p) return;
+    if (!confirm('删除页面「' + p.name + '」？')) return;
+    pushUndo(JSON.stringify(s));
+    s.pages = s.pages.filter((x) => x.id !== id);
+    if (s.activePage === id) s.activePage = s.pages[0].id;
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveNow();
+    renderTabs();
+    renderInspector();
+    renderCanvas();
+    updateStatus();
+  }
+
+  function setPageWidth(value) {
+    const s = state();
+    const old = s.width;
+    const w = clamp(Math.round(Number(value) || old), 720, 1440);
+    if (w === old) return;
+    pushUndo(JSON.stringify(s));
+    s.width = w;
+    s.pages.forEach((p) => {
+      p.nodes.forEach((n) => {
+        if (n.type === 'header') {
+          n.x = 0;
+          n.w = w;
+        }
+      });
+    });
+    computeScale();
+    MD.Store.saveSoon();
+    renderCanvas();
+    renderInspector();
+    updateStatus();
+  }
+
+  /* ============ 撤销 ============ */
+
+  function pushUndo(snap) {
+    undoStack.push(snap);
+    if (undoStack.length > 60) undoStack.shift();
+    redoStack.length = 0;
+    updateHistoryButtons();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push(JSON.stringify(state()));
+    MD.Store.replace(JSON.parse(undoStack.pop()));
+    afterHistory();
+  }
+
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(JSON.stringify(state()));
+    MD.Store.replace(JSON.parse(redoStack.pop()));
+    afterHistory();
+  }
+
+  function afterHistory() {
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveNow();
+    renderTabs();
+    renderInspector();
+    renderCanvas();
+    updateHistoryButtons();
+    updateStatus();
+    updateBrand();
+  }
+
+  function updateHistoryButtons() {
+    const u = $('#btnUndo');
+    const r = $('#btnRedo');
+    if (u) u.disabled = undoStack.length === 0;
+    if (r) r.disabled = redoStack.length === 0;
+  }
+
+  /* ============ 属性面板 ============ */
+
+  function renderInspector() {
+    const host = $('#inspector');
+    if (!host) return;
+    const node = selectedId ? findNode(selectedId) : null;
+    host.innerHTML = node ? nodeInspectorHTML(node) : pageInspectorHTML();
+  }
+
+  function pageInspectorHTML() {
+    const s = state();
+    const p = activePage();
+    return (
+      '<div class="insp-section">' +
+      '<h4>项目</h4>' +
+      '<label class="fld"><span>项目名称</span><input type="text" data-proj="name" value="' + MD.esc(s.name) + '"></label>' +
+      '</div>' +
+      '<div class="insp-section">' +
+      '<h4>当前页面</h4>' +
+      '<label class="fld"><span>页面名称</span><input type="text" data-page="name" value="' + MD.esc(p.name) + '"></label>' +
+      '<label class="fld"><span>页面地址</span><input type="text" data-page="url" value="' + MD.esc(p.url || '') + '"></label>' +
+      '<label class="fld"><span>背景色</span><input type="color" data-page="background" value="' + MD.esc(p.background || '#f2f3f5') + '"></label>' +
+      '<p class="hint">设计宽度 1000px 已锁定；页面高度随内容自动增长。</p>' +
+      '</div>' +
+      '<div class="insp-section">' +
+      '<h4>页面列表</h4>' +
+      '<div class="page-list">' +
+      s.pages
+        .map(
+          (x) =>
+            '<div class="page-row' + (x.id === s.activePage ? ' on' : '') + '">' +
+            '<button class="page-open" data-page-switch="' + x.id + '">' + MD.esc(x.name) + '</button>' +
+            '<button class="mini" data-page-del="' + x.id + '" ' + (s.pages.length <= 1 ? 'disabled' : '') + '>删除</button>' +
+            '</div>'
+        )
+        .join('') +
+      '</div>' +
+      '<button class="add-btn" data-page-add>+ 新建页面</button>' +
+      '</div>' +
+      '<div class="insp-section">' +
+      '<h4>搜索关键词</h4>' +
+      '<p class="hint">玩家在搜索框输入这些词时，跳到对应页面。</p>' +
+      ((s.searchKeywords || []).length
+        ? s.searchKeywords
+            .map(function (k, i) {
+              return (
+                '<div class="kw-row">' +
+                '<input type="text" data-kw="keys" data-kw-index="' + i + '" value="' +
+                MD.esc((k.keys || []).join(' / ')) + '" placeholder="关键词，用 / 分隔">' +
+                '<select data-kw="page" data-kw-index="' + i + '">' +
+                s.pages
+                  .map(function (p) {
+                    return '<option value="' + p.id + '"' + (k.page === p.id ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
+                  })
+                  .join('') +
+                '</select>' +
+                '<button class="mini danger" data-kw-del="' + i + '">×</button>' +
+                '</div>'
+              );
+            })
+            .join('')
+        : '<div class="empty">还没有关键词</div>') +
+      '<button class="add-btn" data-kw-add>+ 添加关键词</button>' +
+      '</div>' +
+      '<div class="insp-section tips">' +
+      '<p>· 组件位置和宽度已锁定</p>' +
+      '<p>· 双击文字直接改，双击图片换图</p>' +
+      '<p>· 帖子卡悬停可增加 / 删除</p>' +
+      '</div>'
+    );
+  }
+
+  function nodeInspectorHTML(node) {
+    const def = MD.COMPONENTS[node.type];
+    if (!def) return '<div class="insp-section">未知组件</div>';
+    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(node.props, f.key), f.key)).join('');
+    const regions = getRegions(node);
+    const interaction = regions.length
+      ? regionsHTML(node, regions)
+      : node.type === 'hotspot'
+        ? actionsHTML(node, null)
+        : '<div class="insp-section"><h4>交互</h4><div class="empty">该组件没有红框交互区域，玩家点击不会触发动作。</div></div>';
+    return (
+      '<div class="insp-head">' +
+      '<div class="insp-title"><b>' + MD.esc(def.name) + '</b><small>' + MD.esc(node.id) + '</small></div>' +
+      '<button class="mini danger" data-node-del title="删除组件">删除</button>' +
+      '</div>' +
+      '<div class="insp-section">' +
+      '<h4>布局</h4>' +
+      '<p class="hint">位置与宽度已锁定；高度随文字、图片和展开列表自动调整。</p>' +
+      '<div class="row-btns"><button class="mini" id="focusNode">在画布中定位</button></div>' +
+      '</div>' +
+      '<div class="insp-section"><h4>内容</h4>' + fields + '</div>' +
+      interaction
+    );
+  }
+
+  function regionsHTML(node, regions) {
+    return (
+      '<div class="insp-section">' +
+      '<h4>红框交互区域 <span class="h4-sub">只有配置了动作的区域，玩家才能点击</span></h4>' +
+      regions
+        .map(function (r) {
+          const acts = (node.regionActions && node.regionActions[r.key]) || [];
+          const open = selectedRegion === r.key;
+          return (
+            '<div class="region-card' + (open ? ' open' : '') + '">' +
+            '<div class="region-head" data-region-toggle="' + MD.esc(r.key) + '">' +
+            '<span class="region-dot"></span>' +
+            '<b>' + MD.esc(r.label) + '</b>' +
+            '<span class="region-count">' + (acts.length ? acts.length + ' 个动作' : '未配置') + '</span>' +
+            '<button class="mini" data-region-locate="' + MD.esc(r.key) + '">定位</button>' +
+            '</div>' +
+            (open ? '<div class="region-body">' + actionsHTML(node, r.key) + '</div>' : '') +
+            '</div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+
+  function controlHTML(field, value, path) {
+    const label = MD.esc(field.label || field.key);
+    if (field.type === 'textarea') {
+      return (
+        '<label class="fld"><span>' + label + '</span><textarea data-path="' + path + '" rows="3">' +
+        MD.esc(value || '') +
+        '</textarea></label>'
+      );
+    }
+    if (field.type === 'number') {
+      return (
+        '<label class="fld"><span>' + label + '</span><input type="number" data-path="' + path + '" value="' +
+        (Number.isFinite(Number(value)) ? Number(value) : 0) + '"></label>'
+      );
+    }
+    if (field.type === 'color') {
+      return (
+        '<label class="fld"><span>' + label + '</span><input type="color" data-path="' + path + '" value="' +
+        MD.esc(value || '#1f2329') + '"></label>'
+      );
+    }
+    if (field.type === 'checkbox') {
+      return (
+        '<label class="fld check"><input type="checkbox" data-path="' + path + '"' + (value ? ' checked' : '') +
+        '><span>' + label + '</span></label>'
+      );
+    }
+    if (field.type === 'select') {
+      return (
+        '<label class="fld"><span>' + label + '</span><select data-path="' + path + '">' +
+        (field.options || [])
+          .map((o) => '<option value="' + MD.esc(o.value) + '"' + (o.value === value ? ' selected' : '') + '>' + MD.esc(o.label) + '</option>')
+          .join('') +
+        '</select></label>'
+      );
+    }
+    if (field.type === 'image') {
+      const src = value || '';
+      return (
+        '<div class="fld"><span>' + label + '</span><div class="img-field">' +
+        (src ? '<img src="' + MD.esc(src) + '" alt="">' : '<div class="img-empty">无图片</div>') +
+        '<div class="img-btns"><button class="mini" data-pick="' + path + '">更换</button>' +
+        '<button class="mini" data-clear="' + path + '">清除</button></div>' +
+        '</div></div>'
+      );
+    }
+    if (field.type === 'list') {
+      return listHTML(field, value || [], path);
+    }
+    return (
+      '<label class="fld"><span>' + label + '</span><input type="text" data-path="' + path + '" value="' +
+      MD.esc(value == null ? '' : value) + '"></label>'
+    );
+  }
+
+  function listHTML(field, items, path) {
+    const rows = items
+      .map((item, i) => {
+        const base = path + '.' + i;
+        return (
+          '<div class="list-item">' +
+          '<div class="list-item-head"><b>' + (i + 1) + '</b><span class="li-actions">' +
+          '<button class="mini" data-list-up="' + base + '">↑</button>' +
+          '<button class="mini" data-list-down="' + base + '">↓</button>' +
+          '<button class="mini danger" data-list-del="' + base + '">删除</button>' +
+          '</span></div>' +
+          (field.itemFields || []).map((f) => controlHTML(f, item[f.key], base + '.' + f.key)).join('') +
+          '</div>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="list-field">' +
+      '<div class="list-label">' + MD.esc(field.label) + '<span>' + items.length + ' 条</span></div>' +
+      rows +
+      '<button class="add-btn" data-list-add="' + path + '">+ 添加一条</button>' +
+      '</div>'
+    );
+  }
+
+  function getActionList(node, regionKey, create) {
+    if (!regionKey) {
+      if (!node.actions && create) node.actions = [];
+      return node.actions || [];
+    }
+    if (!node.regionActions && create) node.regionActions = {};
+    const map = node.regionActions || {};
+    if (!map[regionKey] && create) map[regionKey] = [];
+    return map[regionKey] || [];
+  }
+
+  function actionsHTML(node, regionKey) {
+    const acts = getActionList(node, regionKey, false);
+    const attr = regionKey ? ' data-act-region="' + MD.esc(regionKey) + '"' : '';
+    const typeOptions =
+      '<option value="goto">跳转页面</option>' +
+      '<option value="toast">弹出提示</option>' +
+      '<option value="setVar">设置变量</option>' +
+      '<option value="search">打开搜索</option>' +
+      '<option value="lightbox">图片放大</option>' +
+      '<option value="toggle">展开/收起列表</option>';
+    const rows = acts.length
+      ? acts
+          .map(function (a, i) {
+            let params = '';
+            if (a.type === 'goto') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                state()
+                  .pages.map(function (p) {
+                    return '<option value="' + p.id + '"' + (a.page === p.id ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
+                  })
+                  .join('') +
+                '</select>';
+            } else if (a.type === 'toast') {
+              params =
+                '<input type="text" data-act-field="text" data-act-index="' + i + '"' + attr +
+                ' value="' + MD.esc(a.text || '') + '" placeholder="提示文案">';
+            } else if (a.type === 'setVar') {
+              params =
+                '<input type="text" data-act-field="name" data-act-index="' + i + '"' + attr +
+                ' value="' + MD.esc(a.name || '') + '" placeholder="变量名">' +
+                '<input type="text" data-act-field="value" data-act-index="' + i + '"' + attr +
+                ' value="' + MD.esc(a.value || '') + '" placeholder="值">';
+            } else if (a.type === 'search') {
+              params =
+                '<select data-act-field="scope" data-act-index="' + i + '"' + attr + '>' +
+                '<option value="all"' + (a.scope !== 'mine' ? ' selected' : '') + '>全站搜索</option>' +
+                '<option value="mine"' + (a.scope === 'mine' ? ' selected' : '') + '>搜索我的微博</option>' +
+                '</select>';
+            } else if (a.type === 'lightbox') {
+              params = '<span class="act-hint">点击后放大该区域图片</span>';
+            } else if (a.type === 'toggle') {
+              params =
+                '<select data-act-field="panel" data-act-index="' + i + '"' + attr + '>' +
+                '<option value="repost"' + (a.panel === 'repost' ? ' selected' : '') + '>转发列表</option>' +
+                '<option value="comment"' + (a.panel !== 'repost' ? ' selected' : '') + '>评论列表</option>' +
+                '</select>';
+            }
+            return (
+              '<div class="act-row">' +
+              '<select class="act-type" data-act-type="' + i + '"' + attr + '>' +
+              typeOptions.replace('value="' + a.type + '"', 'value="' + a.type + '" selected') +
+              '</select>' +
+              params +
+              '<button class="mini danger" data-act-del="' + i + '"' + attr + ' title="删除动作">×</button>' +
+              '</div>'
+            );
+          })
+          .join('')
+      : '<div class="empty">还没有动作</div>';
+    const add = '<button class="add-btn" data-act-add' + attr + '>+ 添加动作</button>';
+    if (regionKey) return '<div class="act-list">' + rows + add + '</div>';
+    return '<div class="insp-section"><h4>交互 <span class="h4-sub">点击时</span></h4>' + rows + add + '</div>';
+  }
+
+  /* ============ 属性面板事件 ============ */
+
+  function bindInspector() {
+    const host = $('#inspector');
+    host.addEventListener('focusin', function (e) {
+      const t = e.target;
+      if (t.matches('input,textarea,select')) {
+        t._snap = JSON.stringify(state());
+        t._dirty = false;
+      }
+    });
+    host.addEventListener('input', onInspectorInput);
+    host.addEventListener('change', onInspectorChange);
+    host.addEventListener('click', onInspectorClick);
+  }
+
+  function ensureChange(el) {
+    if (!el._dirty) {
+      pushUndo(el._snap || JSON.stringify(state()));
+      el._dirty = true;
+    }
+  }
+
+  function onInspectorInput(e) {
+    const t = e.target;
+    if (!t.matches) return;
+    if (t.matches('[data-page="width"]')) return;
+    handleInspectorField(t);
+  }
+
+  function onInspectorChange(e) {
+    const t = e.target;
+    if (!t.matches) return;
+    handleInspectorField(t);
+  }
+
+  function handleInspectorField(t) {
+    if (t.matches('[data-path]')) return setProp(t);
+    if (t.matches('[data-geom]')) return setGeom(t);
+    if (t.matches('[data-proj]')) return setProj(t);
+    if (t.matches('[data-page]')) return setPageField(t);
+    if (t.matches('[data-act-field]')) return setActField(t);
+    if (t.matches('[data-act-type]')) return setActType(t);
+    if (t.matches('[data-kw]')) return setKeyword(t);
+  }
+
+  function setProp(t) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    ensureChange(t);
+    let v = t.value;
+    if (t.type === 'checkbox') v = t.checked;
+    else if (t.type === 'number') v = Number(t.value);
+    MD.setPath(node.props, t.getAttribute('data-path'), v);
+    MD.Store.saveSoon();
+    renderCanvasSoon();
+  }
+
+  function setGeom(t) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const s = state();
+    ensureChange(t);
+    const v = Number(t.value) || 0;
+    const kind = t.getAttribute('data-geom');
+    if (kind === 'x') node.x = Math.round(clamp(v, 0, Math.max(0, s.width - node.w)));
+    else if (kind === 'y') node.y = Math.max(0, Math.round(v));
+    else if (kind === 'w') node.w = Math.round(clamp(v, 80, Math.max(80, s.width - node.x)));
+    const el = nodeEl(node.id);
+    if (el) {
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+      el.style.width = node.w + 'px';
+    }
+    MD.Store.saveSoon();
+    measure();
+  }
+
+  function setProj(t) {
+    ensureChange(t);
+    state().name = t.value;
+    updateBrand();
+    MD.Store.saveSoon();
+  }
+
+  function setPageField(t) {
+    const s = state();
+    const p = activePage();
+    const key = t.getAttribute('data-page');
+    if (key === 'width') {
+      setPageWidth(t.value);
+      return;
+    }
+    ensureChange(t);
+    if (key === 'background') {
+      p.background = t.value;
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      return;
+    }
+    p[key] = t.value;
+    if (key === 'name') renderTabs();
+    MD.Store.saveSoon();
+  }
+
+  function setActField(t) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const regionKey = t.getAttribute('data-act-region') || null;
+    const list = getActionList(node, regionKey, false);
+    const i = Number(t.getAttribute('data-act-index'));
+    if (!list[i]) return;
+    ensureChange(t);
+    list[i][t.getAttribute('data-act-field')] = t.value;
+    MD.Store.saveSoon();
+  }
+
+  function setActType(t) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const regionKey = t.getAttribute('data-act-region') || null;
+    const list = getActionList(node, regionKey, true);
+    const i = Number(t.getAttribute('data-act-type'));
+    ensureChange(t);
+    list[i] = defaultAction(t.value);
+    MD.Store.saveSoon();
+    renderInspector();
+  }
+
+  function defaultAction(type) {
+    if (type === 'goto') return { type: 'goto', page: state().pages[0].id };
+    if (type === 'toast') return { type: 'toast', text: '你发现了什么……' };
+    if (type === 'search') return { type: 'search', scope: 'all' };
+    if (type === 'lightbox') return { type: 'lightbox' };
+    if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
+    return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };
+  }
+
+  function onInspectorClick(e) {
+    const t = e.target.closest(
+      '[data-region-locate],[data-region-toggle],[data-kw-add],[data-kw-del],[data-node-del],[data-dup],[data-layer],[data-act-add],[data-act-del],[data-list-add],[data-list-del],[data-list-up],[data-list-down],[data-pick],[data-clear],[data-page-switch],[data-page-del],[data-page-add],#focusNode'
+    );
+    if (!t) return;
+    if (t.id === 'focusNode') return scrollToNode();
+    if (t.hasAttribute('data-region-locate')) return locateRegion(t.getAttribute('data-region-locate'));
+    if (t.hasAttribute('data-region-toggle')) return toggleRegion(t.getAttribute('data-region-toggle'));
+    if (t.hasAttribute('data-kw-add')) return addKeyword();
+    if (t.hasAttribute('data-kw-del')) return delKeyword(Number(t.getAttribute('data-kw-del')));
+    if (t.hasAttribute('data-node-del')) return deleteNode();
+    if (t.hasAttribute('data-dup')) return duplicateNode();
+    if (t.hasAttribute('data-layer')) return moveLayer(t.getAttribute('data-layer'));
+    if (t.hasAttribute('data-act-add')) return addAction(t.getAttribute('data-act-region') || null);
+    if (t.hasAttribute('data-act-del')) return delAction(Number(t.getAttribute('data-act-del')), t.getAttribute('data-act-region') || null);
+    if (t.hasAttribute('data-list-add')) return addListItem(t.getAttribute('data-list-add'));
+    if (t.hasAttribute('data-list-del')) return delListItem(t.getAttribute('data-list-del'));
+    if (t.hasAttribute('data-list-up')) return moveListItem(t.getAttribute('data-list-up'), -1);
+    if (t.hasAttribute('data-list-down')) return moveListItem(t.getAttribute('data-list-down'), 1);
+    if (t.hasAttribute('data-pick')) return pickImage(t.getAttribute('data-pick'));
+    if (t.hasAttribute('data-clear')) return clearImage(t.getAttribute('data-clear'));
+    if (t.hasAttribute('data-page-switch')) return switchPage(t.getAttribute('data-page-switch'));
+    if (t.hasAttribute('data-page-del')) return deletePage(t.getAttribute('data-page-del'));
+    if (t.hasAttribute('data-page-add')) return addPage();
+  }
+
+  function addAction(regionKey) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    pushUndo(JSON.stringify(state()));
+    const list = getActionList(node, regionKey, true);
+    list.push(defaultAction('toast'));
+    MD.Store.saveSoon();
+    renderInspector();
+  }
+
+  function delAction(i, regionKey) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const list = getActionList(node, regionKey, false);
+    if (!list[i]) return;
+    pushUndo(JSON.stringify(state()));
+    list.splice(i, 1);
+    MD.Store.saveSoon();
+    renderInspector();
+  }
+
+  function toggleRegion(key) {
+    selectedRegion = selectedRegion === key ? null : key;
+    applyPostPanels();
+    renderInspector();
+    highlightRegion();
+    if (selectedRegion) scrollToRegion(key);
+    requestAnimationFrame(reflow);
+  }
+
+  function locateRegion(key) {
+    selectedRegion = key;
+    applyPostPanels();
+    renderInspector();
+    highlightRegion();
+    scrollToRegion(key);
+    requestAnimationFrame(reflow);
+  }
+
+  function scrollToRegion(key) {
+    if (!selectedId) return;
+    const el = regionEl(selectedId, key);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const wb = $('#workbench');
+    const wr = wb.getBoundingClientRect();
+    if (r.top < wr.top + 20 || r.bottom > wr.bottom - 20) {
+      wb.scrollTop += r.top - wr.top - 100;
+    }
+  }
+
+  function addKeyword() {
+    const s = state();
+    pushUndo(JSON.stringify(s));
+    s.searchKeywords = s.searchKeywords || [];
+    s.searchKeywords.push({ keys: ['新关键词'], page: s.pages[0].id, label: '' });
+    MD.Store.saveSoon();
+    renderInspector();
+  }
+
+  function delKeyword(i) {
+    const s = state();
+    if (!s.searchKeywords || !s.searchKeywords[i]) return;
+    pushUndo(JSON.stringify(s));
+    s.searchKeywords.splice(i, 1);
+    MD.Store.saveSoon();
+    renderInspector();
+  }
+
+  function setKeyword(t) {
+    const s = state();
+    const i = Number(t.getAttribute('data-kw-index'));
+    const row = (s.searchKeywords || [])[i];
+    if (!row) return;
+    ensureChange(t);
+    if (t.getAttribute('data-kw') === 'keys') {
+      row.keys = t.value
+        .split(/[|/、,，]/)
+        .map(function (x) { return x.trim(); })
+        .filter(Boolean);
+    } else {
+      row.page = t.value;
+    }
+    MD.Store.saveSoon();
+  }
+
+  function addListItem(path) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const def = MD.COMPONENTS[node.type];
+    const field = (def.fields || []).find((f) => f.key === path);
+    if (!field) return;
+    pushUndo(JSON.stringify(state()));
+    const list = node.props[path] || (node.props[path] = []);
+    list.push(JSON.parse(JSON.stringify(field.itemDefaults || {})));
+    MD.Store.saveSoon();
+    renderInspector();
+    renderCanvas();
+  }
+
+  function delListItem(path) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const parts = path.split('.');
+    const key = parts[0];
+    const idx = Number(parts[1]);
+    const list = node.props[key];
+    if (!Array.isArray(list)) return;
+    pushUndo(JSON.stringify(state()));
+    list.splice(idx, 1);
+    MD.Store.saveSoon();
+    renderInspector();
+    renderCanvas();
+  }
+
+  function moveListItem(path, dir) {
+    const node = findNode(selectedId);
+    if (!node) return;
+    const parts = path.split('.');
+    const key = parts[0];
+    const idx = Number(parts[1]);
+    const list = node.props[key];
+    if (!Array.isArray(list)) return;
+    const j = idx + dir;
+    if (j < 0 || j >= list.length) return;
+    pushUndo(JSON.stringify(state()));
+    const tmp = list[idx];
+    list[idx] = list[j];
+    list[j] = tmp;
+    MD.Store.saveSoon();
+    renderInspector();
+    renderCanvas();
+  }
+
+  function scrollToNode() {
+    const el = nodeEl(selectedId);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const wb = $('#workbench');
+    const wr = wb.getBoundingClientRect();
+    if (r.top < wr.top + 20 || r.bottom > wr.bottom - 20) {
+      wb.scrollTop += r.top - wr.top - 80;
+    }
+  }
+
+  /* ============ 顶部 / 菜单 / 预览 / 导入导出 ============ */
+
+  function bindTopbar() {
+    $('#btnUndo').addEventListener('click', undo);
+    $('#btnRedo').addEventListener('click', redo);
+    $('#btnPreview').addEventListener('click', openPreview);
+    $('#btnExport').addEventListener('click', exportGame);
+    const marksBtn = $('#btnMarks');
+    if (marksBtn) {
+      marksBtn.addEventListener('click', function () {
+        showRegionMarks = !showRegionMarks;
+        marksBtn.classList.toggle('on', showRegionMarks);
+        applyRegionMarks();
+      });
+    }
+    $('#btnMenu').addEventListener('click', function (e) {
+      e.stopPropagation();
+      const m = $('#menu');
+      m.hidden = !m.hidden;
+    });
+    $('#zoomSel').addEventListener('change', function () {
+      zoomMode = this.value;
+      computeScale();
+      measure();
+    });
+    $('#palSearch').addEventListener('input', function () {
+      const q = this.value.trim().toLowerCase();
+      $$('.pal-item').forEach((el) => {
+        const hit = !q || el.textContent.toLowerCase().indexOf(q) >= 0;
+        el.style.display = hit ? '' : 'none';
+      });
+      $$('.pal-group').forEach((g) => {
+        const any = $$('.pal-item', g).some((el) => el.style.display !== 'none');
+        if (q && any) {
+          g.classList.remove('collapsed');
+          const c = g.querySelector('.pal-caret');
+          if (c) c.textContent = '▼';
+        }
+      });
+    });
+  }
+
+  function bindTabs() {
+    const tabs = $('#tabs');
+    tabs.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (b) return switchPage(b.getAttribute('data-tab'));
+      if (e.target.closest('[data-tab-add]')) addPage();
+    });
+    tabs.addEventListener('dblclick', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      const s = state();
+      const p = s.pages.find((x) => x.id === b.getAttribute('data-tab'));
+      if (!p) return;
+      const name = prompt('页面名称', p.name);
+      if (name && name.trim()) {
+        pushUndo(JSON.stringify(s));
+        p.name = name.trim();
+        MD.Store.saveSoon();
+        renderTabs();
+        renderInspector();
+      }
+    });
+  }
+
+  function buildPalette() {
+    const host = $('#palList');
+    host.innerHTML = MD.GROUPS.map(function (g) {
+      const items = g.types
+        .map(function (t) {
+          const d = MD.COMPONENTS[t];
+          if (!d) return '';
+          return (
+            '<div class="pal-item" data-pal="' + t + '" title="单击添加到页面">' +
+            '<span class="pal-ico">' + d.icon + '</span>' +
+            '<span class="pal-name">' + MD.esc(d.name) + '</span></div>'
+          );
+        })
+        .join('');
+      return (
+        '<div class="pal-group" data-group="' + MD.esc(g.name) + '">' +
+        '<div class="pal-group-title" data-group-toggle="' + MD.esc(g.name) + '">' +
+        '<span class="pal-caret">▼</span><span>' + MD.esc(g.name) + '</span>' +
+        '<em>' + g.types.length + '</em></div>' +
+        '<div class="pal-group-body">' + items + '</div></div>'
+      );
+    }).join('');
+  }
+
+  function bindPalette() {
+    const host = $('#palList');
+    host.addEventListener('click', function (e) {
+      const title = e.target.closest('[data-group-toggle]');
+      if (title) {
+        const group = title.closest('.pal-group');
+        group.classList.toggle('collapsed');
+        const caret = title.querySelector('.pal-caret');
+        if (caret) caret.textContent = group.classList.contains('collapsed') ? '▶' : '▼';
+        return;
+      }
+      const item = e.target.closest('[data-pal]');
+      if (!item) return;
+      const type = item.getAttribute('data-pal');
+      const def = MD.COMPONENTS[type];
+      if (!def) return;
+      addComponent(type);
+      toast('已添加：' + def.name);
+    });
+  }
+
+  function bindMenu() {
+    const menu = $('#menu');
+    menu.addEventListener('click', function (e) {
+      const item = e.target.closest('[data-menu]');
+      if (!item) return;
+      menu.hidden = true;
+      menuAction(item.getAttribute('data-menu'));
+    });
+    document.addEventListener('click', function (e) {
+      if (!menu.hidden && !e.target.closest('#menu') && !e.target.closest('#btnMenu')) menu.hidden = true;
+    });
+  }
+
+  function menuAction(name) {
+    if (name === 'exportProject') return exportProject();
+    if (name === 'importProject') return $('#projPick').click();
+    if (name === 'reset') {
+      if (!confirm('重置为示例工程？当前未导出的修改会丢失。')) return;
+      MD.Store.reset();
+      undoStack.length = 0;
+      redoStack.length = 0;
+      selectedId = null;
+      afterHistory();
+      toast('已重置为示例工程');
+      return;
+    }
+    if (name === 'clearLocal') {
+      if (!confirm('清除浏览器里的本地保存？建议先导出工程。')) return;
+      try {
+        localStorage.removeItem(MD.Store.key);
+      } catch (_) {}
+      MD.Store.reset();
+      undoStack.length = 0;
+      redoStack.length = 0;
+      selectedId = null;
+      afterHistory();
+      toast('本地缓存已清除');
+    }
+  }
+
+  function exportGame() {
+    const s = state();
+    const html = MD.Exporter.buildGameHTML(s, s.pages[0].id);
+    MD.Exporter.download(MD.Exporter.safeName(s.name) + '.html', html, 'text/html;charset=utf-8');
+    toast('已导出单文件游戏 HTML');
+  }
+
+  function exportProject() {
+    const s = state();
+    MD.Exporter.download(
+      MD.Exporter.safeName(s.name) + '.mdproj.json',
+      JSON.stringify(s, null, 2),
+      'application/json;charset=utf-8'
+    );
+    toast('已导出工程 JSON');
+  }
+
+  function bindModalInputs() {
+    $('#projPick').addEventListener('change', function () {
+      const f = this.files && this.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const s = JSON.parse(reader.result);
+          if (!s || !Array.isArray(s.pages) || !s.pages.length || !s.width) throw new Error('不是有效的工程文件');
+          if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
+          MD.Store.replace(s);
+          undoStack.length = 0;
+          redoStack.length = 0;
+          selectedId = null;
+          afterHistory();
+          toast('工程已导入');
+        } catch (err) {
+          toast('导入失败：' + err.message);
+        }
+      };
+      reader.readAsText(f);
+      this.value = '';
+    });
+  }
+
+  function bindPreview() {
+    $('#pvClose').addEventListener('click', closePreview);
+    $('#pvNew').addEventListener('click', function () {
+      const s = state();
+      const html = MD.Exporter.buildGameHTML(s, s.activePage);
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      const w = window.open(url, '_blank');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      if (!w) toast('浏览器拦截了新标签，请允许弹窗');
+    });
+    $('#previewOverlay').addEventListener('click', function (e) {
+      if (e.target === this) closePreview();
+    });
+  }
+
+  function openPreview() {
+    const s = state();
+    const html = MD.Exporter.buildGameHTML(s, s.activePage);
+    $('#pvFrame').srcdoc = html;
+    $('#previewOverlay').hidden = false;
+  }
+
+  function closePreview() {
+    $('#previewOverlay').hidden = true;
+    $('#pvFrame').srcdoc = '';
+  }
+
+  /* ============ 状态 / 提示 ============ */
+
+  function onSaveState(status, err) {
+    const el = $('#saveState');
+    if (!el) return;
+    if (status === 'readonly') {
+      el.textContent = '预览模式 · 不保存';
+      el.className = 'save-state readonly';
+      return;
+    }
+    if (status === 'saving') {
+      el.textContent = '保存中…';
+      el.className = 'save-state saving';
+    } else if (status === 'saved') {
+      el.textContent = '已保存';
+      el.className = 'save-state';
+    } else {
+      el.textContent = '本地保存失败';
+      el.className = 'save-state error';
+      if (err) toast('本地保存失败（图片可能太大），请导出工程 JSON');
+    }
+  }
+
+  function updateBrand() {
+    const el = $('#projName');
+    if (el) el.textContent = state().name;
+  }
+
+  function updateStatus() {
+    const s = state();
+    const p = activePage();
+    const left = $('#statusLeft');
+    if (left) left.textContent = s.name + ' · ' + s.pages.length + ' 页 · ' + (p ? p.nodes.length : 0) + ' 个组件';
+    const right = $('#statusRight');
+    if (right) {
+      const node = selectedId ? findNode(selectedId) : null;
+      const def = node ? MD.COMPONENTS[node.type] : null;
+      const regions = node ? getRegions(node) : [];
+      const reg = selectedRegion ? regions.find(function (r) { return r.key === selectedRegion; }) : null;
+      if (reg) {
+        right.textContent = '已选中红框：' + reg.label + ' · 只有配置了动作的区域玩家才能点';
+      } else {
+        right.textContent = node
+          ? '已选中 ' + (def ? def.name : node.type) + ' · 双击文字改字 · Delete 删除'
+          : '单击组件添加 · 双击文字改字 · Ctrl+Z 撤销 · 点「试玩」看效果';
+      }
+    }
+  }
+
+  function toast(msg) {
+    const host = $('#toastHost');
+    if (!host) return;
+    const d = document.createElement('div');
+    d.className = 'toast';
+    d.textContent = msg;
+    host.appendChild(d);
+    setTimeout(function () {
+      d.classList.add('out');
+      setTimeout(function () { d.remove(); }, 280);
+    }, 2400);
+  }
+
+  function crash(msg) {
+    const el = $('#crash');
+    if (!el) return;
+    el.hidden = false;
+    el.textContent = '脚本错误：' + msg;
+  }
+
+  /* ============ 键盘 ============ */
+
+  function onKey(e) {
+    const path = e.composedPath ? e.composedPath() : [];
+    const t = (path && path[0]) || e.target || {};
+    const tag = (t.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
+    const meta = e.ctrlKey || e.metaKey;
+
+    if (typing) return;
+
+    if (meta && e.key && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (meta && e.key && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redo();
+      return;
+    }
+
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (selectedId) {
+        e.preventDefault();
+        deleteNode();
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      selectNode(null);
+      return;
+    }
+  }
+
+  /* ============ 启动 ============ */
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

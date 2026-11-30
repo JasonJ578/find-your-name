@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>网页工坊 · 微界 Demo</title>
+  <script>
+    (function () {
+      window.__bootErrors = [];
+      window.addEventListener('error', function (e) {
+        window.__bootErrors.push((e.message || 'error') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0));
+        document.documentElement.setAttribute('data-boot-error', window.__bootErrors.join(' || '));
+        var el = document.getElementById('crash');
+        if (el) {
+          el.hidden = false;
+          el.textContent = '脚本错误：' + window.__bootErrors.join(' || ');
+        }
+      });
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="brand">
+        <span class="brand-mark">梦</span>
+        <div class="brand-text">
+          <b>网页工坊 <span class="badge">DEMO</span></b>
+          <small><span id="projName">微界 · 交互 Demo</span> · <span id="saveState" class="save-state">已保存</span></small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnUndo" class="icon-btn" title="撤销 Ctrl+Z" disabled>↶</button>
+        <button id="btnRedo" class="icon-btn" title="重做 Ctrl+Shift+Z" disabled>↷</button>
+        <button id="btnMarks" class="icon-btn marks on" title="显示/隐藏红框交互区域">▣</button>
+        <span class="vline"></span>
+        <label class="zoom"><span>缩放</span>
+          <select id="zoomSel">
+            <option value="fit">适应窗口</option>
+            <option value="1">100%</option>
+            <option value="0.75">75%</option>
+            <option value="0.5">50%</option>
+          </select>
+        </label>
+        <button id="btnPreview" class="btn primary">▶ 试玩</button>
+        <button id="btnExport" class="btn">导出</button>
+        <button id="btnMenu" class="icon-btn" title="工程菜单">⋯</button>
+      </div>
+    </header>
+
+    <div id="pagebar">
+      <span class="pagebar-label">页面</span>
+      <div id="tabs"></div>
+    </div>
+
+    <main id="main">
+      <aside id="palette">
+        <div class="pal-head">
+          <span>组件库</span>
+          <input id="palSearch" type="search" placeholder="搜索">
+        </div>
+        <div id="palList"></div>
+        <div class="pal-foot">单击添加到对应栏目</div>
+      </aside>
+
+      <section id="workbench">
+        <div id="stageWrap">
+          <div id="stage" aria-label="画布"></div>
+          <div id="selBox" hidden>
+            <span id="selLabel"></span>
+            <i id="selHandle" title="拖动改宽"></i>
+          </div>
+        </div>
+      </section>
+
+      <aside id="inspector"></aside>
+    </main>
+
+    <footer id="statusbar">
+      <span id="statusLeft"></span>
+      <span id="statusRight"></span>
+    </footer>
+  </div>
+
+  <div id="toastHost"></div>
+  <div id="crash" hidden></div>
+
+  <div id="menu" hidden>
+    <div class="menu-item" data-menu="exportProject">导出工程 JSON</div>
+    <div class="menu-item" data-menu="importProject">导入工程 JSON…</div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-menu="reset">重置为示例工程</div>
+    <div class="menu-item" data-menu="clearLocal">清除本地缓存</div>
+  </div>
+
+  <div id="previewOverlay" hidden>
+    <div class="pv-bar">
+      <b>试玩预览</b>
+      <span class="pv-hint">试玩：点帖子下方 转发 / 评论 展开列表；点头像 / 热搜 / 搜索 / 图片</span>
+      <span class="spacer"></span>
+      <button id="pvNew" class="btn">新标签打开</button>
+      <button id="pvClose" class="btn">关闭</button>
+    </div>
+    <iframe id="pvFrame" title="试玩预览"></iframe>
+  </div>
+
+  <input type="file" id="projPick" accept=".json,application/json" hidden>
+
+  <script src="js/page-css.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/editor.js"></script>
+</body>
+</html>
