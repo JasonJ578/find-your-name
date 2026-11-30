@@ -62,6 +62,20 @@ async function target() {
 
   await shot('shot-editor.png');
 
+  /* 详情页截图 */
+  const detailTab = await evalJS(`(function(){
+    var t = Array.prototype.slice.call(document.querySelectorAll('[data-tab]')).filter(function (x) {
+      return x.getAttribute('data-tab').indexOf('d_') === 0;
+    })[0];
+    if (!t) return '';
+    t.click();
+    return t.textContent;
+  })()`);
+  await sleep(800);
+  await shot('shot-detail.png');
+  await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
+  await sleep(600);
+
   /* 滚到第二张帖子，悬停，点评论 */
   await evalJS(`(function(){
     var wb = document.getElementById('workbench');

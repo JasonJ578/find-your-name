@@ -14,7 +14,6 @@
   let pageH = 720;
   let selectedId = null;
   let selectedRegion = null;
-  let showRegionMarks = true;
   let editing = false;
   let canvasRaf = null;
 
@@ -31,6 +30,16 @@
     const p = activePage();
     return (p.nodes || []).find((n) => n.id === id) || null;
   };
+  const findSourceNode = (node) => {
+    if (!node || !node.refId) return node;
+    const s = state();
+    for (let i = 0; i < s.pages.length; i++) {
+      const found = (s.pages[i].nodes || []).find((n) => n.id === node.refId);
+      if (found) return found;
+    }
+    return node;
+  };
+  const selectedContentNode = () => findSourceNode(findNode(selectedId));
   const nodeEl = (id) => (root ? root.querySelector('.md-node[data-node-id="' + id + '"]') : null);
 
   function getRegions(node) {
@@ -143,11 +152,10 @@
     if (!p) return;
     root.style.width = s.width + 'px';
     root.style.background = p.background || '#f2f3f5';
+    MD.syncPostRefs(s);
     root.innerHTML = MD.renderPage(p);
     decoratePosts();
     applyPostPanels();
-    applyRegionMarks();
-    highlightRegion();
     requestAnimationFrame(reflow);
     setTimeout(reflow, 180);
   }
@@ -156,10 +164,11 @@
     if (!root) return;
     root.querySelectorAll('.md-node[data-type="post"]').forEach(function (el) {
       if (el.querySelector('.md-post-tools')) return;
+      const node = findNode(el.getAttribute('data-node-id'));
       const tools = document.createElement('div');
       tools.className = 'md-post-tools';
       tools.innerHTML =
-        '<button type="button" data-post-add>+ 增加</button>' +
+        (node && node.refId ? '' : '<button type="button" data-post-add>+ 增加</button>') +
         '<button type="button" class="del" data-post-del>删除</button>';
       el.appendChild(tools);
     });
@@ -168,9 +177,12 @@
   function applyPostPanels() {
     if (!root) return;
     root.querySelectorAll('.md-node[data-type="post"]').forEach(function (el) {
-      const isSel = el.getAttribute('data-node-id') === selectedId;
+      const node = findNode(el.getAttribute('data-node-id'));
+      const isSel = node && node.id === selectedId;
+      const regionPanel = isSel && (selectedRegion === 'repost' || selectedRegion === 'comment') ? selectedRegion : null;
+      const showPanel = regionPanel || (node && node.openPanel) || null;
       el.querySelectorAll('[data-panel]').forEach(function (panel) {
-        panel.hidden = !(isSel && selectedRegion === panel.getAttribute('data-panel'));
+        panel.hidden = panel.getAttribute('data-panel') !== showPanel;
       });
     });
   }
@@ -186,6 +198,57 @@
     e.stopPropagation();
     if (add) addPostAfter(node);
     else deletePost(node);
+  }
+
+  function headerRegionActions() {
+    return {
+      logo: [{ type: 'goto', page: 'p1' }],
+      search: [{ type: 'search', scope: 'all' }],
+      avatar: [{ type: 'goto', page: 'p3' }],
+    };
+  }
+
+  function ensureDetailPage(postNode) {
+    if (!postNode || postNode.refId) return null;
+    const s = state();
+    let existing = null;
+    s.pages.forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && n.refId === postNode.id) existing = p;
+      });
+    });
+    if (existing) return existing;
+    const pageId = 'd_' + postNode.id;
+    const sourcePage = s.pages.find(function (p) {
+      return (p.nodes || []).some(function (n) { return n.id === postNode.id; });
+    });
+    const headerSrc = sourcePage
+      ? (sourcePage.nodes || []).find(function (n) { return n.type === 'header'; })
+      : null;
+    const page = {
+      id: pageId,
+      name: '详情 · ' + (postNode.props.name || '帖子') + ' ' + (s.pages.length + 1),
+      url: 'weijie/post-' + (s.pages.length + 1) + '.html',
+      background: '#f2f3f5',
+      nodes: [],
+    };
+    const headerProps = headerSrc ? JSON.parse(JSON.stringify(headerSrc.props)) : {};
+    page.nodes.push(
+      MD.makeNode('header', 0, 0, s.width, headerProps, [], {
+        regionActions: headerRegionActions(),
+      })
+    );
+    postNode.regionActions = postNode.regionActions || {};
+    postNode.regionActions.detail = [{ type: 'goto', page: pageId }];
+    page.nodes.push(
+      MD.makeNode('post', 140, 80, 600, postNode.props, [], {
+        refId: postNode.id,
+        openPanel: 'comment',
+        regionActions: JSON.parse(JSON.stringify(postNode.regionActions)),
+      })
+    );
+    s.pages.push(page);
+    return page;
   }
 
   function addPostAfter(node) {
@@ -221,6 +284,8 @@
       }
     );
     p.nodes.splice(idx + 1, 0, n);
+    ensureDetailPage(n);
+    renderTabs();
     MD.Store.saveSoon();
     renderCanvas();
     selectNode(n.id);
@@ -229,14 +294,43 @@
 
   function deletePost(node) {
     const s = state();
-    const p = activePage();
-    pushUndo(JSON.stringify(s));
-    p.nodes = p.nodes.filter(function (x) { return x.id !== node.id; });
-    if (selectedId === node.id) {
+    if (node.refId) {
+      const p = activePage();
+      pushUndo(JSON.stringify(s));
+      p.nodes = p.nodes.filter(function (n) { return n.id !== node.id; });
       selectedId = null;
       selectedRegion = null;
+      MD.Store.saveSoon();
+      renderCanvas();
+      renderInspector();
+      updateStatus();
+      toast('已移除详情页引用');
+      return;
     }
+    const source = node;
+    const sourceId = source.id;
+    const sourcePage = s.pages.find(function (p) {
+      return (p.nodes || []).some(function (n) { return n.id === sourceId; });
+    });
+    const detailIds = s.pages
+      .filter(function (p) {
+        return (p.nodes || []).some(function (n) {
+          return n.type === 'post' && n.refId === sourceId;
+        });
+      })
+      .map(function (p) { return p.id; });
+    pushUndo(JSON.stringify(s));
+    if (sourcePage) {
+      sourcePage.nodes = sourcePage.nodes.filter(function (n) { return n.id !== sourceId; });
+    }
+    s.pages = s.pages.filter(function (p) { return detailIds.indexOf(p.id) < 0; });
+    if (detailIds.indexOf(s.activePage) >= 0) {
+      s.activePage = sourcePage ? sourcePage.id : (s.pages[0] ? s.pages[0].id : '');
+    }
+    selectedId = null;
+    selectedRegion = null;
     MD.Store.saveSoon();
+    renderTabs();
     renderCanvas();
     renderInspector();
     updateStatus();
@@ -314,7 +408,6 @@
     updateSelection();
     renderInspector();
     updateStatus();
-    highlightRegion();
     if (ready) requestAnimationFrame(reflow);
   }
 
@@ -342,30 +435,6 @@
     $('#selLabel').textContent = def ? def.name : node.type;
     const handle = $('#selHandle');
     if (handle) handle.style.display = 'none';
-  }
-
-  function applyRegionMarks() {
-    if (!root) return;
-    root.querySelectorAll('[data-region]').forEach(function (el) {
-      el.classList.remove('md-region-mark');
-      if (!showRegionMarks) return;
-      const nodeEl = el.closest('.md-node');
-      const node = nodeEl ? findNode(nodeEl.getAttribute('data-node-id')) : null;
-      if (!node) return;
-      const key = el.getAttribute('data-region');
-      const acts = node.regionActions && node.regionActions[key];
-      if (acts && acts.length) el.classList.add('md-region-mark');
-    });
-  }
-
-  function highlightRegion() {
-    if (!root) return;
-    root.querySelectorAll('.md-region-active').forEach(function (el) {
-      el.classList.remove('md-region-active');
-    });
-    if (!selectedId || !selectedRegion) return;
-    const el = regionEl(selectedId, selectedRegion);
-    if (el) el.classList.add('md-region-active');
   }
 
   /* ============ 画布事件 ============ */
@@ -505,7 +574,7 @@
     if (!node) return;
     const panel = t.closest('[data-panel]');
     selectNode(node.id, panel ? panel.getAttribute('data-panel') : null);
-    startInlineEdit(ed, node, ed.getAttribute('data-edit'));
+    startInlineEdit(ed, findSourceNode(node), ed.getAttribute('data-edit'));
   }
 
   function onCanvasDrop(e) {
@@ -631,7 +700,7 @@
   }
 
   function pickImage(path) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -652,7 +721,7 @@
   }
 
   function clearImage(path) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     pushUndo(JSON.stringify(state()));
     const fallback = /(^|\.)avatar$/.test(path)
@@ -671,8 +740,13 @@
     if (!def) return;
     const s = state();
     const p = activePage();
+    const insertAfter = !!($('#insertAfter') && $('#insertAfter').checked);
     if (type === 'header' && p.nodes.some((n) => n.type === 'header')) {
       toast('每页只能有一个顶栏');
+      return;
+    }
+    if (type === 'post' && p.nodes.some(function (n) { return n.type === 'post' && n.refId; })) {
+      toast('详情页是单帖视图，请回原页面新增帖子');
       return;
     }
     let x = 140;
@@ -702,6 +776,9 @@
     let idx = p.nodes.length;
     if (type === 'header') {
       idx = 0;
+    } else if (insertAfter && selectedId) {
+      const sel = findNode(selectedId);
+      if (sel) idx = p.nodes.indexOf(sel) + 1;
     } else if (type === 'post' && selectedId) {
       const sel = findNode(selectedId);
       if (sel && sel.type === 'post') idx = p.nodes.indexOf(sel) + 1;
@@ -717,6 +794,10 @@
       if (footerIdx >= 0) idx = footerIdx;
     }
     p.nodes.splice(idx, 0, node);
+    if (type === 'post') {
+      ensureDetailPage(node);
+      renderTabs();
+    }
     MD.Store.saveSoon();
     renderCanvas();
     selectNode(node.id);
@@ -750,6 +831,10 @@
   function deleteNode() {
     const node = findNode(selectedId);
     if (!node) return;
+    if (node.type === 'post' && !node.refId) {
+      deletePost(node);
+      return;
+    }
     const p = activePage();
     const idx = p.nodes.indexOf(node);
     if (idx < 0) return;
@@ -807,7 +892,7 @@
       s.pages
         .map(
           (p) =>
-            '<button class="tab' + (p.id === s.activePage ? ' on' : '') + '" data-tab="' + p.id + '" title="双击重命名">' +
+            '<button class="tab' + (p.id === s.activePage ? ' on' : '') + '" draggable="true" data-tab="' + p.id + '" title="双击重命名 / 拖动排序">' +
             MD.esc(p.name) +
             '</button>'
         )
@@ -817,6 +902,7 @@
   function switchPage(id) {
     const s = state();
     if (!s.pages.some((p) => p.id === id)) return;
+    if (s.activePage === id) return;
     s.activePage = id;
     selectedId = null;
     selectedRegion = null;
@@ -866,7 +952,26 @@
     if (!confirm('删除页面「' + p.name + '」？')) return;
     pushUndo(JSON.stringify(s));
     s.pages = s.pages.filter((x) => x.id !== id);
-    if (s.activePage === id) s.activePage = s.pages[0].id;
+    const sourceIds = new Set();
+    s.pages.forEach(function (pg) {
+      (pg.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && !n.refId) sourceIds.add(n.id);
+      });
+    });
+    s.pages = s.pages.filter(function (pg) {
+      return !(pg.nodes || []).some(function (n) {
+        return n.type === 'post' && n.refId && !sourceIds.has(n.refId);
+      });
+    });
+    s.pages.forEach(function (pg) {
+      (pg.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && !n.refId && n.regionActions && n.regionActions.detail) {
+          const target = n.regionActions.detail[0] && n.regionActions.detail[0].page;
+          if (!s.pages.some(function (x) { return x.id === target; })) delete n.regionActions.detail;
+        }
+      });
+    });
+    if (!s.pages.some(function (x) { return x.id === s.activePage; })) s.activePage = s.pages[0].id;
     selectedId = null;
     selectedRegion = null;
     MD.Store.saveNow();
@@ -945,8 +1050,9 @@
   function renderInspector() {
     const host = $('#inspector');
     if (!host) return;
-    const node = selectedId ? findNode(selectedId) : null;
-    host.innerHTML = node ? nodeInspectorHTML(node) : pageInspectorHTML();
+    const view = selectedId ? findNode(selectedId) : null;
+    const content = view ? findSourceNode(view) : null;
+    host.innerHTML = view ? nodeInspectorHTML(view, content) : pageInspectorHTML();
   }
 
   function pageInspectorHTML() {
@@ -1012,24 +1118,26 @@
     );
   }
 
-  function nodeInspectorHTML(node) {
-    const def = MD.COMPONENTS[node.type];
+  function nodeInspectorHTML(view, content) {
+    const def = MD.COMPONENTS[content.type];
     if (!def) return '<div class="insp-section">未知组件</div>';
-    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(node.props, f.key), f.key)).join('');
-    const regions = getRegions(node);
+    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key)).join('');
+    const regions = getRegions(content);
     const interaction = regions.length
-      ? regionsHTML(node, regions)
-      : node.type === 'hotspot'
-        ? actionsHTML(node, null)
-        : '<div class="insp-section"><h4>交互</h4><div class="empty">该组件没有红框交互区域，玩家点击不会触发动作。</div></div>';
+      ? regionsHTML(content, regions)
+      : content.type === 'hotspot'
+        ? actionsHTML(content, null)
+        : '<div class="insp-section"><h4>交互</h4><div class="empty">该组件没有交互区域，玩家点击不会触发动作。</div></div>';
+    const title = view.refId ? '帖子详情（与源帖子同步）' : def.name;
     return (
       '<div class="insp-head">' +
-      '<div class="insp-title"><b>' + MD.esc(def.name) + '</b><small>' + MD.esc(node.id) + '</small></div>' +
+      '<div class="insp-title"><b>' + MD.esc(title) + '</b><small>' + MD.esc(view.id) + '</small></div>' +
       '<button class="mini danger" data-node-del title="删除组件">删除</button>' +
       '</div>' +
       '<div class="insp-section">' +
       '<h4>布局</h4>' +
       '<p class="hint">位置与宽度已锁定；高度随文字、图片和展开列表自动调整。</p>' +
+      (view.refId ? '<p class="hint">这是详情页里的引用，修改会同步到源帖子；源帖子和这里始终是同一份数据。</p>' : '') +
       '<div class="row-btns"><button class="mini" id="focusNode">在画布中定位</button></div>' +
       '</div>' +
       '<div class="insp-section"><h4>内容</h4>' + fields + '</div>' +
@@ -1040,7 +1148,7 @@
   function regionsHTML(node, regions) {
     return (
       '<div class="insp-section">' +
-      '<h4>红框交互区域 <span class="h4-sub">只有配置了动作的区域，玩家才能点击</span></h4>' +
+      '<h4>交互区域 <span class="h4-sub">只有配置了动作的区域，玩家才能点击</span></h4>' +
       regions
         .map(function (r) {
           const acts = (node.regionActions && node.regionActions[r.key]) || [];
@@ -1265,7 +1373,7 @@
   }
 
   function setProp(t) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     ensureChange(t);
     let v = t.value;
@@ -1324,7 +1432,7 @@
   }
 
   function setActField(t) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const regionKey = t.getAttribute('data-act-region') || null;
     const list = getActionList(node, regionKey, false);
@@ -1336,7 +1444,7 @@
   }
 
   function setActType(t) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const regionKey = t.getAttribute('data-act-region') || null;
     const list = getActionList(node, regionKey, true);
@@ -1383,7 +1491,7 @@
   }
 
   function addAction(regionKey) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     pushUndo(JSON.stringify(state()));
     const list = getActionList(node, regionKey, true);
@@ -1393,7 +1501,7 @@
   }
 
   function delAction(i, regionKey) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const list = getActionList(node, regionKey, false);
     if (!list[i]) return;
@@ -1407,7 +1515,6 @@
     selectedRegion = selectedRegion === key ? null : key;
     applyPostPanels();
     renderInspector();
-    highlightRegion();
     if (selectedRegion) scrollToRegion(key);
     requestAnimationFrame(reflow);
   }
@@ -1416,7 +1523,6 @@
     selectedRegion = key;
     applyPostPanels();
     renderInspector();
-    highlightRegion();
     scrollToRegion(key);
     requestAnimationFrame(reflow);
   }
@@ -1469,7 +1575,7 @@
   }
 
   function addListItem(path) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const def = MD.COMPONENTS[node.type];
     const field = (def.fields || []).find((f) => f.key === path);
@@ -1483,7 +1589,7 @@
   }
 
   function delListItem(path) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const parts = path.split('.');
     const key = parts[0];
@@ -1498,7 +1604,7 @@
   }
 
   function moveListItem(path, dir) {
-    const node = findNode(selectedId);
+    const node = selectedContentNode();
     if (!node) return;
     const parts = path.split('.');
     const key = parts[0];
@@ -1534,14 +1640,6 @@
     $('#btnRedo').addEventListener('click', redo);
     $('#btnPreview').addEventListener('click', openPreview);
     $('#btnExport').addEventListener('click', exportGame);
-    const marksBtn = $('#btnMarks');
-    if (marksBtn) {
-      marksBtn.addEventListener('click', function () {
-        showRegionMarks = !showRegionMarks;
-        marksBtn.classList.toggle('on', showRegionMarks);
-        applyRegionMarks();
-      });
-    }
     $('#btnMenu').addEventListener('click', function (e) {
       e.stopPropagation();
       const m = $('#menu');
@@ -1571,16 +1669,13 @@
 
   function bindTabs() {
     const tabs = $('#tabs');
-    tabs.addEventListener('click', function (e) {
-      const b = e.target.closest('[data-tab]');
-      if (b) return switchPage(b.getAttribute('data-tab'));
-      if (e.target.closest('[data-tab-add]')) addPage();
-    });
-    tabs.addEventListener('dblclick', function (e) {
-      const b = e.target.closest('[data-tab]');
-      if (!b) return;
+    let lastTab = { id: null, t: 0 };
+    let dragPageId = null;
+    let justDragged = false;
+
+    function renamePage(id) {
       const s = state();
-      const p = s.pages.find((x) => x.id === b.getAttribute('data-tab'));
+      const p = s.pages.find(function (x) { return x.id === id; });
       if (!p) return;
       const name = prompt('页面名称', p.name);
       if (name && name.trim()) {
@@ -1589,7 +1684,98 @@
         MD.Store.saveSoon();
         renderTabs();
         renderInspector();
+        toast('页面已重命名');
       }
+    }
+
+    function reorderPage(fromId, toId, after) {
+      if (fromId === toId) return;
+      const s = state();
+      const from = s.pages.findIndex(function (p) { return p.id === fromId; });
+      if (from < 0) return;
+      pushUndo(JSON.stringify(s));
+      const page = s.pages.splice(from, 1)[0];
+      let to = s.pages.findIndex(function (p) { return p.id === toId; });
+      if (to < 0) {
+        s.pages.splice(from, 0, page);
+        return;
+      }
+      if (after) to += 1;
+      s.pages.splice(to, 0, page);
+      MD.Store.saveSoon();
+      renderTabs();
+      renderInspector();
+      toast('已调整页面顺序');
+    }
+
+    tabs.addEventListener('click', function (e) {
+      if (justDragged) {
+        justDragged = false;
+        return;
+      }
+      const b = e.target.closest('[data-tab]');
+      if (b) {
+        const id = b.getAttribute('data-tab');
+        const now = Date.now();
+        if (lastTab.id === id && now - lastTab.t < 380) {
+          lastTab = { id: null, t: 0 };
+          renamePage(id);
+          return;
+        }
+        lastTab = { id: id, t: now };
+        switchPage(id);
+        return;
+      }
+      if (e.target.closest('[data-tab-add]')) addPage();
+    });
+
+    tabs.addEventListener('dragstart', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      dragPageId = b.getAttribute('data-tab');
+      e.dataTransfer.effectAllowed = 'move';
+      try {
+        e.dataTransfer.setData('text/plain', dragPageId);
+      } catch (_) {}
+      b.classList.add('dragging');
+    });
+
+    tabs.addEventListener('dragover', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (!b || !dragPageId) return;
+      e.preventDefault();
+      try {
+        e.dataTransfer.dropEffect = 'move';
+      } catch (_) {}
+      $$('.tab.drag-over').forEach(function (x) { x.classList.remove('drag-over'); });
+      b.classList.add('drag-over');
+    });
+
+    tabs.addEventListener('dragleave', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (b) b.classList.remove('drag-over');
+    });
+
+    tabs.addEventListener('drop', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (!b || !dragPageId) return;
+      e.preventDefault();
+      const rect = b.getBoundingClientRect();
+      const after = e.clientX > rect.left + rect.width / 2;
+      const from = dragPageId;
+      dragPageId = null;
+      justDragged = true;
+      setTimeout(function () { justDragged = false; }, 200);
+      reorderPage(from, b.getAttribute('data-tab'), after);
+    });
+
+    tabs.addEventListener('dragend', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (b) b.classList.remove('dragging');
+      $$('.tab.drag-over').forEach(function (x) { x.classList.remove('drag-over'); });
+      dragPageId = null;
+      justDragged = true;
+      setTimeout(function () { justDragged = false; }, 200);
     });
   }
 

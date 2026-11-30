@@ -6,6 +6,7 @@
   const MD = (window.MD = window.MD || {});
 
   function buildGameHTML(state, startId) {
+    MD.syncPostRefs(state);
     const pages = {};
     const actions = {};
     const regions = {};
@@ -74,7 +75,7 @@
   }
 
   function safeName(name) {
-    return String(name || 'weijie-demo').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
+    return String(name || 'weijie').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
   }
 
   function download(filename, content, mime) {

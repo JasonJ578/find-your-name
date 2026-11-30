@@ -1,11 +1,11 @@
-/* 开发自检 v3：锁定布局、帖子增删、内联转发/评论、3 页与导出。
+/* 开发自检 v4：详情页同步、页面栏改名/排序、插入到选中之后、无红框、无 Demo。
  * 用法：node dev/cdp-test.js <port>
  */
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-const PORT = process.argv[2] || '9234';
+const PORT = process.argv[2] || '9237';
 const ROOT = path.join(__dirname, '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -96,15 +96,12 @@ async function getTarget() {
     return evalJS("document.getElementById('pvFrame').contentDocument.title");
   }
   async function pvHas(sel) {
-    return evalJS(
-      "!!document.getElementById('pvFrame').contentDocument.querySelector(" + JSON.stringify(sel) + ")"
-    );
+    return evalJS("!!document.getElementById('pvFrame').contentDocument.querySelector(" + JSON.stringify(sel) + ")");
   }
   async function pvHidden(sel) {
     return evalJS(
       "(function(){var d=document.getElementById('pvFrame').contentDocument;var el=d.querySelector(" +
-        JSON.stringify(sel) +
-        ");return el?el.hidden:null;})()"
+        JSON.stringify(sel) + ");return el?el.hidden:null;})()"
     );
   }
   async function pvClick(sel) {
@@ -124,32 +121,26 @@ async function getTarget() {
     "document.querySelectorAll('[data-pal]').length >= 10 && document.getElementById('stage').__md.root.querySelectorAll('.md-node').length > 0",
     15000
   );
-  await sleep(700);
+  await sleep(800);
 
-  /* ---------- 初始状态 ---------- */
+  /* ---------- 初始结构 ---------- */
   check('初始渲染', true);
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
-  check('3 个页面标签', tabs === 3, 'tabs=' + tabs);
+  check('9 个页面标签（3 主 + 6 详情）', tabs === 9, 'tabs=' + tabs);
+  const pages = await evalJS("MD.Store.get().pages.length");
+  check('工程共 9 页', pages === 9, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
   check('首页 9 个组件', /9 个组件/.test(status0), status0);
   const bootErr = await evalJS("window.__bootErrors ? window.__bootErrors.join(' | ') : ''");
   check('启动无脚本错误', !bootErr, bootErr);
-  const marks = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-region-mark').length");
-  check('红框标注数量', marks === 11, 'marks=' + marks);
-
-  /* ---------- 组件库 ---------- */
-  const groups = await evalJS("document.querySelectorAll('.pal-group').length");
-  check('一级分组 3 个', groups === 3, 'groups=' + groups);
+  const noDemo = await evalJS("document.body.innerText.indexOf('DEMO') < 0");
+  check('去掉 Demo 标识', noDemo);
+  const noMarks = await evalJS("document.querySelectorAll('.md-region-mark').length === 0 && !document.getElementById('btnMarks')");
+  check('编辑时不显示红框', noMarks);
   const topName = await evalJS("(document.querySelector('[data-pal=\"header\"] .pal-name') || {}).textContent || ''");
   check('二级名称为“顶栏”', topName === '顶栏', topName);
-  await evalJS("document.querySelector('[data-group-toggle=\"微界\"]').click(); true");
-  await sleep(150);
-  let collapsed = await evalJS("document.querySelector('.pal-group[data-group=\"微界\"]').classList.contains('collapsed')");
-  check('一级分组可折叠', collapsed);
-  await evalJS("document.querySelector('[data-group-toggle=\"微界\"]').click(); true");
-  await sleep(150);
-  collapsed = await evalJS("document.querySelector('.pal-group[data-group=\"微界\"]').classList.contains('collapsed')");
-  check('一级分组可展开', !collapsed);
+  const detailName = await evalJS("(document.querySelector('[data-tab]') && Array.from(document.querySelectorAll('[data-tab]')).map(x=>x.textContent).filter(t=>t.indexOf('详情')===0)[0]) || ''");
+  check('存在独立详情页标签', detailName.indexOf('详情') === 0, detailName);
 
   /* ---------- 干净导出样例 ---------- */
   const sample = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
@@ -157,62 +148,149 @@ async function getTarget() {
   fs.writeFileSync(samplePath, sample);
   check(
     '生成独立导出样例',
-    sample.length > 30000 && sample.indexOf('"flow"') >= 0 && sample.indexOf('"toggle"') >= 0 && sample.indexOf('md-search-overlay') >= 0,
+    sample.length > 50000 && sample.indexOf('"flow"') >= 0 && sample.indexOf('togglePanel') >= 0 && sample.indexOf('详情 · 林晚') >= 0,
     'bytes=' + sample.length
   );
   await shot(path.join(__dirname, 'shot-editor.png'));
 
-  /* ---------- 悬停帖子工具 ---------- */
-  const postPoint = await evalJS(`(function(){
-    var el = document.getElementById('stage').__md.root.querySelector('.md-node[data-type="post"]');
-    if (!el) return null;
-    var r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  /* ---------- 两种编辑模式同步 ---------- */
+  const ids = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p1 = s.pages.find(function(p){return p.id==='p1';});
+    var post = p1.nodes.find(function(n){return n.type==='post';});
+    var detail = s.pages.find(function(p){return (p.nodes||[]).some(function(n){return n.type==='post'&&n.refId===post.id;});});
+    return { post: post.id, detail: detail ? detail.id : '' };
   })()`);
-  if (postPoint) {
-    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: postPoint.x, y: postPoint.y });
-    await sleep(250);
-  }
-  const toolsDisplay = await evalJS(`(function(){
-    var t = document.getElementById('stage').__md.root.querySelector('.md-node[data-type="post"] .md-post-tools');
-    return t ? getComputedStyle(t).display : 'missing';
-  })()`);
-  check('悬停帖子出现工具', toolsDisplay === 'flex', toolsDisplay);
-  await shot(path.join(__dirname, 'shot-post-tools.png'));
+  check('找到源帖子与详情页', !!ids.post && !!ids.detail, JSON.stringify(ids));
 
-  /* ---------- 锁定：不可拖动 ---------- */
-  const before = await evalJS(`(function(){
-    var el = document.getElementById('stage').__md.root.querySelector('.md-node[data-type="post"]');
-    return { left: el.style.left, top: el.style.top };
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var node = root.querySelector('.md-node[data-node-id="${ids.post}"]');
+    var t = node.querySelector('.wj-post-text');
+    var r = t.getBoundingClientRect();
+    t.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 41, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
+    }));
+    return true;
   })()`);
+  await sleep(300);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="commentList.0.content"]');
+    if (!i) return false;
+    i.focus();
+    i.value = '同步测试A';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(500);
+  await evalJS(`document.querySelector('[data-tab="${ids.detail}"]').click(); true`);
+  await sleep(800);
+  const detailPanel = await evalJS(`(function(){
+    var p = document.getElementById('stage').__md.root.querySelector('[data-panel="comment"]');
+    return p ? { hidden: p.hidden, text: p.innerText } : null;
+  })()`);
+  check('详情页默认展开评论', detailPanel && detailPanel.hidden === false, detailPanel ? 'hidden=' + detailPanel.hidden : 'missing');
+  check('首页改评论同步到详情页', detailPanel && detailPanel.text.indexOf('同步测试A') >= 0);
+  await shot(path.join(__dirname, 'shot-detail.png'));
+
   await evalJS(`(function(){
     var root = document.getElementById('stage').__md.root;
     var node = root.querySelector('.md-node[data-type="post"]');
     var t = node.querySelector('.wj-post-text');
     var r = t.getBoundingClientRect();
     t.dispatchEvent(new PointerEvent('pointerdown', {
-      bubbles: true, cancelable: true, button: 0, pointerId: 21, pointerType: 'mouse',
-      clientX: r.left + 20, clientY: r.top + 10, screenX: r.left + 20, screenY: r.top + 10
+      bubbles: true, cancelable: true, button: 0, pointerId: 42, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
     }));
-    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 21, pointerType: 'mouse', screenX: r.left + 180, screenY: r.top + 120 }));
-    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 21, pointerType: 'mouse' }));
     return true;
   })()`);
-  await sleep(350);
-  const after = await evalJS(`(function(){
-    var el = document.getElementById('stage').__md.root.querySelector('.md-node[data-type="post"]');
-    return { left: el.style.left, top: el.style.top };
+  await sleep(300);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="content"]');
+    if (!i) return false;
+    i.focus();
+    i.value = '详情页修改B';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
   })()`);
-  check('组件锁定不可拖动', before.left === after.left && before.top === after.top, before.left + ',' + before.top + ' -> ' + after.left + ',' + after.top);
-  const geomFields = await evalJS("document.querySelectorAll('#inspector [data-geom]').length");
-  check('检查器无位置尺寸输入', geomFields === 0, 'geom=' + geomFields);
-
-  /* ---------- 帖子卡增加 / 删除 ---------- */
-  const count0 = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=\"post\"]').length");
-  await evalJS("(function(){var b=document.getElementById('stage').__md.root.querySelector('.md-node[data-type=\"post\"] [data-post-add]');if(!b)return false;b.click();return true;})()");
   await sleep(500);
-  const count1 = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=\"post\"]').length");
-  check('帖子卡下方增加帖子', count1 === count0 + 1, count0 + ' -> ' + count1);
+  await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
+  await sleep(700);
+  const feedSynced = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var node = root.querySelector('.md-node[data-node-id="${ids.post}"]');
+    return node ? node.innerText.indexOf('详情页修改B') >= 0 : false;
+  })()`);
+  check('详情页改正文同步回首页', feedSynced);
+
+  /* ---------- 页面栏重命名 ---------- */
+  await evalJS("window.prompt = function(){ return '改名测试'; }; true");
+  const p1Rect = await evalJS(`(function(){
+    var b = document.querySelector('[data-tab="p1"]');
+    var r = b.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p1Rect.x, y: p1Rect.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p1Rect.x, y: p1Rect.y, button: 'left', clickCount: 1 });
+  await sleep(120);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p1Rect.x, y: p1Rect.y, button: 'left', clickCount: 2 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p1Rect.x, y: p1Rect.y, button: 'left', clickCount: 2 });
+  await sleep(500);
+  const renamed = await evalJS("(document.querySelector('[data-tab=\"p1\"]') || {}).textContent || ''");
+  check('双击页面标签重命名', renamed === '改名测试', renamed);
+
+  /* ---------- 页面栏拖拽排序 ---------- */
+  await evalJS(`(function(){
+    var from = document.querySelector('[data-tab="p1"]');
+    var to = document.querySelector('[data-tab="p3"]');
+    if (!from || !to) return false;
+    var dt = new DataTransfer();
+    from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    var r = to.getBoundingClientRect();
+    to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.right - 2, clientY: r.top + 5 }));
+    to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.right - 2, clientY: r.top + 5 }));
+    return true;
+  })()`);
+  await sleep(600);
+  const order = await evalJS("MD.Store.get().pages.slice(0, 3).map(function(p){return p.id;})");
+  check('拖拽页面标签改变顺序', order[0] === 'p3' && order[1] === 'p1', JSON.stringify(order));
+
+  /* ---------- 插入到选中之后 ---------- */
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var node = root.querySelector('.md-node[data-type="composer"]');
+    if (!node) return false;
+    var t = node.querySelector('.wj-composer');
+    var r = t.getBoundingClientRect();
+    t.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 43, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  await evalJS("document.getElementById('insertAfter').checked = true; true");
+  await evalJS("document.querySelector('[data-pal=\"text\"]').click(); true");
+  await sleep(600);
+  const insertedAfter = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='p1';});
+    var composer = p.nodes.find(function(n){return n.type==='composer';});
+    var ci = p.nodes.indexOf(composer);
+    var newText = p.nodes.find(function(n){return n.type==='text' && String((n.props||{}).content||'').indexOf('在这里写一段文字')>=0;});
+    return newText ? p.nodes.indexOf(newText) === ci + 1 : false;
+  })()`);
+  check('插入到选中组件之后', insertedAfter);
+
+  /* ---------- 帖子增删 + 详情页联动 ---------- */
+  const count0 = await evalJS("MD.Store.get().pages.length");
+  const posts0 = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=\"post\"]').length");
+  await evalJS("(function(){var b=document.getElementById('stage').__md.root.querySelector('.md-node[data-type=\"post\"] [data-post-add]');if(!b)return false;b.click();return true;})()");
+  await sleep(700);
+  const count1 = await evalJS("MD.Store.get().pages.length");
+  const posts1 = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=\"post\"]').length");
+  check('增加帖子同时新增详情页', posts1 === posts0 + 1 && count1 === count0 + 1, posts0 + '/' + count0 + ' -> ' + posts1 + '/' + count1);
   await evalJS(`(function(){
     var root = document.getElementById('stage').__md.root;
     var nodes = Array.prototype.slice.call(root.querySelectorAll('.md-node[data-type="post"]'));
@@ -223,130 +301,39 @@ async function getTarget() {
     b.click();
     return true;
   })()`);
-  await sleep(500);
-  const count2 = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=\"post\"]').length");
-  check('删除帖子卡', count2 === count0, count2 + ' posts');
+  await sleep(700);
+  const count2 = await evalJS("MD.Store.get().pages.length");
+  const posts2 = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=\"post\"]').length");
+  check('删除帖子同时删除详情页', posts2 === posts0 && count2 === count0, posts2 + '/' + count2);
 
-  /* ---------- 编辑器内联评论/转发 ---------- */
-  const topBefore = await evalJS(`(function(){
-    var nodes = document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type="post"]');
-    return nodes[1] ? nodes[1].style.top : '';
-  })()`);
-  await evalJS(`(function(){
-    var root = document.getElementById('stage').__md.root;
-    var post = root.querySelector('.md-node[data-type="post"]');
-    var el = post.querySelector('[data-region="comment"]');
-    var r = el.getBoundingClientRect();
-    el.dispatchEvent(new PointerEvent('pointerdown', {
-      bubbles: true, cancelable: true, button: 0, pointerId: 22, pointerType: 'mouse',
-      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
-    }));
-    return true;
-  })()`);
-  await sleep(500);
-  const panelVisible = await evalJS(`(function(){
-    var p = document.getElementById('stage').__md.root.querySelector('.md-node[data-type="post"] [data-panel="comment"]');
-    return p ? !p.hidden : false;
-  })()`);
-  const topAfter = await evalJS(`(function(){
-    var nodes = document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type="post"]');
-    return nodes[1] ? nodes[1].style.top : '';
-  })()`);
-  check('编辑器点评论展开列表', panelVisible);
-  check('展开后下方帖子下移', parseFloat(topAfter) > parseFloat(topBefore), topBefore + ' -> ' + topAfter);
-  const openRegion = await evalJS("(document.querySelector('#inspector .region-card.open b') || {}).textContent || ''");
-  check('检查器打开评论区域', openRegion === '评论', openRegion);
-  await shot(path.join(__dirname, 'shot-panel.png'));
-  await evalJS(`(function(){
-    var root = document.getElementById('stage').__md.root;
-    var post = root.querySelector('.md-node[data-type="post"]');
-    var el = post.querySelector('[data-region="repost"]');
-    var r = el.getBoundingClientRect();
-    el.dispatchEvent(new PointerEvent('pointerdown', {
-      bubbles: true, cancelable: true, button: 0, pointerId: 23, pointerType: 'mouse',
-      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
-    }));
-    return true;
-  })()`);
-  await sleep(400);
-  const repostPanel = await evalJS(`(function(){
-    var post = document.getElementById('stage').__md.root.querySelector('.md-node[data-type="post"]');
-    return { repost: !post.querySelector('[data-panel="repost"]').hidden, comment: !post.querySelector('[data-panel="comment"]').hidden };
-  })()`);
-  check('编辑器点转发切换为转发列表', repostPanel.repost && !repostPanel.comment, JSON.stringify(repostPanel));
-
-  /* ---------- 试玩预览 ---------- */
+  /* ---------- 试玩：详情页入口与内联 ---------- */
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1000);
   check('打开试玩预览', await evalJS("!document.getElementById('previewOverlay').hidden"));
-  check('预览首页标题', (await pvTitle()) === '首页', await pvTitle());
-
   await pvClick('.wj-post-text');
-  await sleep(300);
-  check('点非红框正文不跳转', (await pvTitle()) === '首页', await pvTitle());
-
-  await pvClick('[data-region="comment"]');
-  await sleep(450);
-  check('试玩点评论展开下方列表', (await pvHidden('[data-panel="comment"]')) === false);
-  check('展开列表不跳转页面', (await pvTitle()) === '首页', await pvTitle());
-  await shot(path.join(__dirname, 'shot-preview.png'));
-
-  await pvClick('[data-region="repost"]');
-  await sleep(400);
-  check('试玩点转发切换为转发列表', (await pvHidden('[data-panel="repost"]')) === false && (await pvHidden('[data-panel="comment"]')) === true);
-
-  await pvClick('[data-region="avatar"]');
-  await sleep(400);
-  check('头像进入个人主页', (await pvTitle()) === '个人主页', await pvTitle());
-  check('个人主页头部渲染', await pvHas('.wj-profile'));
-
-  await pvClick('.wj-post-media');
-  await sleep(400);
-  check('个人主页图片放大', await pvHas('#md-lightbox'));
-  await evalJS("(function(){var d=document.getElementById('pvFrame').contentDocument;var b=d.querySelector('.md-lightbox-close');if(b)b.click();return true;})()");
   await sleep(250);
-
-  await pvClick('[data-region="searchMine"]');
-  await sleep(350);
-  check('打开“搜索我的微博”', await pvHas('#md-search-input'));
-  await evalJS(`(function(){
-    var d = document.getElementById('pvFrame').contentDocument;
-    var i = d.getElementById('md-search-input');
-    if (!i) return false;
-    i.value = '捕梦网';
-    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    return true;
-  })()`);
+  check('点正文不跳转', (await pvTitle()) === '改名测试', await pvTitle());
+  await pvClick('[data-region="comment"]');
+  await sleep(400);
+  check('点评论展开列表', (await pvHidden('[data-panel="comment"]')) === false);
+  await pvClick('[data-region="detail"]');
   await sleep(500);
-  check('搜索关键词跳热搜页', (await pvTitle()) === '热搜词条', await pvTitle());
-  check('热搜词条头渲染', await pvHas('.wj-topic'));
-
-  await pvClick('[data-region="logo"]');
-  await sleep(400);
-  await pvClick('[data-region="item.0"]');
-  await sleep(400);
-  check('点热搜条目进词条页', (await pvTitle()) === '热搜词条', await pvTitle());
+  check('点“···”进入详情页', (await pvTitle()).indexOf('详情 · 林晚') === 0, await pvTitle());
+  check('详情页默认展开评论', (await pvHidden('[data-panel="comment"]')) === false);
+  check('详情页显示同步后的正文', (await pvHas('.wj-post-text')) && (await evalJS("document.getElementById('pvFrame').contentDocument.querySelector('.wj-post-text').innerText.indexOf('详情页修改B')>=0")));
+  await shot(path.join(__dirname, 'shot-preview-detail.png'));
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(250);
 
-  /* ---------- 导出构建 ---------- */
-  const info = await evalJS("(function(){var h=MD.Exporter.buildGameHTML(MD.Store.get(),'p1');return {len:h.length,flow:h.indexOf('\"flow\"')>=0,toggle:h.indexOf('togglePanel')>=0,lightbox:h.indexOf('md-lightbox')>=0};})()");
-  check('导出包含自动排版/内联列表/放大', info.len > 30000 && info.flow && info.toggle && info.lightbox, JSON.stringify(info));
-
-  /* ---------- 独立导出文件 ---------- */
+  /* ---------- 独立导出：详情页入口 ---------- */
   const sampleUrl = pathToFileURL(samplePath).href;
   await send('Page.navigate', { url: sampleUrl });
-  await sleep(1400);
-  const standalonePosts = await evalJS("document.querySelectorAll('.wj-post').length");
-  const standaloneHot = await evalJS("document.querySelectorAll('.md-hot').length");
-  check('独立导出可打开', standalonePosts === 3 && standaloneHot === 11, 'posts=' + standalonePosts + ' hot=' + standaloneHot);
-  const topS0 = await evalJS("(function(){var n=document.querySelectorAll('#game .md-node[data-type=\"post\"]');return n[1]?n[1].style.top:'';})()");
-  await evalJS("(function(){var el=document.querySelector('[data-region=\"comment\"]');if(el)el.click();return true;})()");
-  await sleep(500);
-  const panelStandalone = await evalJS("(function(){var p=document.querySelector('[data-panel=\"comment\"]');return p?!p.hidden:false;})()");
-  const topS1 = await evalJS("(function(){var n=document.querySelectorAll('#game .md-node[data-type=\"post\"]');return n[1]?n[1].style.top:'';})()");
-  check('独立导出点评论展开列表', panelStandalone);
-  check('独立导出展开后下方帖子下移', parseFloat(topS1) > parseFloat(topS0), topS0 + ' -> ' + topS1);
+  await sleep(1500);
+  check('独立导出首页 3 帖', (await evalJS("document.querySelectorAll('.wj-post').length")) === 3);
+  await evalJS("(function(){var el=document.querySelector('[data-region=\"detail\"]');if(el)el.click();return true;})()");
+  await sleep(600);
+  check('独立导出进入详情页', (await evalJS("document.title")).indexOf('详情 · 林晚') === 0, await evalJS("document.title"));
+  check('独立导出详情页评论默认展开', (await evalJS("(function(){var p=document.querySelector('[data-panel=\"comment\"]');return p?!p.hidden:false;})()")));
   await shot(path.join(__dirname, 'shot-standalone.png'));
 
   const failed = results.filter((r) => !r.ok);

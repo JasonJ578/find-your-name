@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>网页工坊 · 微界 Demo</title>
+  <title>网页工坊 · 微界</title>
   <script>
     (function () {
       window.__bootErrors = [];
@@ -26,14 +26,13 @@
       <div class="brand">
         <span class="brand-mark">梦</span>
         <div class="brand-text">
-          <b>网页工坊 <span class="badge">DEMO</span></b>
-          <small><span id="projName">微界 · 交互 Demo</span> · <span id="saveState" class="save-state">已保存</span></small>
+          <b>网页工坊</b>
+          <small><span id="projName">微界 · 交互界面</span> · <span id="saveState" class="save-state">已保存</span></small>
         </div>
       </div>
       <div class="top-actions">
         <button id="btnUndo" class="icon-btn" title="撤销 Ctrl+Z" disabled>↶</button>
         <button id="btnRedo" class="icon-btn" title="重做 Ctrl+Shift+Z" disabled>↷</button>
-        <button id="btnMarks" class="icon-btn marks on" title="显示/隐藏红框交互区域">▣</button>
         <span class="vline"></span>
         <label class="zoom"><span>缩放</span>
           <select id="zoomSel">
@@ -61,7 +60,9 @@
           <input id="palSearch" type="search" placeholder="搜索">
         </div>
         <div id="palList"></div>
-        <div class="pal-foot">单击添加到对应栏目</div>
+        <div class="pal-foot">
+          <label class="pal-insert"><input type="checkbox" id="insertAfter"> 插入到选中组件之后</label>
+        </div>
       </aside>
 
       <section id="workbench">

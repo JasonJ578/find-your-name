@@ -214,11 +214,11 @@
       .join('');
   }
 
-  function postPanel(kind, items, mode) {
+  function postPanel(kind, items, mode, hidden) {
     const list = Array.isArray(items) ? items : [];
     const title = kind === 'repost' ? '转发' : '评论';
     return (
-      '<section class="wj-post-panel" data-panel="' + kind + '" hidden>' +
+      '<section class="wj-post-panel" data-panel="' + kind + '"' + (hidden ? ' hidden' : '') + '>' +
       '<div class="wj-panel-title">' + title + ' <b>' + list.length + '</b></div>' +
       postRows(list, kind === 'repost' ? 'repostList' : 'commentList', mode) +
       '</section>'
@@ -233,6 +233,7 @@
     icon: ICON.post,
     regions: function (node) {
       const list = [
+        { key: 'detail', label: '详情页' },
         { key: 'repost', label: '转发' },
         { key: 'comment', label: '评论' },
       ];
@@ -281,7 +282,7 @@
         '</div>' +
         '<span class="wj-time" data-edit="time">' + esc(p.time) + '</span>' +
         '</div>' +
-        '<span class="wj-more">···</span>' +
+        '<span class="wj-more" data-region="detail">···</span>' +
         '</div>' +
         '<div class="wj-post-text" data-edit="content">' + nl2br(p.content) + '</div>' +
         media +
@@ -290,8 +291,8 @@
         '<span class="wj-act" data-region="comment">' + I.comment + '<span data-edit="comments">' + esc(p.comments) + '</span></span>' +
         '<span class="wj-act">' + I.like + '<span data-edit="likes">' + esc(p.likes) + '</span></span>' +
         '</div>' +
-        postPanel('repost', p.repostList, 'repost') +
-        postPanel('comment', p.commentList, 'comment') +
+        postPanel('repost', p.repostList, 'repost', n.openPanel !== 'repost') +
+        postPanel('comment', p.commentList, 'comment', n.openPanel !== 'comment') +
         '</article>'
       );
     },
@@ -823,6 +824,24 @@
       flow.push(g);
     });
     return flow;
+  };
+
+  MD.syncPostRefs = function (state) {
+    const sources = new Map();
+    state.pages.forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && !n.refId) sources.set(n.id, n);
+      });
+    });
+    state.pages.forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && n.refId && sources.has(n.refId)) {
+          const src = sources.get(n.refId);
+          n.props = JSON.parse(JSON.stringify(src.props));
+          n.regionActions = JSON.parse(JSON.stringify(src.regionActions || {}));
+        }
+      });
+    });
   };
 
   MD.renderNode = function (node) {

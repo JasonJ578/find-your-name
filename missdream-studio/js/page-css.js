@@ -184,8 +184,6 @@ button{cursor:pointer}
 .md-node[data-type="hotspot"]:hover{outline:1.5px dashed #ff8200}
 .md-editing{outline:2px solid #ff8200 !important;background:#fffaf2;border-radius:3px;cursor:text;min-width:20px}
 .md-node ::selection{background:rgba(255,130,0,.28)}
-.md-region-mark{outline:2px solid #ff3b30 !important;outline-offset:1px;border-radius:3px;background:rgba(255,59,48,.05)!important}
-.md-region-active{outline:2px solid #ff3b30 !important;outline-offset:2px;border-radius:3px;box-shadow:0 0 0 3px rgba(255,59,48,.16)}
 .md-post-tools{position:absolute;right:8px;bottom:8px;display:none;gap:4px;z-index:9;background:rgba(20,22,28,.94);border:1px solid #343846;border-radius:7px;padding:3px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .md-node[data-type="post"]:hover .md-post-tools{display:flex}
 .md-post-tools button{border:0;background:transparent;color:#cfd3dc;font:500 11px system-ui,"Microsoft YaHei",sans-serif;padding:3px 7px;border-radius:4px;cursor:pointer}

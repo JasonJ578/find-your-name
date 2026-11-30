@@ -72,11 +72,6 @@ button:disabled { opacity: 0.35; cursor: default; }
   display: inline-grid; place-items: center;
 }
 .icon-btn:hover { border-color: var(--line-2); background: #23262e; }
-.icon-btn.marks.on {
-  color: #ff3b30;
-  border-color: rgba(255, 59, 48, 0.55);
-  background: rgba(255, 59, 48, 0.14);
-}
 .vline { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
 .zoom { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
 .zoom select {
@@ -111,6 +106,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 }
 .tab:hover { background: var(--panel-2); color: var(--text); }
 .tab.on { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+.tab[draggable="true"] { cursor: grab; }
+.tab.dragging { opacity: 0.35; }
+.tab.drag-over { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
 .tab.add { color: var(--accent-2); font-size: 15px; padding: 0 9px; }
 
 /* ---------------- 主布局 ---------------- */
@@ -169,6 +167,8 @@ button:disabled { opacity: 0.35; cursor: default; }
   padding: 9px 12px; border-top: 1px solid var(--line);
   color: #636876; font-size: 10.5px;
 }
+.pal-insert { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.pal-insert input { accent-color: var(--accent); margin: 0; }
 
 /* ---------------- 画布 ---------------- */
 #workbench {
@@ -315,7 +315,7 @@ button:disabled { opacity: 0.35; cursor: default; }
   border: 1px solid var(--line); border-radius: 8px;
   margin-bottom: 7px; overflow: hidden; background: #14161b;
 }
-.region-card.open { border-color: rgba(255, 59, 48, 0.55); }
+.region-card.open { border-color: var(--accent); }
 .region-head {
   display: flex; align-items: center; gap: 7px;
   padding: 8px 9px; cursor: pointer; user-select: none;
@@ -326,9 +326,9 @@ button:disabled { opacity: 0.35; cursor: default; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .region-dot { width: 7px; height: 7px; border-radius: 2px; background: #3a3f4b; flex: 0 0 auto; }
-.region-card.open .region-dot { background: #ff3b30; }
+.region-card.open .region-dot { background: var(--accent); }
 .region-count { flex: 0 0 auto; font-size: 10px; color: #636876; }
-.region-card.open .region-count { color: #ff6b61; }
+.region-card.open .region-count { color: var(--accent-2); }
 .region-body { padding: 0 9px 9px; border-top: 1px solid var(--line); }
 
 .kw-row { display: flex; gap: 5px; align-items: center; margin-bottom: 6px; }

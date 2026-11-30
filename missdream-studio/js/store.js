@@ -1,7 +1,7 @@
 /* 网页工坊 · 项目状态与持久化 */
 (function () {
   const MD = (window.MD = window.MD || {});
-  const KEY = 'missdream.studio.project.v3';
+  const KEY = 'missdream.studio.project.v4';
 
   let state = null;
   let saveTimer = null;
@@ -142,7 +142,7 @@
           avatar: AV.night,
           name: '夜航星',
           time: '5 小时前 · 来自 微界网页版',
-          content: '新 demo 的鼓组重做了三版，还是不对。\n有人听过原版吗？',
+          content: '新小样的鼓组重做了三版，还是不对。\n有人听过原版吗？',
           image: '',
           reposts: '24',
           comments: '118',
@@ -301,7 +301,7 @@
           avatar: AV.night,
           name: '夜航星',
           time: '5 小时前 · 来自 微界网页版',
-          content: '新 demo 的鼓组重做了三版，还是不对。\n有人听过原版吗？',
+          content: '新小样的鼓组重做了三版，还是不对。\n有人听过原版吗？',
           image: '',
           reposts: '24',
           comments: '118',
@@ -321,11 +321,42 @@
       })
     );
 
+    const detailPages = [];
+    const sources = [];
+    [p1, p3, p4].forEach(function (p) {
+      p.nodes.forEach(function (n) {
+        if (n.type === 'post' && !n.refId) sources.push(n);
+      });
+    });
+    sources.forEach(function (src, i) {
+      const pageId = 'd_' + src.id;
+      src.regionActions = src.regionActions || {};
+      src.regionActions.detail = [{ type: 'goto', page: pageId }];
+      const dpage = {
+        id: pageId,
+        name: '详情 · ' + (src.props.name || '帖子') + ' ' + (i + 1),
+        url: 'weijie/post-' + (i + 1) + '.html',
+        background: '#f2f3f5',
+        nodes: [],
+      };
+      dpage.nodes.push(
+        makeNode('header', 0, 0, 1000, { avatar: AV.lin }, [], { regionActions: headerActions() })
+      );
+      dpage.nodes.push(
+        makeNode('post', 140, 80, 600, src.props, [], {
+          refId: src.id,
+          openPanel: 'comment',
+          regionActions: clone(src.regionActions),
+        })
+      );
+      detailPages.push(dpage);
+    });
+
     return {
-      version: 3,
-      name: '微界 · 交互 Demo',
+      version: 4,
+      name: '微界 · 交互界面',
       width: 1000,
-      pages: [p1, p3, p4],
+      pages: [p1, p3, p4].concat(detailPages),
       activePage: 'p1',
       searchKeywords: [
         { keys: ['捕梦网', '捕梦', '新歌'], page: 'p4', label: '热搜：捕梦网' },
@@ -347,7 +378,7 @@
     if (raw) {
       try {
         const s = JSON.parse(raw);
-        if (s && s.version === 3 && Array.isArray(s.pages) && s.pages.length) {
+        if (s && s.version === 4 && Array.isArray(s.pages) && s.pages.length) {
           if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
           state = s;
           return state;
