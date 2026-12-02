@@ -1737,12 +1737,14 @@
   MD.avatar = avatar;
   MD.cover = cover;
 
-  MD.computeFlow = function (page) {
+  MD.computeFlow = function (page, width) {
+    const pw = Number(width) || 0;
     const groups = new Map();
-    const header = [];
+    const full = [];
     (page.nodes || []).forEach(function (n) {
-      if (n.type === 'header') {
-        header.push(n.id);
+      const isFull = n.type === 'header' || (pw && n.w >= pw * 0.95);
+      if (isFull) {
+        full.push(n.id);
         return;
       }
       const key = Math.round(n.x / 10) + '|' + Math.round(n.w / 10);
@@ -1752,7 +1754,7 @@
       if (n.y < g.start) g.start = n.y;
     });
     const flow = [];
-    if (header.length) flow.push({ start: 0, gap: 0, ids: header });
+    if (full.length) flow.push({ start: 0, gap: 0, full: true, ids: full });
     groups.forEach(function (g) {
       flow.push(g);
     });

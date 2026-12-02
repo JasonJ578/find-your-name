@@ -18,7 +18,7 @@
         width: state.width,
         bg: p.background || '#f2f3f5',
         html: MD.renderPage(p),
-        flow: MD.computeFlow(p),
+        flow: MD.computeFlow(p, state.width),
       };
       (p.nodes || []).forEach(function (n) {
         if (n.actions && n.actions.length) actions[n.id] = n.actions;
@@ -47,7 +47,7 @@
       'var D=' + payload + ';' +
       'var root=document.getElementById("game");' +
       'var vars={};var current=null;' +
-      'function reflow(){var p=D.pages[current];if(!p)return;var flow=p.flow||[];for(var i=0;i<flow.length;i++){var g=flow[i];var y=g.start;for(var j=0;j<g.ids.length;j++){var el=root.querySelector(\'[data-node-id="\'+g.ids[j]+\'"]\');if(!el)continue;el.style.top=y+"px";y+=el.offsetHeight+g.gap;}}var bottom=0;var ns=root.querySelectorAll(".md-node");for(var k=0;k<ns.length;k++){bottom=Math.max(bottom,ns[k].offsetTop+ns[k].offsetHeight);}root.style.minHeight=Math.max(window.innerHeight,bottom+80)+"px";}' +
+      'function reflow(){var p=D.pages[current];if(!p)return;var flow=p.flow||[];var fullBottom=0;for(var i=0;i<flow.length;i++){var g=flow[i];if(!g.full)continue;var y=0;for(var j=0;j<g.ids.length;j++){var el=root.querySelector(\'[data-node-id="\'+g.ids[j]+\'"]\');if(!el)continue;el.style.top=y+"px";y+=el.offsetHeight+g.gap;}if(y>fullBottom)fullBottom=y;}for(var i2=0;i2<flow.length;i2++){var g2=flow[i2];if(g2.full)continue;var y2=g2.start<fullBottom?fullBottom:g2.start;for(var j2=0;j2<g2.ids.length;j2++){var el2=root.querySelector(\'[data-node-id="\'+g2.ids[j2]+\'"]\');if(!el2)continue;el2.style.top=y2+"px";y2+=el2.offsetHeight+g2.gap;}}var bottom=0;var ns=root.querySelectorAll(".md-node");for(var k=0;k<ns.length;k++){bottom=Math.max(bottom,ns[k].offsetTop+ns[k].offsetHeight);}root.style.minHeight=Math.max(window.innerHeight,bottom+80)+"px";}' +
       'function fit(){reflow();}' +
       'function toast(msg){var host=document.getElementById("md-toast-host");if(!msg)return;var d=document.createElement("div");d.className="md-toast";d.textContent=msg;host.appendChild(d);setTimeout(function(){d.className="md-toast out";setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},280);},2600);}' +
       'function markHot(){var els=root.querySelectorAll("[data-region]");for(var i=0;i<els.length;i++){var el=els[i];var n=el.closest("[data-node-id]");if(!n)continue;var id=n.getAttribute("data-node-id");var key=el.getAttribute("data-region");var acts=D.regions[id]&&D.regions[id][key];if(acts&&acts.length){el.classList.add("md-hot");el.setAttribute("tabindex","0");}}}' +

@@ -401,9 +401,24 @@
     const s = state();
     const p = activePage();
     if (!p) return;
-    const flow = MD.computeFlow(p);
+    const flow = MD.computeFlow(p, s.width);
+    let fullBottom = 0;
     flow.forEach(function (group) {
-      let top = group.start;
+      if (!group.full) return;
+      let top = 0;
+      group.ids.forEach(function (id) {
+        const node = findNode(id);
+        const el = nodeEl(id);
+        if (!node || !el) return;
+        node.y = Math.round(top);
+        el.style.top = node.y + 'px';
+        top += el.offsetHeight + group.gap;
+      });
+      fullBottom = Math.max(fullBottom, top);
+    });
+    flow.forEach(function (group) {
+      if (group.full) return;
+      let top = Math.max(group.start, fullBottom);
       group.ids.forEach(function (id) {
         const node = findNode(id);
         const el = nodeEl(id);

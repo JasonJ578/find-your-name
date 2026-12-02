@@ -849,7 +849,22 @@ async function getTarget() {
   check('评论图 / 楼中楼 / 评论者动作齐全', cmtInfo.lightbox === 'lightbox' && cmtInfo.replies === 'toggle' && cmtInfo.avatar === 'b_space', JSON.stringify(cmtInfo));
 
   await evalJS("document.querySelector('[data-tab=\"b_space\"]').click(); true");
-  await sleep(600);
+  await sleep(700);
+  const bLayout = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    function rect(t) {
+      var el = root.querySelector('.md-node[data-type="' + t + '"]');
+      return el ? el.getBoundingClientRect() : null;
+    }
+    var b = rect('biliSpaceBanner');
+    var t = rect('biliSpaceTabs');
+    var p = rect('biliPinnedVideo');
+    var g = rect('biliVideoGrid');
+    if (!b || !t || !p || !g) return null;
+    return { bannerBottom: b.bottom, tabsTop: t.top, tabsBottom: t.bottom, pinTop: p.top, pinBottom: p.bottom, gridTop: g.top };
+  })()`);
+  check('空间页通栏与下方栏目不重叠', bLayout && bLayout.bannerBottom <= bLayout.tabsTop + 1 && bLayout.tabsBottom <= bLayout.pinTop + 1 && bLayout.pinBottom <= bLayout.gridTop + 1, JSON.stringify(bLayout));
+
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1400);
   check('试玩打开空间页', (await pvTitle()) === '个人主页 · 林晚', await pvTitle());
