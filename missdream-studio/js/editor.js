@@ -969,6 +969,13 @@
           const target = n.regionActions.detail[0] && n.regionActions.detail[0].page;
           if (!s.pages.some(function (x) { return x.id === target; })) delete n.regionActions.detail;
         }
+        if (n.type === 'post' && !n.refId && n.regionActions && n.regionActions.supertopic) {
+          const st = n.regionActions.supertopic[0];
+          if (!st || !s.pages.some(function (x) { return x.id === st.page; })) {
+            delete n.regionActions.supertopic;
+            if (n.props) n.props.supertopicPage = '';
+          }
+        }
       });
     });
     if (!s.pages.some(function (x) { return x.id === s.activePage; })) s.activePage = s.pages[0].id;
@@ -1206,6 +1213,18 @@
         '</select></label>'
       );
     }
+    if (field.type === 'page') {
+      return (
+        '<label class="fld"><span>' + label + '</span><select data-path="' + path + '">' +
+        '<option value=""' + (!value ? ' selected' : '') + '>（不跳转）</option>' +
+        state()
+          .pages.map(function (p) {
+            return '<option value="' + p.id + '"' + (p.id === value ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
+          })
+          .join('') +
+        '</select></label>'
+      );
+    }
     if (field.type === 'image') {
       const src = value || '';
       return (
@@ -1379,9 +1398,27 @@
     let v = t.value;
     if (t.type === 'checkbox') v = t.checked;
     else if (t.type === 'number') v = Number(t.value);
-    MD.setPath(node.props, t.getAttribute('data-path'), v);
+    const path = t.getAttribute('data-path');
+    MD.setPath(node.props, path, v);
+    if (node.type === 'post' && (path === 'supertopic' || path === 'supertopicPage')) {
+      syncSupertopicAction(node);
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      if (path === 'supertopicPage') renderInspector();
+      return;
+    }
     MD.Store.saveSoon();
     renderCanvasSoon();
+  }
+
+  /* 超话名 + 超话页面都填了，就自动把标签做成“跳到该超话页”的区域动作；
+     未填全时移除动作，保证“没配超话就不显示、也不可点”。*/
+  function syncSupertopicAction(node) {
+    if (!node.regionActions) node.regionActions = {};
+    const name = String((node.props && node.props.supertopic) || '').trim();
+    const pageId = (node.props && node.props.supertopicPage) || '';
+    if (name && pageId) node.regionActions.supertopic = [{ type: 'goto', page: pageId }];
+    else delete node.regionActions.supertopic;
   }
 
   function setGeom(t) {

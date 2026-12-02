@@ -71,6 +71,9 @@ button{cursor:pointer}
 .wj-user{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;line-height:1.4}
 .wj-v{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:var(--brand);color:#fff;font-size:9px;font-weight:700;flex:0 0 auto}
 .wj-time{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.wj-meta-sub{display:flex;align-items:center;gap:8px;margin-top:1px}
+.wj-meta-sub .wj-time{margin-top:0}
+.wj-supertopic{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:9px;background:var(--brand-soft);color:var(--brand-strong);font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;flex:0 0 auto}
 .wj-more{margin-left:auto;color:var(--muted);font-size:16px;letter-spacing:2px;line-height:1;flex:0 0 auto}
 .wj-post-text{margin:12px 0 0;font-size:15px;line-height:1.72;white-space:pre-wrap;word-break:break-word}
 .wj-post-media{margin-top:12px;border-radius:8px;overflow:hidden;background:#eef0f3}
@@ -156,6 +159,15 @@ button{cursor:pointer}
 .wj-topic-heat{color:var(--muted);font-size:12px}
 .wj-topic-desc{margin:14px 0 0;color:var(--text-2);font-size:14px;line-height:1.7}
 
+/* 超话头 */
+.wj-supertopic-head{padding:20px 24px}
+.wj-st-kicker{color:var(--brand-strong);font-size:12px;font-weight:700;letter-spacing:.08em}
+.wj-st-main{display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap}
+.wj-st-name{margin:0;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:.01em}
+.wj-st-stats{color:var(--muted);font-size:12px}
+.wj-st-follow{margin-left:auto;display:inline-flex;align-items:center;height:30px;padding:0 15px;border-radius:15px;background:var(--brand);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.wj-st-intro{margin:10px 0 0;color:var(--text-2);font-size:13px;line-height:1.7}
+
 /* 文本 / 图片 / 按钮 */
 .wj-text{white-space:pre-wrap;word-break:break-word}
 .wj-figure{margin:0}
@@ -212,6 +224,7 @@ body{background:#e9ebee}
 /* 只有配置了动作的红框区域才可点击 */
 .md-hot{cursor:pointer}
 .wj-act.md-hot:hover{color:var(--brand)}
+.wj-supertopic.md-hot:hover{background:#ffe7cc}
 .wj-logo.md-hot:hover,.wj-search.md-hot:hover,.wj-avatar.md-hot:hover{opacity:.92}
 .wj-t-list li.md-hot:hover .wj-t-tag{color:var(--brand)}
 .wj-profile-search.md-hot:hover{border-color:var(--brand);color:var(--brand)}

@@ -238,12 +238,15 @@
         { key: 'comment', label: '评论' },
       ];
       if (node && node.props && node.props.image) list.push({ key: 'image', label: '图片（点击放大）' });
+      if (node && node.props && node.props.supertopic) list.push({ key: 'supertopic', label: '超话标签' });
       return list;
     },
     fields: [
       { key: 'avatar', label: '头像', type: 'image' },
       { key: 'name', label: '昵称', type: 'text' },
       { key: 'time', label: '时间', type: 'text' },
+      { key: 'supertopic', label: '超话名（留空 = 不挂超话）', type: 'text' },
+      { key: 'supertopicPage', label: '超话页面（点击跳转）', type: 'page' },
       { key: 'content', label: '正文', type: 'textarea' },
       { key: 'image', label: '配图', type: 'image' },
       { key: 'reposts', label: '转发数（显示）', type: 'text' },
@@ -257,6 +260,8 @@
       avatar: AV.lin,
       name: '林晚',
       time: '3 小时前 · 来自 微界网页版',
+      supertopic: '',
+      supertopicPage: '',
       content:
         '昨晚 23:40 我还在办公室，整层楼只剩我一个。\n走的时候，消防通道的门是从里面反锁的。\n\n《捕梦网》还差最后一段，明天见。',
       image: cover('图片占位 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
@@ -280,7 +285,12 @@
         '<div class="wj-user"><span data-edit="name">' + esc(p.name) + '</span>' +
         (p.verified ? '<span class="wj-v">V</span>' : '') +
         '</div>' +
+        '<div class="wj-meta-sub">' +
         '<span class="wj-time" data-edit="time">' + esc(p.time) + '</span>' +
+        (p.supertopic
+          ? '<span class="wj-supertopic" data-region="supertopic">#<span data-edit="supertopic">' + esc(p.supertopic) + '</span>#</span>'
+          : '') +
+        '</div>' +
         '</div>' +
         '<span class="wj-more" data-region="detail">···</span>' +
         '</div>' +
@@ -789,12 +799,48 @@
     },
   });
 
+  /* ---------------- 微界 · 超话头 ---------------- */
+  def({
+    type: 'supertopicHeader',
+    name: '超话头',
+    group: '微界',
+    width: 600,
+    icon: ICON.topic,
+    regions: [{ key: 'follow', label: '关注按钮' }],
+    fields: [
+      { key: 'name', label: '超话名', type: 'text' },
+      { key: 'intro', label: '简介', type: 'textarea' },
+      { key: 'stats', label: '数据（帖子 / 关注）', type: 'text' },
+      { key: 'button', label: '关注按钮文案', type: 'text' },
+    ],
+    defaults: {
+      name: '#捕梦网#',
+      intro: '这里收着所有关于《捕梦网》的碎片：没写完的歌、深夜的录音室，和那些不肯散场的讨论。',
+      stats: '1.2 万帖子 · 3.4 万关注',
+      button: '+ 关注',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="wj-card wj-supertopic-head">' +
+        '<div class="wj-st-kicker">微界超话</div>' +
+        '<div class="wj-st-main">' +
+        '<h2 class="wj-st-name" data-edit="name">' + esc(p.name) + '</h2>' +
+        '<span class="wj-st-stats" data-edit="stats">' + esc(p.stats) + '</span>' +
+        '<span class="wj-st-follow" data-region="follow"><span data-edit="button">' + esc(p.button) + '</span></span>' +
+        '</div>' +
+        '<p class="wj-st-intro" data-edit="intro">' + nl2br(p.intro) + '</p>' +
+        '</section>'
+      );
+    },
+  });
+
   /* ---------------- 渲染与工具 ---------------- */
   MD.COMPONENTS = registry;
   MD.GROUPS = [
     {
       name: '微界',
-      types: ['header', 'sideNav', 'composer', 'feedTabs', 'post', 'comments', 'trending', 'profileHeader', 'peopleCard', 'topicHeader'],
+      types: ['header', 'sideNav', 'composer', 'feedTabs', 'post', 'comments', 'trending', 'profileHeader', 'peopleCard', 'topicHeader', 'supertopicHeader'],
     },
     { name: '通用', types: ['text', 'image', 'button'] },
     { name: '解谜', types: ['hotspot'] },

@@ -325,6 +325,102 @@ async function getTarget() {
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(250);
 
+  /* ---------- 超话：字段、徽章、详情同步、导出跳转 ---------- */
+  await evalJS("document.querySelector('[data-tab-add]').click(); true");
+  await sleep(700);
+  const stPage = await evalJS("MD.Store.get().pages[MD.Store.get().pages.length - 1].id");
+  const stPageName = await evalJS("MD.Store.get().pages[MD.Store.get().pages.length - 1].name");
+  check('新建超话页', !!stPage, stPage + ' / ' + stPageName);
+
+  await evalJS("document.querySelector('[data-pal=\"supertopicHeader\"]').click(); true");
+  await sleep(600);
+  const stHead = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    return p ? p.nodes.filter(function(n){return n.type==='supertopicHeader';}).length : -1;
+  })()`);
+  check('新增“超话头”组件', stHead === 1, 'count=' + stHead);
+
+  await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
+  await sleep(600);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var node = root.querySelector('.md-node[data-node-id="${ids.post}"]');
+    var t = node.querySelector('.wj-post-text');
+    var r = t.getBoundingClientRect();
+    t.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 51, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="supertopic"]');
+    if (!i) return false;
+    i.focus();
+    i.value = '捕梦网';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(300);
+  await evalJS(`(function(){
+    var sel = document.querySelector('#inspector [data-path="supertopicPage"]');
+    if (!sel) return false;
+    sel.value = '${stPage}';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(500);
+  const stState = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='p1';});
+    var post = p.nodes.find(function(n){return n.id==='${ids.post}';});
+    return { name: post.props.supertopic, page: post.props.supertopicPage, act: JSON.stringify(post.regionActions.supertopic || null) };
+  })()`);
+  check('帖子写入超话名 / 超话页面', stState.name === '捕梦网' && stState.page === stPage, JSON.stringify(stState));
+  check('自动生成 goto 区域动作', stState.act.indexOf('"goto"') >= 0, stState.act);
+  const stHot = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.md-node[data-node-id="${ids.post}"] .wj-supertopic');
+    return el ? el.textContent : '';
+  })()`);
+  check('首页帖子显示超话徽章', stHot === '#捕梦网#', stHot);
+  const otherBadges = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.wj-supertopic').length");
+  check('未配置超话的帖子不显示徽章', otherBadges === 1, 'badges=' + otherBadges);
+
+  await evalJS(`document.querySelector('[data-tab="${ids.detail}"]').click(); true`);
+  await sleep(700);
+  const dHot = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.wj-supertopic');
+    return el ? el.textContent : '';
+  })()`);
+  check('详情页同步显示超话徽章', dHot === '#捕梦网#', dHot);
+  const dAct = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var d = s.pages.find(function(p){return p.id==='${ids.detail}';});
+    var n = d.nodes.find(function(x){return x.type==='post';});
+    return JSON.stringify(n.regionActions.supertopic || null);
+  })()`);
+  check('详情页引用同步区域动作', dAct.indexOf('"goto"') >= 0, dAct);
+
+  const stExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
+  const stSamplePath = path.join(__dirname, 'st-export.html');
+  fs.writeFileSync(stSamplePath, stExport);
+  check('导出包含超话徽章与区域', stExport.indexOf('wj-supertopic') >= 0 && stExport.indexOf('supertopic') >= 0);
+  await send('Page.navigate', { url: pathToFileURL(stSamplePath).href });
+  await sleep(1500);
+  const stBadge = await evalJS(`(function(){
+    var el = document.querySelector('.wj-supertopic');
+    return el ? { text: el.textContent, hot: el.classList.contains('md-hot') } : null;
+  })()`);
+  check('导出首页超话徽章可点', !!stBadge && stBadge.hot === true, JSON.stringify(stBadge));
+  await evalJS("(function(){var el=document.querySelector('.wj-supertopic');if(el)el.click();return true;})()");
+  await sleep(700);
+  check('点超话徽章跳到超话页', (await evalJS("document.title")) === stPageName, await evalJS("document.title"));
+  try { fs.unlinkSync(stSamplePath); } catch (e) {}
+
   /* ---------- 独立导出：详情页入口 ---------- */
   const sampleUrl = pathToFileURL(samplePath).href;
   await send('Page.navigate', { url: sampleUrl });
