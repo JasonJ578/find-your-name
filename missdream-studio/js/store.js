@@ -36,6 +36,36 @@
     return node;
   }
 
+  function defaultSections() {
+    return [
+      { id: 'weijie', name: '微界', slug: 'weijie' },
+      { id: 'oo', name: 'OO', slug: 'oo' },
+      { id: 'bili', name: '噼哩噼哩', slug: 'bili' },
+      { id: 'forum', name: '论坛', slug: 'forum' },
+      { id: 'official', name: '官网', slug: 'official' },
+    ];
+  }
+
+  /* 旧工程迁移：补分区、补 page.section、修正 activePage / activeSection。
+     只做增量，不删任何页面。 */
+  function migrate(s) {
+    if (!s || !Array.isArray(s.pages)) return s;
+    if (!Array.isArray(s.sections) || !s.sections.length) s.sections = defaultSections();
+    const ids = new Set(s.sections.map(function (x) { return x.id; }));
+    s.pages.forEach(function (p) {
+      if (!p.section || !ids.has(p.section)) p.section = 'weijie';
+    });
+    if (!s.activeSection || !ids.has(s.activeSection)) {
+      const ap = s.pages.find(function (p) { return p.id === s.activePage; });
+      s.activeSection = ap ? ap.section : s.sections[0].id;
+    }
+    if (!s.pages.some(function (p) { return p.id === s.activePage; })) {
+      const first = s.pages.find(function (p) { return p.section === s.activeSection; }) || s.pages[0];
+      s.activePage = first ? first.id : '';
+    }
+    return s;
+  }
+
   function defaultProject() {
     const AV = {
       lin: MD.avatar('林', '#d0ebff', '#74c0fc'),
@@ -352,11 +382,18 @@
       detailPages.push(dpage);
     });
 
+    const pages = [p1, p3, p4].concat(detailPages);
+    pages.forEach(function (p) {
+      p.section = 'weijie';
+    });
+
     return {
       version: 4,
       name: '微界 · 交互界面',
       width: 1000,
-      pages: [p1, p3, p4].concat(detailPages),
+      sections: defaultSections(),
+      activeSection: 'weijie',
+      pages: pages,
       activePage: 'p1',
       searchKeywords: [
         { keys: ['捕梦网', '捕梦', '新歌'], page: 'p4', label: '热搜：捕梦网' },
@@ -379,8 +416,18 @@
       try {
         const s = JSON.parse(raw);
         if (s && s.version === 4 && Array.isArray(s.pages) && s.pages.length) {
-          if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
-          state = s;
+          const needMigrate =
+            !Array.isArray(s.sections) ||
+            !s.sections.length ||
+            s.pages.some(function (p) { return !p.section; });
+          if (needMigrate) {
+            try {
+              localStorage.setItem(KEY + '.bak', raw);
+            } catch (e) {
+              /* 备份失败不阻挡迁移 */
+            }
+          }
+          state = migrate(s);
           return state;
         }
       } catch (e) {
@@ -429,6 +476,8 @@
 
   MD.uid = uid;
   MD.makeNode = makeNode;
+  MD.defaultSections = defaultSections;
+  MD.migrateProject = migrate;
   MD.Store = {
     load: load,
     get: function () {
@@ -437,6 +486,7 @@
     replace: replace,
     reset: reset,
     defaultProject: defaultProject,
+    migrate: migrate,
     saveSoon: saveSoon,
     saveNow: saveNow,
     canPersist: function () {

@@ -23,11 +23,12 @@
   const state = () => MD.Store.get();
   const activePage = () => {
     const s = state();
-    return s.pages.find((p) => p.id === s.activePage) || s.pages[0];
+    return s.pages.find((p) => p.id === s.activePage) || null;
   };
   const findNode = (id) => {
     if (!id) return null;
     const p = activePage();
+    if (!p) return null;
     return (p.nodes || []).find((n) => n.id === id) || null;
   };
   const findSourceNode = (node) => {
@@ -61,8 +62,10 @@
     onSaveState(MD.Store.canPersist() ? 'saved' : 'readonly');
 
     buildPalette();
+    renderSectionBar();
     renderTabs();
     bindTopbar();
+    bindSectionBar();
     bindTabs();
     bindPalette();
     bindInspector();
@@ -96,8 +99,12 @@
       if (page) {
         const s = state();
         if (s.pages.some((p) => p.id === page)) {
+          const target = s.pages.find((p) => p.id === page);
           s.activePage = page;
+          s.activeSection = target.section;
           selectedId = null;
+          buildPalette();
+          renderSectionBar();
           renderTabs();
           renderCanvas();
           renderInspector();
@@ -150,7 +157,10 @@
     if (!ready) return;
     const s = state();
     const p = activePage();
-    if (!p) return;
+    if (!p) {
+      renderEmptySection();
+      return;
+    }
     root.style.width = s.width + 'px';
     root.style.background = p.background || '#f2f3f5';
     if (MD.reconcileSupertopicPages(s)) MD.Store.saveSoon();
@@ -160,6 +170,28 @@
     applyPostPanels();
     requestAnimationFrame(reflow);
     setTimeout(reflow, 180);
+  }
+
+  function renderEmptySection() {
+    const s = state();
+    const sec = s.sections.find(function (x) { return x.id === activeSectionId(); });
+    root.style.width = s.width + 'px';
+    root.style.background = '#f2f3f5';
+    root.innerHTML =
+      '<div class="md-empty-section"><b>' + MD.esc(sec ? sec.name : '') + ' · 分区还是空的</b>' +
+      '<p>点页面栏右侧的 + 新建页面，再从左侧组件库添加组件。</p></div>';
+    pageH = 520;
+    host.style.width = s.width + 'px';
+    host.style.height = pageH + 'px';
+    host.style.transformOrigin = 'top left';
+    host.style.transform = 'scale(' + scale + ')';
+    const wrap = $('#stageWrap');
+    if (wrap) {
+      wrap.style.width = Math.round(s.width * scale) + 'px';
+      wrap.style.height = Math.round(pageH * scale) + 'px';
+    }
+    updateSelection();
+    updateStatus();
   }
 
   function decoratePosts() {
@@ -234,6 +266,7 @@
       : null;
     const page = {
       id: pageId,
+      section: sourcePage ? sourcePage.section : 'weijie',
       name: '详情 · ' + (postNode.props.name || '帖子') + ' ' + (s.pages.length + 1),
       url: 'weijie/post-' + (s.pages.length + 1) + '.html',
       background: '#f2f3f5',
@@ -416,7 +449,8 @@
 
   function onResize() {
     computeScale();
-    measure();
+    if (!activePage()) renderEmptySection();
+    else measure();
   }
 
   /* ============ 选中层 ============ */
@@ -1010,6 +1044,10 @@
     if (!def) return;
     const s = state();
     const p = activePage();
+    if (!p) {
+      toast('这个分区还没有页面，先点 + 新建页面');
+      return;
+    }
     const insertAfter = !!($('#insertAfter') && $('#insertAfter').checked);
     if (type === 'header' && p.nodes.some((n) => n.type === 'header')) {
       toast('每页只能有一个顶栏');
@@ -1155,11 +1193,81 @@
 
   /* ============ 页面 ============ */
 
+  function activeSectionId() {
+    const s = state();
+    return s.activeSection || 'weijie';
+  }
+
+  /* 页面下拉：按分区分组，跨分区可选（goto / 搜索 / 超话页面都用它）。 */
+  function pageOptionsHTML(selected, emptyLabel) {
+    const s = state();
+    const groups = s.sections
+      .map(function (sec) {
+        const ps = s.pages.filter(function (p) { return p.section === sec.id; });
+        if (!ps.length) return '';
+        return (
+          '<optgroup label="' + MD.esc(sec.name) + '">' +
+          ps.map(function (p) {
+            return '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
+          }).join('') +
+          '</optgroup>'
+        );
+      })
+      .join('');
+    return (emptyLabel ? '<option value=""' + (!selected ? ' selected' : '') + '>' + MD.esc(emptyLabel) + '</option>' : '') + groups;
+  }
+
+  function renderSectionBar() {
+    const host = $('#sections');
+    if (!host) return;
+    const s = state();
+    host.innerHTML = s.sections
+      .map(function (sec) {
+        const n = s.pages.filter(function (p) { return p.section === sec.id; }).length;
+        return (
+          '<button class="section-chip' + (sec.id === s.activeSection ? ' on' : '') + '" data-section="' + sec.id + '" title="切到该分区">' +
+          MD.esc(sec.name) + '<em>' + n + '</em></button>'
+        );
+      })
+      .join('');
+  }
+
+  function switchSection(id) {
+    const s = state();
+    const sec = s.sections.find(function (x) { return x.id === id; });
+    if (!sec) return;
+    s.activeSection = id;
+    const page = s.pages.find(function (p) { return p.section === id; });
+    s.activePage = page ? page.id : '';
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveSoon();
+    buildPalette();
+    renderSectionBar();
+    renderTabs();
+    renderInspector();
+    renderCanvas();
+    updateStatus();
+    const wb = $('#workbench');
+    if (wb) wb.scrollTop = 0;
+  }
+
+  function bindSectionBar() {
+    const host = $('#sections');
+    if (!host) return;
+    host.addEventListener('click', function (e) {
+      const btn = e.target.closest ? e.target.closest('[data-section]') : null;
+      if (btn) switchSection(btn.getAttribute('data-section'));
+    });
+  }
+
   function renderTabs() {
     const s = state();
     const host = $('#tabs');
+    const sec = activeSectionId();
     host.innerHTML =
       s.pages
+        .filter(function (p) { return p.section === sec; })
         .map(
           (p) =>
             '<button class="tab' + (p.id === s.activePage ? ' on' : '') + '" draggable="true" data-tab="' + p.id + '" title="双击重命名 / 拖动排序">' +
@@ -1171,12 +1279,16 @@
 
   function switchPage(id) {
     const s = state();
-    if (!s.pages.some((p) => p.id === id)) return;
+    const page = s.pages.find((p) => p.id === id);
+    if (!page) return;
     if (s.activePage === id) return;
     s.activePage = id;
+    s.activeSection = page.section;
     selectedId = null;
     selectedRegion = null;
     MD.Store.saveSoon();
+    buildPalette();
+    renderSectionBar();
     renderTabs();
     renderInspector();
     renderCanvas();
@@ -1187,31 +1299,44 @@
 
   function addPage() {
     const s = state();
+    const sec = s.sections.find(function (x) { return x.id === activeSectionId(); }) || s.sections[0];
     const id = 'p_' + Math.random().toString(36).slice(2, 7);
     const page = {
       id: id,
+      section: sec.id,
       name: '新页面 ' + (s.pages.length + 1),
-      url: 'page/' + (s.pages.length + 1) + '.html',
+      url: (sec.slug || sec.id) + '/page-' + (s.pages.length + 1) + '.html',
       background: '#f2f3f5',
       nodes: [],
     };
     pushUndo(JSON.stringify(s));
-    page.nodes.push(MD.makeNode('header', 0, 0, s.width, {}));
-    page.nodes.push(
-      MD.makeNode('text', 140, 100, 520, {
-        content: '新页面。从左侧拖组件进来，或双击这里改字。',
-      })
-    );
+    if (sec.id === 'weijie') {
+      page.nodes.push(MD.makeNode('header', 0, 0, s.width, {}));
+      page.nodes.push(
+        MD.makeNode('text', 140, 100, 520, {
+          content: '新页面。从左侧拖组件进来，或双击这里改字。',
+        })
+      );
+    } else {
+      page.nodes.push(
+        MD.makeNode('text', 140, 90, 560, {
+          content: sec.name + ' 分区的新页面。\n该分区暂时只有通用组件（文本 / 图片 / 按钮）；专属组件以后再加。',
+        })
+      );
+    }
     s.pages.push(page);
     s.activePage = id;
+    s.activeSection = sec.id;
     selectedId = null;
     selectedRegion = null;
     MD.Store.saveNow();
+    buildPalette();
+    renderSectionBar();
     renderTabs();
     renderInspector();
     renderCanvas();
     updateStatus();
-    toast('已新建页面');
+    toast('已在「' + sec.name + '」新建页面');
   }
 
   function deletePage(id) {
@@ -1248,10 +1373,17 @@
         }
       });
     });
-    if (!s.pages.some(function (x) { return x.id === s.activePage; })) s.activePage = s.pages[0].id;
+    if (!s.pages.some(function (x) { return x.id === s.activePage; })) {
+      const same = s.pages.find(function (x) { return x.section === s.activeSection; });
+      const first = same || s.pages[0];
+      s.activePage = first ? first.id : '';
+      if (first) s.activeSection = first.section;
+    }
     selectedId = null;
     selectedRegion = null;
     MD.Store.saveNow();
+    buildPalette();
+    renderSectionBar();
     renderTabs();
     renderInspector();
     renderCanvas();
@@ -1306,7 +1438,18 @@
   function afterHistory() {
     selectedId = null;
     selectedRegion = null;
+    const s = state();
+    const pg = activePage();
+    if (pg) {
+      s.activeSection = pg.section;
+    } else {
+      const first = s.pages.find(function (x) { return x.section === s.activeSection; }) || s.pages[0];
+      s.activePage = first ? first.id : '';
+      if (first) s.activeSection = first.section;
+    }
     MD.Store.saveNow();
+    buildPalette();
+    renderSectionBar();
     renderTabs();
     renderInspector();
     renderCanvas();
@@ -1335,36 +1478,61 @@
   function pageInspectorHTML() {
     const s = state();
     const p = activePage();
-    return (
+    const curSec = s.sections.find(function (x) { return x.id === (p ? p.section : s.activeSection); }) || s.sections[0];
+    const head =
       '<div class="insp-section">' +
       '<h4>项目</h4>' +
       '<label class="fld"><span>项目名称</span><input type="text" data-proj="name" value="' + MD.esc(s.name) + '"></label>' +
-      '</div>' +
+      '</div>';
+    const current = p
+      ? '<div class="insp-section">' +
+        '<h4>当前页面 · ' + MD.esc(curSec ? curSec.name : '') + '</h4>' +
+        '<label class="fld"><span>页面名称</span><input type="text" data-page="name" value="' + MD.esc(p.name) + '"></label>' +
+        '<label class="fld"><span>页面地址</span><input type="text" data-page="url" value="' + MD.esc(p.url || '') + '"></label>' +
+        '<label class="fld"><span>所属分区</span><select data-page="section">' +
+        s.sections
+          .map(function (x) {
+            return '<option value="' + x.id + '"' + (p.section === x.id ? ' selected' : '') + '>' + MD.esc(x.name) + '</option>';
+          })
+          .join('') +
+        '</select></label>' +
+        '<label class="fld"><span>背景色</span><input type="color" data-page="background" value="' + MD.esc(p.background || '#f2f3f5') + '"></label>' +
+        '<p class="hint">设计宽度 1000px 已锁定；页面高度随内容自动增长。</p>' +
+        '</div>'
+      : '<div class="insp-section"><h4>当前分区 · ' + MD.esc(curSec ? curSec.name : '') + '</h4>' +
+        '<p class="hint">该分区还没有页面；点下面「+ 新建页面」开始，或切到其他分区。</p></div>';
+    const list =
       '<div class="insp-section">' +
-      '<h4>当前页面</h4>' +
-      '<label class="fld"><span>页面名称</span><input type="text" data-page="name" value="' + MD.esc(p.name) + '"></label>' +
-      '<label class="fld"><span>页面地址</span><input type="text" data-page="url" value="' + MD.esc(p.url || '') + '"></label>' +
-      '<label class="fld"><span>背景色</span><input type="color" data-page="background" value="' + MD.esc(p.background || '#f2f3f5') + '"></label>' +
-      '<p class="hint">设计宽度 1000px 已锁定；页面高度随内容自动增长。</p>' +
-      '</div>' +
-      '<div class="insp-section">' +
-      '<h4>页面列表</h4>' +
+      '<h4>页面列表（按分区）</h4>' +
       '<div class="page-list">' +
-      s.pages
-        .map(
-          (x) =>
-            '<div class="page-row' + (x.id === s.activePage ? ' on' : '') + '">' +
-            '<button class="page-open" data-page-switch="' + x.id + '">' + MD.esc(x.name) + '</button>' +
-            '<button class="mini" data-page-del="' + x.id + '" ' + (s.pages.length <= 1 ? 'disabled' : '') + '>删除</button>' +
+      s.sections
+        .map(function (sec) {
+          const ps = s.pages.filter(function (x) { return x.section === sec.id; });
+          return (
+            '<div class="page-group"><div class="page-group-title">' + MD.esc(sec.name) + '<em>' + ps.length + '</em></div>' +
+            (ps.length
+              ? ps
+                  .map(function (x) {
+                    return (
+                      '<div class="page-row' + (x.id === s.activePage ? ' on' : '') + '">' +
+                      '<button class="page-open" data-page-switch="' + x.id + '">' + MD.esc(x.name) + '</button>' +
+                      '<button class="mini" data-page-del="' + x.id + '" ' + (s.pages.length <= 1 ? 'disabled' : '') + '>删除</button>' +
+                      '</div>'
+                    );
+                  })
+                  .join('')
+              : '<div class="empty">暂无页面</div>') +
             '</div>'
-        )
+          );
+        })
         .join('') +
       '</div>' +
       '<button class="add-btn" data-page-add>+ 新建页面</button>' +
-      '</div>' +
+      '</div>';
+    const keywords =
       '<div class="insp-section">' +
       '<h4>搜索关键词</h4>' +
-      '<p class="hint">玩家在搜索框输入这些词时，跳到对应页面。</p>' +
+      '<p class="hint">玩家在搜索框输入这些词时，跳到对应页面（可跨分区）。</p>' +
       ((s.searchKeywords || []).length
         ? s.searchKeywords
             .map(function (k, i) {
@@ -1372,13 +1540,7 @@
                 '<div class="kw-row">' +
                 '<input type="text" data-kw="keys" data-kw-index="' + i + '" value="' +
                 MD.esc((k.keys || []).join(' / ')) + '" placeholder="关键词，用 / 分隔">' +
-                '<select data-kw="page" data-kw-index="' + i + '">' +
-                s.pages
-                  .map(function (p) {
-                    return '<option value="' + p.id + '"' + (k.page === p.id ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
-                  })
-                  .join('') +
-                '</select>' +
+                '<select data-kw="page" data-kw-index="' + i + '">' + pageOptionsHTML(k.page) + '</select>' +
                 '<button class="mini danger" data-kw-del="' + i + '">×</button>' +
                 '</div>'
               );
@@ -1386,7 +1548,12 @@
             .join('')
         : '<div class="empty">还没有关键词</div>') +
       '<button class="add-btn" data-kw-add>+ 添加关键词</button>' +
-      '</div>' +
+      '</div>';
+    return (
+      head +
+      current +
+      list +
+      keywords +
       '<div class="insp-section tips">' +
       '<p>· 组件位置和宽度已锁定</p>' +
       '<p>· 双击文字直接改，双击图片换图</p>' +
@@ -1504,12 +1671,7 @@
     if (field.type === 'page') {
       return (
         '<label class="fld"><span>' + label + '</span><select data-path="' + path + '">' +
-        '<option value=""' + (!value ? ' selected' : '') + '>（不跳转）</option>' +
-        state()
-          .pages.map(function (p) {
-            return '<option value="' + p.id + '"' + (p.id === value ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
-          })
-          .join('') +
+        pageOptionsHTML(value, '（不跳转）') +
         '</select></label>'
       );
     }
@@ -1585,11 +1747,7 @@
             if (a.type === 'goto') {
               params =
                 '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
-                state()
-                  .pages.map(function (p) {
-                    return '<option value="' + p.id + '"' + (a.page === p.id ? ' selected' : '') + '>' + MD.esc(p.name) + '</option>';
-                  })
-                  .join('') +
+                pageOptionsHTML(a.page) +
                 '</select>';
             } else if (a.type === 'toast') {
               params =
@@ -1739,6 +1897,7 @@
   function setPageField(t) {
     const s = state();
     const p = activePage();
+    if (!p) return;
     const key = t.getAttribute('data-page');
     if (key === 'width') {
       setPageWidth(t.value);
@@ -1749,6 +1908,19 @@
       p.background = t.value;
       MD.Store.saveSoon();
       renderCanvasSoon();
+      return;
+    }
+    if (key === 'section') {
+      const target = s.sections.find(function (x) { return x.id === t.value; });
+      if (!target) return;
+      p.section = target.id;
+      s.activeSection = target.id;
+      MD.Store.saveSoon();
+      buildPalette();
+      renderSectionBar();
+      renderTabs();
+      renderCanvas();
+      renderInspector();
       return;
     }
     p[key] = t.value;
@@ -2107,11 +2279,16 @@
 
   function buildPalette() {
     const host = $('#palList');
+    const sec = activeSectionId();
     host.innerHTML = MD.GROUPS.map(function (g) {
-      const items = g.types
+      const types = g.types.filter(function (t) {
+        const d = MD.COMPONENTS[t];
+        return d && (!d.sections || d.sections.indexOf(sec) >= 0);
+      });
+      if (!types.length) return '';
+      const items = types
         .map(function (t) {
           const d = MD.COMPONENTS[t];
-          if (!d) return '';
           return (
             '<div class="pal-item" data-pal="' + t + '" title="单击添加到页面">' +
             '<span class="pal-ico">' + d.icon + '</span>' +
@@ -2123,7 +2300,7 @@
         '<div class="pal-group" data-group="' + MD.esc(g.name) + '">' +
         '<div class="pal-group-title" data-group-toggle="' + MD.esc(g.name) + '">' +
         '<span class="pal-caret">▼</span><span>' + MD.esc(g.name) + '</span>' +
-        '<em>' + g.types.length + '</em></div>' +
+        '<em>' + types.length + '</em></div>' +
         '<div class="pal-group-body">' + items + '</div></div>'
       );
     }).join('');
@@ -2216,6 +2393,7 @@
         try {
           const s = JSON.parse(reader.result);
           if (!s || !Array.isArray(s.pages) || !s.pages.length || !s.width) throw new Error('不是有效的工程文件');
+          MD.Store.migrate(s);
           if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
           MD.Store.replace(s);
           undoStack.length = 0;
@@ -2236,7 +2414,7 @@
     $('#pvClose').addEventListener('click', closePreview);
     $('#pvNew').addEventListener('click', function () {
       const s = state();
-      const html = MD.Exporter.buildGameHTML(s, s.activePage);
+      const html = MD.Exporter.buildGameHTML(s, s.activePage || (s.pages[0] && s.pages[0].id));
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const w = window.open(url, '_blank');
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
@@ -2249,7 +2427,7 @@
 
   function openPreview() {
     const s = state();
-    const html = MD.Exporter.buildGameHTML(s, s.activePage);
+    const html = MD.Exporter.buildGameHTML(s, s.activePage || (s.pages[0] && s.pages[0].id));
     $('#pvFrame').srcdoc = html;
     $('#previewOverlay').hidden = false;
   }
@@ -2290,8 +2468,12 @@
   function updateStatus() {
     const s = state();
     const p = activePage();
+    const sec = s.sections.find(function (x) { return x.id === (p ? p.section : activeSectionId()); });
     const left = $('#statusLeft');
-    if (left) left.textContent = s.name + ' · ' + s.pages.length + ' 页 · ' + (p ? p.nodes.length : 0) + ' 个组件';
+    if (left) {
+      left.textContent =
+        s.name + ' · ' + (sec ? sec.name : '') + ' · ' + s.pages.length + ' 页 · ' + (p ? p.nodes.length : 0) + ' 个组件';
+    }
     const right = $('#statusRight');
     if (right) {
       const node = selectedId ? findNode(selectedId) : null;

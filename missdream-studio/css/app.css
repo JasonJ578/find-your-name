@@ -32,7 +32,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 #app {
   height: 100vh;
   display: grid;
-  grid-template-rows: 52px 38px minmax(0, 1fr) 26px;
+  grid-template-rows: 52px 36px 38px minmax(0, 1fr) 26px;
 }
 
 /* ---------------- 顶栏 ---------------- */
@@ -90,6 +90,30 @@ button:disabled { opacity: 0.35; cursor: default; }
   box-shadow: 0 4px 16px rgba(255, 130, 0, 0.22);
 }
 .btn.primary:hover { background: #ff9326; border-color: #ff9326; }
+
+/* ---------------- 分区条 ---------------- */
+#sectionbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 14px; background: var(--panel);
+  border-bottom: 1px solid var(--line); overflow-x: auto;
+}
+#sections { display: flex; align-items: center; gap: 6px; }
+.section-chip {
+  height: 26px; padding: 0 12px; border-radius: 13px;
+  border: 1px solid var(--line); background: var(--panel-2);
+  color: var(--text-2); font-size: 11.5px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.section-chip em {
+  font-style: normal; font-size: 10px; color: var(--muted);
+  background: rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 0 5px; line-height: 14px;
+}
+.section-chip:hover { border-color: var(--line-2); color: var(--text); }
+.section-chip.on {
+  background: var(--accent-soft, rgba(255, 130, 0, 0.14));
+  border-color: var(--accent); color: var(--accent-2); font-weight: 600;
+}
+.section-chip.on em { color: var(--accent-2); background: rgba(255, 130, 0, 0.12); }
 
 /* ---------------- 页面条 ---------------- */
 #pagebar {
@@ -345,6 +369,13 @@ button:disabled { opacity: 0.35; cursor: default; }
 .kw-row input:focus, .kw-row select:focus { border-color: var(--accent); }
 
 .page-list { margin-bottom: 8px; }
+.page-group { margin-bottom: 7px; }
+.page-group-title {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 2px 4px; font-size: 10px; color: var(--muted); letter-spacing: 0.06em;
+}
+.page-group-title em { font-style: normal; font-size: 9.5px; color: var(--muted); }
+.page-group .empty { padding: 2px 2px 6px; font-size: 10.5px; color: var(--muted); }
 .page-row { display: flex; gap: 5px; margin-bottom: 5px; }
 .page-open {
   flex: 1; height: 27px; text-align: left; padding: 0 8px;

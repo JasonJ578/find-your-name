@@ -187,6 +187,7 @@
   /* ---------------- 微界 · 顶栏 ---------------- */
   def({
     type: 'header',
+    sections: ['weijie'],
     name: '顶栏',
     group: '微界',
     width: 1000,
@@ -231,6 +232,7 @@
   /* ---------------- 微界 · 发布框 ---------------- */
   def({
     type: 'composer',
+    sections: ['weijie'],
     name: '发布框',
     group: '微界',
     width: 600,
@@ -302,6 +304,7 @@
 
   def({
     type: 'post',
+    sections: ['weijie'],
     name: '帖子卡',
     group: '微界',
     width: 600,
@@ -387,6 +390,7 @@
   /* ---------------- 微界 · 评论列表 ---------------- */
   def({
     type: 'comments',
+    sections: ['weijie'],
     name: '评论列表',
     group: '微界',
     width: 600,
@@ -456,6 +460,7 @@
   /* ---------------- 微界 · 热搜榜 ---------------- */
   def({
     type: 'trending',
+    sections: ['weijie'],
     name: '热搜榜',
     group: '微界',
     width: 220,
@@ -656,6 +661,7 @@
   /* ---------------- 微界 · 左侧导航 ---------------- */
   def({
     type: 'sideNav',
+    sections: ['weijie'],
     name: '左侧导航',
     group: '微界',
     width: 110,
@@ -702,6 +708,7 @@
   /* ---------------- 微界 · 信息流标签 ---------------- */
   def({
     type: 'feedTabs',
+    sections: ['weijie'],
     name: '信息流标签',
     group: '微界',
     width: 600,
@@ -727,6 +734,7 @@
   /* ---------------- 微界 · 个人主页头部 ---------------- */
   def({
     type: 'profileHeader',
+    sections: ['weijie'],
     name: '个人主页头部',
     group: '微界',
     width: 600,
@@ -797,6 +805,7 @@
   /* ---------------- 微界 · 你可能感兴趣的人 ---------------- */
   def({
     type: 'peopleCard',
+    sections: ['weijie'],
     name: '感兴趣的人',
     group: '微界',
     width: 220,
@@ -848,6 +857,7 @@
   /* ---------------- 微界 · 热搜词条头 ---------------- */
   def({
     type: 'topicHeader',
+    sections: ['weijie'],
     name: '热搜词条头',
     group: '微界',
     width: 600,
@@ -878,6 +888,7 @@
   /* ---------------- 微界 · 超话头 ---------------- */
   def({
     type: 'supertopicHeader',
+    sections: ['weijie'],
     name: '超话头',
     group: '微界',
     width: 600,

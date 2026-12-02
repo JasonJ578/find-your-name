@@ -625,6 +625,129 @@ async function getTarget() {
   check('独立导出详情页评论默认展开', (await evalJS("(function(){var p=document.querySelector('[data-panel=\"comment\"]');return p?!p.hidden:false;})()")));
   await shot(path.join(__dirname, 'shot-standalone.png'));
 
+  /* ---------- 分区：默认归属、空分区、组件隔离、跨分区跳转 ---------- */
+  await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href });
+  await sleep(1800);
+  await waitFor("document.querySelectorAll('[data-section]').length === 5", 10000);
+
+  const secInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    return {
+      sections: s.sections.map(function(x){return x.id;}),
+      pages: s.pages.length,
+      bad: s.pages.filter(function(p){return !p.section;}).length,
+      chips: document.querySelectorAll('[data-section]').length
+    };
+  })()`);
+  check('5 个分区：微界 / OO / 噼哩噼哩 / 论坛 / 官网', JSON.stringify(secInfo.sections) === JSON.stringify(['weijie','oo','bili','forum','official']), JSON.stringify(secInfo.sections));
+  check('现有页面全部归入分区', secInfo.bad === 0 && secInfo.pages > 0, 'pages=' + secInfo.pages);
+  check('分区条渲染 5 个入口', secInfo.chips === 5, 'chips=' + secInfo.chips);
+  const grouped = await evalJS("document.querySelectorAll('.page-group-title').length");
+  check('页面列表按分区分组', grouped === 5, 'groups=' + grouped);
+
+  await evalJS("document.querySelector('[data-section=\"bili\"]').click(); true");
+  await sleep(800);
+  const emptySec = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    return {
+      hint: !!root.querySelector('.md-empty-section'),
+      tabs: document.querySelectorAll('[data-tab]').length,
+      palPost: !!document.querySelector('[data-pal="post"]'),
+      palText: !!document.querySelector('[data-pal="text"]')
+    };
+  })()`);
+  check('空分区显示引导、页面栏为空', emptySec.hint && emptySec.tabs === 0, JSON.stringify(emptySec));
+  check('非微界分区不显示微界专属组件', emptySec.palPost === false && emptySec.palText === true, JSON.stringify(emptySec));
+
+  await evalJS("document.querySelector('[data-tab-add]').click(); true");
+  await sleep(900);
+  const biliPage = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages[s.pages.length - 1];
+    return { id: p.id, section: p.section, name: p.name, tabs: document.querySelectorAll('[data-tab]').length };
+  })()`);
+  check('在噼哩噼哩分区新建页面', biliPage.section === 'bili' && biliPage.tabs === 1, JSON.stringify(biliPage));
+
+  await evalJS("document.querySelector('[data-pal=\"button\"]').click(); true");
+  await sleep(700);
+  const btnNode = await evalJS(`(function(){
+    var p = MD.Store.get().pages.find(function(x){return x.id==='${biliPage.id}';});
+    var n = p.nodes.filter(function(x){return x.type==='button';})[0];
+    return n ? n.id : '';
+  })()`);
+  check('通用组件可加到新分区', !!btnNode, btnNode);
+
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.md-node[data-node-id="${btnNode}"] .wj-btn');
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 81, pointerType: 'mouse',
+      clientX: r.left + 5, clientY: r.top + 5, screenX: r.left + 5, screenY: r.top + 5
+    }));
+    return true;
+  })()`);
+  await sleep(400);
+  await evalJS(`(function(){
+    if (!document.querySelector('#inspector [data-act-add]')) {
+      var t = document.querySelector('#inspector [data-region-toggle="button"]');
+      if (t) t.click();
+    }
+    return true;
+  })()`);
+  await sleep(300);
+  await evalJS("document.querySelector('#inspector [data-act-add]').click(); true");
+  await sleep(300);
+  await evalJS(`(function(){
+    var sel = document.querySelector('#inspector [data-act-type="0"]');
+    if (!sel) return false;
+    sel.value = 'goto';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(400);
+  await evalJS(`(function(){
+    var sel = document.querySelector('#inspector [data-act-field="page"][data-act-index="0"]');
+    if (!sel) return false;
+    sel.value = 'p3';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(400);
+  const actInfo = await evalJS(`(function(){
+    var p = MD.Store.get().pages.find(function(x){return x.id==='${biliPage.id}';});
+    var n = p.nodes.filter(function(x){return x.id==='${btnNode}';})[0];
+    return n ? JSON.stringify(n.regionActions.button || null) : '';
+  })()`);
+  check('跨分区 goto 可配置到微界页面', actInfo.indexOf('"page":"p3"') >= 0, actInfo);
+
+  const mig = await evalJS(`(function(){
+    var old = { version: 4, name: '旧工程', width: 1000, pages: [{ id: 'x1', name: '旧页', nodes: [] }], activePage: 'x1' };
+    var out = MD.Store.migrate(old);
+    return { sections: out.sections.length, section: out.pages[0].section, activeSection: out.activeSection };
+  })()`);
+  check('旧工程迁移到微界分区', mig.sections === 5 && mig.section === 'weijie' && mig.activeSection === 'weijie', JSON.stringify(mig));
+
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1300);
+  await pvClick('[data-region="button"]');
+  await sleep(700);
+  check('试玩中跨分区跳转（噼哩噼哩 → 微界个人主页）', (await pvTitle()) === '个人主页', await pvTitle());
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  const xExport = await evalJS(`MD.Exporter.buildGameHTML(MD.Store.get(), '${biliPage.id}')`);
+  const xPath = path.join(__dirname, 'st-sections.html');
+  fs.writeFileSync(xPath, xExport);
+  check('导出单文件包含两个分区的页面', xExport.indexOf('"p3"') >= 0 && xExport.indexOf(biliPage.id) >= 0);
+  await send('Page.navigate', { url: pathToFileURL(xPath).href });
+  await sleep(1600);
+  await evalJS("(function(){var el=document.querySelector('[data-region=\"button\"]');if(el)el.click();return true;})()");
+  await sleep(800);
+  check('导出中跨分区跳转生效', (await evalJS("document.title")) === '个人主页', await evalJS("document.title"));
+  try { fs.unlinkSync(xPath); } catch (e) {}
+
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();

@@ -197,6 +197,14 @@ button{cursor:pointer}
 .md-node:hover{outline:1px solid rgba(255,130,0,.30)}
 .md-node[data-type="hotspot"]:hover{outline:1.5px dashed #ff8200}
 .md-editing{outline:2px solid #ff8200 !important;background:#fffaf2;border-radius:3px;cursor:text;min-width:20px}
+.md-empty-section{
+  position:absolute;left:0;top:0;width:100%;height:420px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  color:#8a919c;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  text-align:center;background:repeating-linear-gradient(45deg,#f7f8fa,#f7f8fa 12px,#f2f3f5 12px,#f2f3f5 24px);
+}
+.md-empty-section b{font-size:17px;color:#4e5969;font-weight:700}
+.md-empty-section p{margin:0;font-size:12px;color:#8a919c}
 .md-node ::selection{background:rgba(255,130,0,.28)}
 .md-post-tools{position:absolute;right:8px;bottom:8px;display:none;gap:4px;z-index:9;background:rgba(20,22,28,.94);border:1px solid #343846;border-radius:7px;padding:3px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .md-node[data-type="post"]:hover .md-post-tools{display:flex}
