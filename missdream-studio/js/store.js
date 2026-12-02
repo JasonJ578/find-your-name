@@ -429,7 +429,7 @@
       const space = {
         id: 'b_space',
         section: 'bili',
-        name: '空间 · 林晚',
+        name: '个人主页 · 林晚',
         url: 'bili/space.html',
         background: '#f6f7f8',
         nodes: [],
@@ -757,6 +757,7 @@
       width: 1000,
       sections: defaultSections(),
       activeSection: 'weijie',
+      demoSeed: 2,
       pages: pages,
       activePage: 'p1',
       searchKeywords: [
@@ -767,6 +768,48 @@
       ],
       savedAt: null,
     };
+  }
+
+  const DEMO_PAGE_IDS = ['b_space', 'b_dynamic', 'b_video', 'b_collection', 'o_school'];
+
+  /* 清掉非微界页面里“该分区暂时只有通用组件…”的旧占位文案；页面保留。 */
+  function cleanPlaceholderText(s) {
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      if (p.section === 'weijie') return;
+      const before = (p.nodes || []).length;
+      p.nodes = (p.nodes || []).filter(function (n) {
+        return !(n.type === 'text' && String((n.props || {}).content || '').indexOf('该分区暂时只有通用组件') >= 0);
+      });
+      changed += before - p.nodes.length;
+    });
+    return changed;
+  }
+
+  /* 旧工程里没有噼哩示例页时补齐（按 id 幂等，已有页面不重复加）。
+     只补一次：demoSeed 标记后不再回填，避免用户删掉示例页又被加回来。 */
+  function seedDemoPages(s) {
+    if (s.demoSeed) return 0;
+    const need = DEMO_PAGE_IDS.filter(function (id) {
+      return !(s.pages || []).some(function (p) { return p.id === id; });
+    });
+    if (!need.length) {
+      s.demoSeed = 2;
+      return 0;
+    }
+    const def = defaultProject();
+    let added = 0;
+    def.pages.forEach(function (p) {
+      if (need.indexOf(p.id) < 0) return;
+      s.pages.push(JSON.parse(JSON.stringify(p)));
+      added++;
+    });
+    s.demoSeed = 2;
+    if (added && !s.pages.some(function (p) { return p.id === s.activePage; })) {
+      const first = s.pages.find(function (p) { return p.section === s.activeSection; }) || s.pages[0];
+      s.activePage = first ? first.id : '';
+    }
+    return added;
   }
 
   function load() {
@@ -792,6 +835,16 @@
             }
           }
           state = migrate(s);
+          const cleaned = cleanPlaceholderText(state);
+          const seeded = seedDemoPages(state);
+          if (cleaned || seeded) {
+            try {
+              if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
+            } catch (e) {
+              /* 备份失败不阻挡清理 */
+            }
+            saveNow();
+          }
           return state;
         }
       } catch (e) {
@@ -851,6 +904,8 @@
     reset: reset,
     defaultProject: defaultProject,
     migrate: migrate,
+    cleanPlaceholderText: cleanPlaceholderText,
+    seedDemoPages: seedDemoPages,
     saveSoon: saveSoon,
     saveNow: saveNow,
     canPersist: function () {

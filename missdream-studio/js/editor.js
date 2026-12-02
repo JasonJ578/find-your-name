@@ -1326,7 +1326,7 @@
     } else {
       page.nodes.push(
         MD.makeNode('text', 140, 90, 560, {
-          content: sec.name + ' 分区的新页面。\n该分区暂时只有通用组件（文本 / 图片 / 按钮）；专属组件以后再加。',
+          content: sec.name + ' 分区 · 新页面。\n从左侧组件库拖入组件。',
         })
       );
     }

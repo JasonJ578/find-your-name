@@ -667,6 +667,13 @@ async function getTarget() {
     return { id: p.id, section: p.section, name: p.name, tabs: document.querySelectorAll('[data-tab]').length };
   })()`);
   check('在 OO 分区新建页面', biliPage.section === 'oo' && biliPage.tabs === 1, JSON.stringify(biliPage));
+  const shortHint = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages[s.pages.length - 1];
+    var c = (p.nodes[0] && p.nodes[0].props && p.nodes[0].props.content) || '';
+    return { text: c, long: c.indexOf('该分区暂时只有通用组件') >= 0 };
+  })()`);
+  check('非微界新建页保留短提示、不再写长占位', shortHint.long === false && shortHint.text.indexOf('从左侧组件库') >= 0, JSON.stringify(shortHint));
 
   await evalJS("document.querySelector('[data-pal=\"button\"]').click(); true");
   await sleep(700);
@@ -728,6 +735,36 @@ async function getTarget() {
     return { sections: out.sections.length, section: out.pages[0].section, activeSection: out.activeSection };
   })()`);
   check('旧工程迁移到微界分区', mig.sections === 5 && mig.section === 'weijie' && mig.activeSection === 'weijie', JSON.stringify(mig));
+
+  const cleanTest = await evalJS(`(function(){
+    var longText = 'OO 分区的新页面。该分区暂时只有通用组件（文本 / 图片 / 按钮）；专属组件以后再加。';
+    var fake = {
+      version: 4, width: 1000, sections: MD.defaultSections(), activePage: 'oo1',
+      pages: [
+        { id: 'w1', section: 'weijie', name: '微界页', nodes: [{ id: 't1', type: 'text', props: { content: longText } }] },
+        { id: 'oo1', section: 'oo', name: 'OO 页', nodes: [{ id: 't2', type: 'text', props: { content: longText } }] }
+      ]
+    };
+    var c = MD.Store.cleanPlaceholderText(fake);
+    return { changed: c, weijie: fake.pages[0].nodes.length, oo: fake.pages[1].nodes.length, pages: fake.pages.length };
+  })()`);
+  check('占位文案只清非微界、页面保留', cleanTest.changed === 1 && cleanTest.weijie === 1 && cleanTest.oo === 0 && cleanTest.pages === 2, JSON.stringify(cleanTest));
+
+  const seedTest = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), activeSection: 'weijie', activePage: 'p1',
+      pages: [{ id: 'p1', section: 'weijie', name: '首页', nodes: [] }] };
+    var n = MD.Store.seedDemoPages(fake);
+    var again = MD.Store.seedDemoPages(fake);
+    return {
+      added: n,
+      again: again,
+      pages: fake.pages.length,
+      space: fake.pages.some(function(p){return p.id==='b_space';}),
+      video: fake.pages.some(function(p){return p.id==='b_video';}),
+      official: fake.pages.some(function(p){return p.id==='o_school';})
+    };
+  })()`);
+  check('旧工程自动补齐噼哩示例页且只补一次', seedTest.added === 5 && seedTest.again === 0 && seedTest.space && seedTest.video && seedTest.official, JSON.stringify(seedTest));
 
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1300);
@@ -815,7 +852,7 @@ async function getTarget() {
   await sleep(600);
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1400);
-  check('试玩打开空间页', (await pvTitle()) === '空间 · 林晚', await pvTitle());
+  check('试玩打开空间页', (await pvTitle()) === '个人主页 · 林晚', await pvTitle());
   await pvClick('[data-region="cover"]');
   await sleep(900);
   check('点置顶视频进视频页', (await pvTitle()) === '视频 · 捕梦网', await pvTitle());
@@ -831,7 +868,7 @@ async function getTarget() {
   check('学校跳转官网分区页面', (await pvTitle()) === '南城大学官网', await pvTitle());
   await pvClick('[data-region="button"]');
   await sleep(800);
-  check('官网返回噼哩空间', (await pvTitle()) === '空间 · 林晚', await pvTitle());
+  check('官网返回噼哩空间', (await pvTitle()) === '个人主页 · 林晚', await pvTitle());
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
@@ -844,7 +881,7 @@ async function getTarget() {
   check('视频页楼中楼可展开', (await pvHidden('[data-panel="replies.0"]')) === false);
   await pvClick('[data-region="creator.0"]');
   await sleep(800);
-  check('创作团队头像进空间页', (await pvTitle()) === '空间 · 林晚', await pvTitle());
+  check('创作团队头像进空间页', (await pvTitle()) === '个人主页 · 林晚', await pvTitle());
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
