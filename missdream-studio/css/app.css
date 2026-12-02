@@ -415,6 +415,62 @@ button:disabled { opacity: 0.35; cursor: default; }
   background: #fff; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
 }
 
+/* ---------------- 富文本正文编辑 ---------------- */
+#rtOverlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(8, 9, 12, 0.72);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.rt-card {
+  width: 760px; max-width: 100%; max-height: calc(100vh - 48px);
+  background: #1b1e26; color: #e7eaf0;
+  border: 1px solid #343846; border-radius: 12px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.rt-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.rt-head b { color: var(--accent-2); font-size: 13px; }
+.rt-hint { color: #7c8292; font-size: 10.5px; }
+.rt-head .icon-btn { margin-left: auto; }
+.rt-toolbar {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  padding: 0 16px 12px; border-bottom: 1px solid #2d313b;
+}
+.rt-toolbar label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #aab1c0; }
+.rt-toolbar select,
+.rt-toolbar input[type="color"] {
+  background: #23262e; color: #dfe3ec; border: 1px solid #343846;
+  border-radius: 6px; height: 26px; padding: 0 6px; font-size: 11px;
+}
+.rt-toolbar input[type="color"] { width: 30px; padding: 1px; }
+.rt-swatches { display: inline-flex; gap: 4px; }
+.rt-swatches button {
+  width: 16px; height: 16px; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2); cursor: pointer; padding: 0;
+}
+#rtArea {
+  flex: 1; overflow: auto; margin: 12px 16px; padding: 14px 16px;
+  background: #fff; color: #1f2329; border-radius: 8px;
+  font-size: 15px; line-height: 1.72;
+  min-height: 220px; max-height: calc(100vh - 320px);
+  outline: none; white-space: normal; word-break: break-word;
+}
+#rtArea div { margin: 0; min-height: 1em; }
+.rt-foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px 14px; border-top: 1px solid #2d313b;
+}
+.rt-foot .spacer { flex: 1; }
+#rtError { color: #ff8b8b; font-size: 11px; }
+
+/* 属性面板里的正文预览 */
+.rich-preview {
+  max-height: 96px; overflow: auto; margin-top: 4px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: #f7f8fa; color: #1f2329; font-size: 12px; line-height: 1.6;
+}
+
 /* ---------------- 拖拽遮罩 ---------------- */
 .drag-shield {
   position: fixed; inset: 0; z-index: 9000;

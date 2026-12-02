@@ -13,6 +13,81 @@
   const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
+  /* ---------- 富文本净化 ----------
+   * 正文允许的富文本只有：段落 / 换行 / span / 粗体斜体下划线，
+   * 样式只放行字重、字号、颜色、对齐、行高。其余标签、属性一律剥离。 */
+  const RICH_TAGS = { DIV: 1, P: 1, SPAN: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1 };
+  const RICH_STYLE_OK = {
+    'font-weight': (v) => /^(normal|bold|[1-9]00)$/.test(v),
+    'font-size': (v) => /^\d{1,2}(\.\d+)?px$/.test(v) && parseFloat(v) >= 10 && parseFloat(v) <= 40,
+    color: (v) =>
+      /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i.test(v),
+    'text-align': (v) => /^(left|right|center|justify)$/.test(v),
+    'line-height': (v) =>
+      /^(\d+(\.\d+)?|1?\d(\.\d+)?px)$/.test(v) &&
+      (v.endsWith('px') ? parseFloat(v) >= 10 && parseFloat(v) <= 60 : parseFloat(v) >= 1 && parseFloat(v) <= 3),
+  };
+
+  function cleanRichStyle(el) {
+    const style = el.getAttribute('style') || '';
+    const kept = [];
+    style.split(';').forEach(function (decl) {
+      const i = decl.indexOf(':');
+      if (i < 0) return;
+      const prop = decl.slice(0, i).trim().toLowerCase();
+      const val = decl.slice(i + 1).trim();
+      const ok = RICH_STYLE_OK[prop];
+      if (ok && ok(val)) kept.push(prop + ':' + val);
+    });
+    if (kept.length) el.setAttribute('style', kept.join(';'));
+    else el.removeAttribute('style');
+  }
+
+  function unwrapEl(el) {
+    const parent = el.parentNode;
+    if (!parent) return;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    el.remove();
+  }
+
+  function sanitizeRichHTML(html) {
+    const src = String(html == null ? '' : html);
+    if (!src) return '';
+    if (typeof DOMParser === 'undefined') return esc(src);
+    const doc = new DOMParser().parseFromString('<div id="md-rich-root">' + src + '</div>', 'text/html');
+    const root = doc.getElementById('md-rich-root');
+    if (!root) return '';
+    (function walk(parent) {
+      Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+        if (node.nodeType === 3) return;
+        if (node.nodeType !== 1) { node.remove(); return; }
+        if (!RICH_TAGS[node.tagName]) {
+          const grand = node.parentNode;
+          unwrapEl(node);
+          if (grand) walk(grand);
+          return;
+        }
+        Array.prototype.slice.call(node.attributes).forEach(function (a) {
+          if (a.name !== 'style') node.removeAttribute(a.name);
+        });
+        cleanRichStyle(node);
+        if (node.tagName === 'SPAN' && !node.getAttribute('style')) {
+          const grand = node.parentNode;
+          unwrapEl(node);
+          if (grand) walk(grand);
+          return;
+        }
+        walk(node);
+      });
+    })(root);
+    return root.innerHTML;
+  }
+
+  function postContentHTML(p) {
+    if (p && p.contentFormat === 'html' && p.content) return sanitizeRichHTML(p.content);
+    return nl2br(p ? p.content : '');
+  }
+
   function svgURI(svg) {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
@@ -247,7 +322,7 @@
       { key: 'time', label: '时间', type: 'text' },
       { key: 'supertopic', label: '超话名（留空 = 不挂超话）', type: 'text' },
       { key: 'supertopicPage', label: '超话页面（点击跳转）', type: 'page' },
-      { key: 'content', label: '正文', type: 'textarea' },
+      { key: 'content', label: '正文', type: 'textarea', rich: true },
       { key: 'image', label: '配图', type: 'image' },
       { key: 'reposts', label: '转发数（显示）', type: 'text' },
       { key: 'comments', label: '评论数（显示）', type: 'text' },
@@ -262,6 +337,7 @@
       time: '3 小时前 · 来自 微界网页版',
       supertopic: '',
       supertopicPage: '',
+      contentFormat: 'text',
       content:
         '昨晚 23:40 我还在办公室，整层楼只剩我一个。\n走的时候，消防通道的门是从里面反锁的。\n\n《捕梦网》还差最后一段，明天见。',
       image: cover('图片占位 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
@@ -285,16 +361,16 @@
         '<div class="wj-user"><span data-edit="name">' + esc(p.name) + '</span>' +
         (p.verified ? '<span class="wj-v">V</span>' : '') +
         '</div>' +
-        '<div class="wj-meta-sub">' +
         '<span class="wj-time" data-edit="time">' + esc(p.time) + '</span>' +
-        (p.supertopic
-          ? '<span class="wj-supertopic" data-region="supertopic">#<span data-edit="supertopic">' + esc(p.supertopic) + '</span>#</span>'
-          : '') +
-        '</div>' +
         '</div>' +
         '<span class="wj-more" data-region="detail">···</span>' +
         '</div>' +
-        '<div class="wj-post-text" data-edit="content">' + nl2br(p.content) + '</div>' +
+        '<div class="wj-post-text">' +
+        (p.supertopic
+          ? '<div class="wj-supertopic-line"><span class="wj-supertopic" data-region="supertopic">#<span data-edit="supertopic">' + esc(p.supertopic) + '</span>#</span></div>'
+          : '') +
+        '<div class="wj-post-body' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + postContentHTML(p) + '</div>' +
+        '</div>' +
         media +
         '<div class="wj-post-actions">' +
         '<span class="wj-act" data-region="repost">' + I.repost + '<span data-edit="reposts">' + esc(p.reposts) + '</span></span>' +
@@ -902,6 +978,78 @@
       '</div>'
     );
   };
+
+  /* ---------- 超话页自动绑定 ----------
+   * 绑定依据：帖子 props.supertopicPage 指向的页面。
+   * 该页面会为每张“挂了本页超话”的源帖子维护一张引用卡片（autoSupertopic）。
+   * 只增量维护自动卡片；页面里手动放的组件不动。返回变更条数。 */
+  MD.reconcileSupertopicPages = function (state, opts) {
+    const onlyPage = opts && opts.pageId;
+    const sources = new Map();
+    state.pages.forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && !n.refId) sources.set(n.id, { page: p, node: n });
+      });
+    });
+    const desired = new Map();
+    sources.forEach(function (rec, id) {
+      const props = rec.node.props || {};
+      const pageId = props.supertopicPage;
+      const name = String(props.supertopic || '').trim();
+      if (!pageId || !name) return;
+      if (!state.pages.some(function (p) { return p.id === pageId; })) return;
+      if (rec.page.id === pageId) return; // 帖子自己就在这页，跳过避免重复
+      if (!desired.has(pageId)) desired.set(pageId, new Set());
+      desired.get(pageId).add(id);
+    });
+    let changed = 0;
+    state.pages.forEach(function (page) {
+      if (onlyPage && page.id !== onlyPage) return;
+      const want = desired.get(page.id) || new Set();
+      const before = (page.nodes || []).filter(function (n) {
+        return n.type === 'post' && n.refId && n.autoSupertopic;
+      });
+      // 去掉不再需要的自动卡片 / 源帖子已不存在的卡片
+      const keep = before.filter(function (n) {
+        return want.has(n.refId) && sources.has(n.refId);
+      });
+      if (keep.length !== before.length) {
+        const keepIds = new Set(keep.map(function (n) { return n.id; }));
+        page.nodes = (page.nodes || []).filter(function (n) { return !n.autoSupertopic || keepIds.has(n.id); });
+        changed += before.length - keep.length;
+      }
+      // 已有卡片（含手动引用）直接“收编”，缺的补上
+      const have = new Set(
+        (page.nodes || [])
+          .filter(function (n) { return n.type === 'post' && n.refId && (n.autoSupertopic || !n.detailRef); })
+          .map(function (n) { return n.refId; })
+      );
+      want.forEach(function (id) {
+        if (!sources.has(id)) return;
+        if (have.has(id)) {
+          (page.nodes || []).forEach(function (n) {
+            if (n.type === 'post' && n.refId === id && !n.autoSupertopic) {
+              n.autoSupertopic = true;
+              changed++;
+            }
+          });
+          return;
+        }
+        const card = MD.makeNode('post', 140, 5000, 600, sources.get(id).node.props, [], {
+          refId: id,
+          autoSupertopic: true,
+          openPanel: '',
+        });
+        page.nodes.push(card);
+        have.add(id);
+        changed++;
+      });
+    });
+    return changed;
+  };
+
+  MD.sanitizeRichHTML = sanitizeRichHTML;
+  MD.postContentHTML = postContentHTML;
 
   MD.renderPage = function (page) {
     return (page.nodes || []).map(MD.renderNode).join('');

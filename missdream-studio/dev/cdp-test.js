@@ -325,7 +325,7 @@ async function getTarget() {
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(250);
 
-  /* ---------- 超话：字段、徽章、详情同步、导出跳转 ---------- */
+  /* ---------- 超话：正文首行徽章、自动卡片、详情同步、富文本、导出跳转 ---------- */
   await evalJS("document.querySelector('[data-tab-add]').click(); true");
   await sleep(700);
   const stPage = await evalJS("MD.Store.get().pages[MD.Store.get().pages.length - 1].id");
@@ -371,7 +371,7 @@ async function getTarget() {
     sel.dispatchEvent(new Event('change', { bubbles: true }));
     return true;
   })()`);
-  await sleep(500);
+  await sleep(800);
   const stState = await evalJS(`(function(){
     var s = MD.Store.get();
     var p = s.pages.find(function(x){return x.id==='p1';});
@@ -380,45 +380,238 @@ async function getTarget() {
   })()`);
   check('帖子写入超话名 / 超话页面', stState.name === '捕梦网' && stState.page === stPage, JSON.stringify(stState));
   check('自动生成 goto 区域动作', stState.act.indexOf('"goto"') >= 0, stState.act);
-  const stHot = await evalJS(`(function(){
+
+  const badgeInfo = await evalJS(`(function(){
     var root = document.getElementById('stage').__md.root;
-    var el = root.querySelector('.md-node[data-node-id="${ids.post}"] .wj-supertopic');
-    return el ? el.textContent : '';
+    var node = root.querySelector('.md-node[data-node-id="${ids.post}"]');
+    var line = node.querySelector('.wj-post-text > .wj-supertopic-line');
+    var badge = line ? line.querySelector('.wj-supertopic') : null;
+    var timeBadge = node.querySelector('.wj-post-head .wj-supertopic');
+    return {
+      text: badge ? badge.textContent : '',
+      first: line ? node.querySelector('.wj-post-text').firstElementChild === line : false,
+      timeBadge: !!timeBadge
+    };
   })()`);
-  check('首页帖子显示超话徽章', stHot === '#捕梦网#', stHot);
-  const otherBadges = await evalJS("document.getElementById('stage').__md.root.querySelectorAll('.wj-supertopic').length");
-  check('未配置超话的帖子不显示徽章', otherBadges === 1, 'badges=' + otherBadges);
+  check('徽章在正文第一行', badgeInfo.first && badgeInfo.text === '#捕梦网#', JSON.stringify(badgeInfo));
+  check('时间行不再显示徽章', badgeInfo.timeBadge === false);
+
+  await sleep(600);
+  const autoCard = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    if (!p) return null;
+    var card = p.nodes.filter(function(n){return n.type==='post' && n.refId==='${ids.post}' && n.autoSupertopic;})[0];
+    return card ? { id: card.id } : null;
+  })()`);
+  check('超话页自动出现绑定帖子', !!autoCard, autoCard ? autoCard.id : 'none');
+
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="supertopic"]');
+    i.focus(); i.value = '';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(800);
+  const afterClear = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    var root = document.getElementById('stage').__md.root;
+    return {
+      page: !!p,
+      cards: p ? p.nodes.filter(function(n){return n.autoSupertopic;}).length : -1,
+      head: p ? p.nodes.filter(function(n){return n.type==='supertopicHeader';}).length : -1,
+      badge: !!root.querySelector('.wj-supertopic')
+    };
+  })()`);
+  check('清空超话后卡片移除、页面与组件保留', afterClear.page && afterClear.cards === 0 && afterClear.head === 1 && afterClear.badge === false, JSON.stringify(afterClear));
+
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="supertopic"]');
+    i.focus(); i.value = '捕梦网';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(250);
+  await evalJS(`(function(){
+    var sel = document.querySelector('#inspector [data-path="supertopicPage"]');
+    sel.value = '${stPage}';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(800);
+  const restored = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    return p ? p.nodes.filter(function(n){return n.autoSupertopic;}).length : -1;
+  })()`);
+  check('重新挂上后卡片恢复', restored === 1, 'cards=' + restored);
+
+  /* 删帖只删卡片、不删超话页 */
+  await evalJS("(function(){var b=document.getElementById('stage').__md.root.querySelector('.md-node[data-type=\"post\"] [data-post-add]');if(!b)return false;b.click();return true;})()");
+  await sleep(800);
+  const tempPost = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='p1';});
+    var n = p.nodes.filter(function(x){return x.type==='post' && String((x.props||{}).content||'').indexOf('在这里写一条新帖子')>=0;})[0];
+    return n ? n.id : '';
+  })()`);
+  check('已加一张临时帖子', !!tempPost, tempPost);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var n = root.querySelector('.md-node[data-node-id="${tempPost}"]');
+    var t = n.querySelector('.wj-post-text');
+    var r = t.getBoundingClientRect();
+    t.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 61, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="supertopic"]');
+    i.focus(); i.value = '捕梦网';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(250);
+  await evalJS(`(function(){
+    var sel = document.querySelector('#inspector [data-path="supertopicPage"]');
+    sel.value = '${stPage}';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(800);
+  const cardsTwo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    return p ? p.nodes.filter(function(n){return n.autoSupertopic;}).length : -1;
+  })()`);
+  check('第二张帖子也自动进超话页', cardsTwo === 2, 'cards=' + cardsTwo);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var n = root.querySelector('.md-node[data-node-id="${tempPost}"]');
+    var b = n.querySelector('[data-post-del]');
+    if (!b) return false;
+    b.click();
+    return true;
+  })()`);
+  await sleep(900);
+  const afterDel = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    return { page: !!p, cards: p ? p.nodes.filter(function(n){return n.autoSupertopic;}).length : -1, pages: s.pages.length };
+  })()`);
+  check('删帖只删卡片、不删超话页', afterDel.page && afterDel.cards === 1, JSON.stringify(afterDel));
+
+  /* 富文本：弹窗 → 选中片段改字重/字号/颜色 → 段落改对齐/行高 */
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var node = root.querySelector('.md-node[data-node-id="${ids.post}"]');
+    var t = node.querySelector('.wj-post-text');
+    var r = t.getBoundingClientRect();
+    t.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 71, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
+    }));
+    return true;
+  })()`);
+  await sleep(400);
+  await evalJS("document.querySelector('#inspector [data-rich-edit]').click(); true");
+  await sleep(400);
+  check('打开正文富文本弹窗', await evalJS("!document.getElementById('rtOverlay').hidden"));
+  await evalJS(`(function(){
+    var a = document.getElementById('rtArea');
+    a.innerHTML = '<div>第一段正文</div><div>第二段正文</div>';
+    var first = a.children[0].firstChild;
+    var r = document.createRange();
+    r.setStart(first, 0);
+    r.setEnd(first, first.nodeValue.length);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    return true;
+  })()`);
+  await sleep(150);
+  await evalJS(`(function(){var s=document.getElementById('rtWeight');s.value='700';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+  await sleep(120);
+  await evalJS(`(function(){var s=document.getElementById('rtSize');s.value='18';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+  await sleep(120);
+  await evalJS(`(function(){var s=document.getElementById('rtColor');s.value='#ff8200';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+  await sleep(150);
+  await evalJS(`(function(){
+    var a = document.getElementById('rtArea');
+    var d = a.children[1];
+    var r = document.createRange();
+    r.selectNodeContents(d);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    return true;
+  })()`);
+  await sleep(150);
+  await evalJS(`(function(){var s=document.getElementById('rtAlign');s.value='center';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+  await sleep(120);
+  await evalJS(`(function(){var s=document.getElementById('rtLH');s.value='1.8';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+  await sleep(200);
+  await evalJS("document.getElementById('rtSave').click(); true");
+  await sleep(900);
+  const rich = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='p1';});
+    var post = p.nodes.find(function(n){return n.id==='${ids.post}';});
+    return { fmt: post.props.contentFormat, html: String(post.props.content || '') };
+  })()`);
+  check('富文本保存为 HTML 格式', rich.fmt === 'html');
+  check('选中片段写入字重 / 字号 / 颜色', /font-weight:\s*700/.test(rich.html) && /font-size:\s*18px/.test(rich.html) && /color:\s*(#ff8200|rgb\(255,\s*130,\s*0\))/i.test(rich.html), rich.html.slice(0, 200));
+  check('段落写入对齐 / 行高', /text-align:\s*center/.test(rich.html) && /line-height:\s*1\.8/.test(rich.html), rich.html.slice(0, 200));
+
+  const richCanvas = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var body = root.querySelector('.md-node[data-node-id="${ids.post}"] .wj-post-body');
+    return { cls: body ? body.className : '', html: body ? body.innerHTML : '' };
+  })()`);
+  check('画布按富文本渲染', richCanvas.cls.indexOf('is-rich') >= 0 && richCanvas.html.indexOf('font-weight') >= 0, richCanvas.cls);
+
+  await sleep(600);
+  const cardSynced = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${stPage}';});
+    var card = p ? p.nodes.filter(function(n){return n.autoSupertopic;})[0] : null;
+    return card ? String(card.props.content || '') : '';
+  })()`);
+  check('超话页卡片同步富文本正文', cardSynced.indexOf('第一段正文') >= 0, cardSynced.slice(0, 100));
 
   await evalJS(`document.querySelector('[data-tab="${ids.detail}"]').click(); true`);
-  await sleep(700);
-  const dHot = await evalJS(`(function(){
+  await sleep(800);
+  const dInfo = await evalJS(`(function(){
     var root = document.getElementById('stage').__md.root;
-    var el = root.querySelector('.wj-supertopic');
-    return el ? el.textContent : '';
+    var badge = root.querySelector('.wj-post-text > .wj-supertopic-line .wj-supertopic');
+    var body = root.querySelector('.wj-post-body');
+    return { badge: badge ? badge.textContent : '', rich: body ? body.innerHTML : '' };
   })()`);
-  check('详情页同步显示超话徽章', dHot === '#捕梦网#', dHot);
-  const dAct = await evalJS(`(function(){
-    var s = MD.Store.get();
-    var d = s.pages.find(function(p){return p.id==='${ids.detail}';});
-    var n = d.nodes.find(function(x){return x.type==='post';});
-    return JSON.stringify(n.regionActions.supertopic || null);
-  })()`);
-  check('详情页引用同步区域动作', dAct.indexOf('"goto"') >= 0, dAct);
+  check('详情页徽章在正文第一行', dInfo.badge === '#捕梦网#', dInfo.badge);
+  check('详情页同步富文本', dInfo.rich.indexOf('font-weight') >= 0 && /text-align:\s*center/.test(dInfo.rich), dInfo.rich.slice(0, 160));
 
   const stExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
   const stSamplePath = path.join(__dirname, 'st-export.html');
   fs.writeFileSync(stSamplePath, stExport);
-  check('导出包含超话徽章与区域', stExport.indexOf('wj-supertopic') >= 0 && stExport.indexOf('supertopic') >= 0);
+  check('导出包含超话徽章与富文本', stExport.indexOf('wj-supertopic') >= 0 && stExport.indexOf('font-weight') >= 0);
   await send('Page.navigate', { url: pathToFileURL(stSamplePath).href });
-  await sleep(1500);
+  await sleep(1700);
   const stBadge = await evalJS(`(function(){
     var el = document.querySelector('.wj-supertopic');
     return el ? { text: el.textContent, hot: el.classList.contains('md-hot') } : null;
   })()`);
   check('导出首页超话徽章可点', !!stBadge && stBadge.hot === true, JSON.stringify(stBadge));
   await evalJS("(function(){var el=document.querySelector('.wj-supertopic');if(el)el.click();return true;})()");
-  await sleep(700);
+  await sleep(900);
   check('点超话徽章跳到超话页', (await evalJS("document.title")) === stPageName, await evalJS("document.title"));
+  const stPagePosts = await evalJS("document.querySelectorAll('.wj-post').length");
+  check('导出超话页含绑定的帖子卡', stPagePosts >= 1, 'posts=' + stPagePosts);
   try { fs.unlinkSync(stSamplePath); } catch (e) {}
 
   /* ---------- 独立导出：详情页入口 ---------- */

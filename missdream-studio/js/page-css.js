@@ -71,11 +71,13 @@ button{cursor:pointer}
 .wj-user{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;line-height:1.4}
 .wj-v{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:var(--brand);color:#fff;font-size:9px;font-weight:700;flex:0 0 auto}
 .wj-time{display:block;color:var(--muted);font-size:12px;margin-top:1px}
-.wj-meta-sub{display:flex;align-items:center;gap:8px;margin-top:1px}
-.wj-meta-sub .wj-time{margin-top:0}
+.wj-supertopic-line{margin:0 0 6px;line-height:1}
 .wj-supertopic{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:9px;background:var(--brand-soft);color:var(--brand-strong);font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;flex:0 0 auto}
 .wj-more{margin-left:auto;color:var(--muted);font-size:16px;letter-spacing:2px;line-height:1;flex:0 0 auto}
-.wj-post-text{margin:12px 0 0;font-size:15px;line-height:1.72;white-space:pre-wrap;word-break:break-word}
+.wj-post-text{margin:12px 0 0;font-size:15px;line-height:1.72}
+.wj-post-body{white-space:pre-wrap;word-break:break-word}
+.wj-post-body.is-rich{white-space:normal}
+.wj-post-body.is-rich div,.wj-post-body.is-rich p{margin:0}
 .wj-post-media{margin-top:12px;border-radius:8px;overflow:hidden;background:#eef0f3}
 .wj-post-media img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
 .wj-post-actions{display:flex;align-items:center;gap:28px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}

@@ -6,6 +6,7 @@
   const MD = (window.MD = window.MD || {});
 
   function buildGameHTML(state, startId) {
+    MD.reconcileSupertopicPages(state);
     MD.syncPostRefs(state);
     const pages = {};
     const actions = {};

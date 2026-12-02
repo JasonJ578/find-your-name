@@ -66,6 +66,7 @@
     bindTabs();
     bindPalette();
     bindInspector();
+    bindRichEditor();
     bindMenu();
     bindPreview();
     bindModalInputs();
@@ -152,6 +153,7 @@
     if (!p) return;
     root.style.width = s.width + 'px';
     root.style.background = p.background || '#f2f3f5';
+    if (MD.reconcileSupertopicPages(s)) MD.Store.saveSoon();
     MD.syncPostRefs(s);
     root.innerHTML = MD.renderPage(p);
     decoratePosts();
@@ -165,11 +167,14 @@
     root.querySelectorAll('.md-node[data-type="post"]').forEach(function (el) {
       if (el.querySelector('.md-post-tools')) return;
       const node = findNode(el.getAttribute('data-node-id'));
+      if (!node) return;
+      let html = '';
+      if (!node.refId) html += '<button type="button" data-post-add>+ 增加</button>';
+      if (!node.autoSupertopic) html += '<button type="button" class="del" data-post-del>删除</button>';
+      if (!html) return;
       const tools = document.createElement('div');
       tools.className = 'md-post-tools';
-      tools.innerHTML =
-        (node && node.refId ? '' : '<button type="button" data-post-add>+ 增加</button>') +
-        '<button type="button" class="del" data-post-del>删除</button>';
+      tools.innerHTML = html;
       el.appendChild(tools);
     });
   }
@@ -213,9 +218,11 @@
     const s = state();
     let existing = null;
     s.pages.forEach(function (p) {
-      (p.nodes || []).forEach(function (n) {
-        if (n.type === 'post' && n.refId === postNode.id) existing = p;
+      const isDetailPage = p.id === 'd_' + postNode.id;
+      const hasDetailRef = (p.nodes || []).some(function (n) {
+        return n.type === 'post' && n.refId === postNode.id && n.detailRef;
       });
+      if (isDetailPage || hasDetailRef) existing = p;
     });
     if (existing) return existing;
     const pageId = 'd_' + postNode.id;
@@ -243,6 +250,7 @@
     page.nodes.push(
       MD.makeNode('post', 140, 80, 600, postNode.props, [], {
         refId: postNode.id,
+        detailRef: true,
         openPanel: 'comment',
         regionActions: JSON.parse(JSON.stringify(postNode.regionActions)),
       })
@@ -295,6 +303,10 @@
   function deletePost(node) {
     const s = state();
     if (node.refId) {
+      if (node.autoSupertopic) {
+        toast('这是超话页的自动卡片；取消帖子的超话后会自动移除');
+        return;
+      }
       const p = activePage();
       pushUndo(JSON.stringify(s));
       p.nodes = p.nodes.filter(function (n) { return n.id !== node.id; });
@@ -314,15 +326,23 @@
     });
     const detailIds = s.pages
       .filter(function (p) {
-        return (p.nodes || []).some(function (n) {
-          return n.type === 'post' && n.refId === sourceId;
-        });
+        return (
+          p.id === 'd_' + sourceId ||
+          (p.nodes || []).some(function (n) {
+            return n.type === 'post' && n.refId === sourceId && n.detailRef;
+          })
+        );
       })
       .map(function (p) { return p.id; });
     pushUndo(JSON.stringify(s));
     if (sourcePage) {
       sourcePage.nodes = sourcePage.nodes.filter(function (n) { return n.id !== sourceId; });
     }
+    s.pages.forEach(function (pg) {
+      pg.nodes = (pg.nodes || []).filter(function (n) {
+        return !(n.type === 'post' && n.refId === sourceId && n.autoSupertopic);
+      });
+    });
     s.pages = s.pages.filter(function (p) { return detailIds.indexOf(p.id) < 0; });
     if (detailIds.indexOf(s.activePage) >= 0) {
       s.activePage = sourcePage ? sourcePage.id : (s.pages[0] ? s.pages[0].id : '');
@@ -574,7 +594,12 @@
     if (!node) return;
     const panel = t.closest('[data-panel]');
     selectNode(node.id, panel ? panel.getAttribute('data-panel') : null);
-    startInlineEdit(ed, findSourceNode(node), ed.getAttribute('data-edit'));
+    const path = ed.getAttribute('data-edit');
+    if (node.type === 'post' && path === 'content') {
+      openRichEditor(findSourceNode(node));
+      return;
+    }
+    startInlineEdit(ed, findSourceNode(node), path);
   }
 
   function onCanvasDrop(e) {
@@ -665,6 +690,251 @@
       }
     });
     el.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  }
+
+  /* ============ 正文富文本 ============ */
+
+  let rtNode = null;
+  let rtSnap = null;
+  let rtRange = null;
+
+  function textToParagraphs(text) {
+    return String(text == null ? '' : text)
+      .split(/\n/)
+      .map(function (line) {
+        return '<div>' + (line ? MD.esc(line) : '<br>') + '</div>';
+      })
+      .join('');
+  }
+
+  function normalizeRichArea(area) {
+    const out = [];
+    let run = null;
+    Array.prototype.slice.call(area.childNodes).forEach(function (node) {
+      const isBlock = node.nodeType === 1 && /^(DIV|P)$/i.test(node.tagName);
+      if (isBlock) {
+        out.push(node);
+        run = null;
+        return;
+      }
+      if (!run) {
+        run = document.createElement('div');
+        out.push(run);
+      }
+      run.appendChild(node);
+    });
+    area.innerHTML = '';
+    out.forEach(function (n) {
+      if (n.nodeType === 1 && !n.textContent && !n.querySelector('br')) n.appendChild(document.createElement('br'));
+      area.appendChild(n);
+    });
+    if (!area.children.length) {
+      const d = document.createElement('div');
+      d.appendChild(document.createElement('br'));
+      area.appendChild(d);
+    }
+  }
+
+  function openRichEditor(node) {
+    if (!node || node.type !== 'post') return;
+    const area = $('#rtArea');
+    if (!area) return;
+    const p = node.props || {};
+    rtNode = node;
+    rtSnap = JSON.stringify(state());
+    area.innerHTML = p.contentFormat === 'html' ? MD.sanitizeRichHTML(p.content) : textToParagraphs(p.content);
+    normalizeRichArea(area);
+    rtRange = null;
+    const err = $('#rtError');
+    if (err) err.textContent = '';
+    $('#rtOverlay').hidden = false;
+    setTimeout(function () {
+      area.focus();
+      const r = document.createRange();
+      r.selectNodeContents(area);
+      r.collapse(false);
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+      rtRange = r.cloneRange();
+    }, 30);
+  }
+
+  function closeRichEditor() {
+    const ov = $('#rtOverlay');
+    if (ov) ov.hidden = true;
+    const area = $('#rtArea');
+    if (area) area.innerHTML = '';
+    rtNode = null;
+    rtSnap = null;
+    rtRange = null;
+  }
+
+  function saveRichEditor() {
+    if (!rtNode) {
+      closeRichEditor();
+      return;
+    }
+    const area = $('#rtArea');
+    normalizeRichArea(area);
+    const html = MD.sanitizeRichHTML(area.innerHTML);
+    const props = rtNode.props;
+    const nextFmt = 'html';
+    const changed = props.content !== html || (props.contentFormat || 'text') !== nextFmt;
+    if (changed) {
+      pushUndo(rtSnap);
+      props.content = html;
+      props.contentFormat = nextFmt;
+      MD.Store.saveSoon();
+    }
+    closeRichEditor();
+    if (changed) {
+      renderCanvas();
+      renderInspector();
+      updateStatus();
+      toast('正文已更新');
+    }
+  }
+
+  function saveRichRange() {
+    const area = $('#rtArea');
+    const ov = $('#rtOverlay');
+    if (!area || !ov || ov.hidden) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    if (area.contains(r.commonAncestorContainer)) rtRange = r.cloneRange();
+  }
+
+  function richRangeOrAll() {
+    const area = $('#rtArea');
+    area.focus();
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    let r;
+    if (rtRange && area.contains(rtRange.commonAncestorContainer)) {
+      r = rtRange.cloneRange();
+    } else {
+      r = document.createRange();
+      r.selectNodeContents(area);
+    }
+    if (r.collapsed) {
+      r = document.createRange();
+      r.selectNodeContents(area);
+    }
+    sel.addRange(r);
+    return r;
+  }
+
+  function applyRichInline(prop, value) {
+    const area = $('#rtArea');
+    const range = richRangeOrAll();
+    const texts = [];
+    const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT, null);
+    while (walker.nextNode()) {
+      const t = walker.currentNode;
+      if (t.nodeValue && range.intersectsNode(t)) texts.push(t);
+    }
+    const err = $('#rtError');
+    if (!texts.length) {
+      if (err) err.textContent = '先选中要改的文字';
+      return;
+    }
+    if (err) err.textContent = '';
+    let first = null;
+    let last = null;
+    texts.forEach(function (t) {
+      if (!t.isConnected) return;
+      const r = document.createRange();
+      const start = t === range.startContainer ? range.startOffset : 0;
+      const end = t === range.endContainer ? range.endOffset : t.nodeValue.length;
+      if (end <= start) return;
+      r.setStart(t, start);
+      r.setEnd(t, end);
+      const frag = r.extractContents();
+      if (!frag.textContent) return;
+      const span = document.createElement('span');
+      span.style.setProperty(prop, value);
+      span.appendChild(frag);
+      r.insertNode(span);
+      if (!first) first = span;
+      last = span;
+    });
+    if (first && last) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      const r2 = document.createRange();
+      r2.setStartBefore(first);
+      r2.setEndAfter(last);
+      sel.addRange(r2);
+      rtRange = r2.cloneRange();
+    }
+  }
+
+  function applyRichBlock(prop, value) {
+    const area = $('#rtArea');
+    const range = richRangeOrAll();
+    let blocks = Array.prototype.slice.call(area.children).filter(function (b) {
+      return range.intersectsNode(b);
+    });
+    if (!blocks.length) {
+      let el = range.startContainer;
+      while (el && el.parentNode !== area) el = el.parentNode;
+      if (el && el.nodeType === 1) blocks.push(el);
+    }
+    if (!blocks.length) blocks = Array.prototype.slice.call(area.children);
+    blocks.forEach(function (b) {
+      if (b.nodeType === 1) b.style.setProperty(prop, value);
+    });
+  }
+
+  function bindRichEditor() {
+    const ov = $('#rtOverlay');
+    if (!ov) return;
+    $('#rtClose').addEventListener('click', closeRichEditor);
+    $('#rtCancel').addEventListener('click', closeRichEditor);
+    $('#rtSave').addEventListener('click', saveRichEditor);
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov) closeRichEditor();
+    });
+    $('#rtWeight').addEventListener('change', function (e) {
+      applyRichInline('font-weight', e.target.value);
+    });
+    $('#rtSize').addEventListener('change', function (e) {
+      applyRichInline('font-size', e.target.value + 'px');
+    });
+    $('#rtColor').addEventListener('change', function (e) {
+      applyRichInline('color', e.target.value);
+    });
+    Array.prototype.slice.call(ov.querySelectorAll('[data-rt-color]')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        applyRichInline('color', b.getAttribute('data-rt-color'));
+      });
+    });
+    $('#rtAlign').addEventListener('change', function (e) {
+      applyRichBlock('text-align', e.target.value);
+    });
+    $('#rtLH').addEventListener('change', function (e) {
+      applyRichBlock('line-height', e.target.value);
+    });
+    document.addEventListener('selectionchange', saveRichRange);
+    $('#rtArea').addEventListener('paste', function (e) {
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+      document.execCommand('insertText', false, text);
+    });
+    $('#rtArea').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRichEditor();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        saveRichEditor();
+      }
+    });
   }
 
   /* ============ 图片 ============ */
@@ -960,7 +1230,7 @@
     });
     s.pages = s.pages.filter(function (pg) {
       return !(pg.nodes || []).some(function (n) {
-        return n.type === 'post' && n.refId && !sourceIds.has(n.refId);
+        return n.type === 'post' && n.refId && !n.autoSupertopic && !sourceIds.has(n.refId);
       });
     });
     s.pages.forEach(function (pg) {
@@ -1128,14 +1398,18 @@
   function nodeInspectorHTML(view, content) {
     const def = MD.COMPONENTS[content.type];
     if (!def) return '<div class="insp-section">未知组件</div>';
-    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key)).join('');
+    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props)).join('');
     const regions = getRegions(content);
     const interaction = regions.length
       ? regionsHTML(content, regions)
       : content.type === 'hotspot'
         ? actionsHTML(content, null)
         : '<div class="insp-section"><h4>交互</h4><div class="empty">该组件没有交互区域，玩家点击不会触发动作。</div></div>';
-    const title = view.refId ? '帖子详情（与源帖子同步）' : def.name;
+    const title = view.refId
+      ? view.autoSupertopic
+        ? '超话页面卡片（与源帖子同步）'
+        : '帖子详情（与源帖子同步）'
+      : def.name;
     return (
       '<div class="insp-head">' +
       '<div class="insp-title"><b>' + MD.esc(title) + '</b><small>' + MD.esc(view.id) + '</small></div>' +
@@ -1144,7 +1418,7 @@
       '<div class="insp-section">' +
       '<h4>布局</h4>' +
       '<p class="hint">位置与宽度已锁定；高度随文字、图片和展开列表自动调整。</p>' +
-      (view.refId ? '<p class="hint">这是详情页里的引用，修改会同步到源帖子；源帖子和这里始终是同一份数据。</p>' : '') +
+      (view.refId ? '<p class="hint">这是引用，修改会同步到源帖子；源帖子和这里始终是同一份数据。</p>' : '') +
       '<div class="row-btns"><button class="mini" id="focusNode">在画布中定位</button></div>' +
       '</div>' +
       '<div class="insp-section"><h4>内容</h4>' + fields + '</div>' +
@@ -1177,8 +1451,22 @@
     );
   }
 
-  function controlHTML(field, value, path) {
+  function controlHTML(field, value, path, props) {
     const label = MD.esc(field.label || field.key);
+    if (field.rich) {
+      const fmt = props && props.contentFormat === 'html' ? 'html' : 'text';
+      const preview = MD.postContentHTML({ content: value || '', contentFormat: fmt });
+      const body =
+        fmt === 'html'
+          ? '<div class="rich-preview">' + preview + '</div>'
+          : '<textarea data-path="' + path + '" rows="3">' + MD.esc(value || '') + '</textarea>';
+      return (
+        '<div class="fld rich-fld"><span>' + label + '</span>' + body +
+        '<div class="row-btns"><button type="button" class="mini" data-rich-edit>编辑正文（字重 / 字号 / 颜色 / 对齐 / 行高）</button></div>' +
+        '<p class="hint">双击正文也可以打开；选中文字后改格式只影响选中部分。</p>' +
+        '</div>'
+      );
+    }
     if (field.type === 'textarea') {
       return (
         '<label class="fld"><span>' + label + '</span><textarea data-path="' + path + '" rows="3">' +
@@ -1255,7 +1543,7 @@
           '<button class="mini" data-list-down="' + base + '">↓</button>' +
           '<button class="mini danger" data-list-del="' + base + '">删除</button>' +
           '</span></div>' +
-          (field.itemFields || []).map((f) => controlHTML(f, item[f.key], base + '.' + f.key)).join('') +
+          (field.itemFields || []).map((f) => controlHTML(f, item[f.key], base + '.' + f.key, item)).join('') +
           '</div>'
         );
       })
@@ -1503,10 +1791,11 @@
 
   function onInspectorClick(e) {
     const t = e.target.closest(
-      '[data-region-locate],[data-region-toggle],[data-kw-add],[data-kw-del],[data-node-del],[data-dup],[data-layer],[data-act-add],[data-act-del],[data-list-add],[data-list-del],[data-list-up],[data-list-down],[data-pick],[data-clear],[data-page-switch],[data-page-del],[data-page-add],#focusNode'
+      '[data-region-locate],[data-region-toggle],[data-kw-add],[data-kw-del],[data-node-del],[data-dup],[data-layer],[data-act-add],[data-act-del],[data-list-add],[data-list-del],[data-list-up],[data-list-down],[data-pick],[data-clear],[data-page-switch],[data-page-del],[data-page-add],[data-rich-edit],#focusNode'
     );
     if (!t) return;
     if (t.id === 'focusNode') return scrollToNode();
+    if (t.hasAttribute('data-rich-edit')) return openRichEditor(selectedContentNode());
     if (t.hasAttribute('data-region-locate')) return locateRegion(t.getAttribute('data-region-locate'));
     if (t.hasAttribute('data-region-toggle')) return toggleRegion(t.getAttribute('data-region-toggle'));
     if (t.hasAttribute('data-kw-add')) return addKeyword();

@@ -106,6 +106,72 @@
     <iframe id="pvFrame" title="试玩预览"></iframe>
   </div>
 
+  <div id="rtOverlay" hidden>
+    <div class="rt-card">
+      <div class="rt-head">
+        <b>编辑正文</b>
+        <span class="rt-hint">选中文字后点工具栏只改选中部分；不选中 = 整篇</span>
+        <button id="rtClose" class="icon-btn" title="关闭">×</button>
+      </div>
+      <div class="rt-toolbar">
+        <label>字重
+          <select id="rtWeight">
+            <option value="400">常规</option>
+            <option value="600">中等</option>
+            <option value="700">加粗</option>
+          </select>
+        </label>
+        <label>字号
+          <select id="rtSize">
+            <option value="12">12</option>
+            <option value="13">13</option>
+            <option value="14">14</option>
+            <option value="15">15</option>
+            <option value="16">16</option>
+            <option value="18">18</option>
+            <option value="20">20</option>
+            <option value="24">24</option>
+          </select>
+        </label>
+        <label>颜色
+          <input type="color" id="rtColor" value="#1f2329">
+          <span class="rt-swatches">
+            <button type="button" data-rt-color="#1f2329" style="background:#1f2329"></button>
+            <button type="button" data-rt-color="#eb7350" style="background:#eb7350"></button>
+            <button type="button" data-rt-color="#ff8200" style="background:#ff8200"></button>
+            <button type="button" data-rt-color="#1a6fd4" style="background:#1a6fd4"></button>
+            <button type="button" data-rt-color="#69db7c" style="background:#69db7c"></button>
+            <button type="button" data-rt-color="#8a919c" style="background:#8a919c"></button>
+          </span>
+        </label>
+        <label>对齐
+          <select id="rtAlign">
+            <option value="left">左对齐</option>
+            <option value="center">居中</option>
+            <option value="right">右对齐</option>
+          </select>
+        </label>
+        <label>行高
+          <select id="rtLH">
+            <option value="1.2">1.2</option>
+            <option value="1.4">1.4</option>
+            <option value="1.6">1.6</option>
+            <option value="1.8">1.8</option>
+            <option value="2">2.0</option>
+            <option value="2.4">2.4</option>
+          </select>
+        </label>
+      </div>
+      <div id="rtArea" contenteditable="true" spellcheck="false"></div>
+      <div class="rt-foot">
+        <span id="rtError"></span>
+        <span class="spacer"></span>
+        <button id="rtCancel" class="btn">取消</button>
+        <button id="rtSave" class="btn primary">保存</button>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="projPick" accept=".json,application/json" hidden>
 
   <script src="js/page-css.js"></script>
