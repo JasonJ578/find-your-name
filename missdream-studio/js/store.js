@@ -382,10 +382,374 @@
       detailPages.push(dpage);
     });
 
-    const pages = [p1, p3, p4].concat(detailPages);
-    pages.forEach(function (p) {
+    const microPages = [p1, p3, p4].concat(detailPages);
+    microPages.forEach(function (p) {
       p.section = 'weijie';
     });
+
+    /* ---------- 噼哩噼哩分区示例页 ---------- */
+    function biliPages() {
+      const b = MD.cover;
+      const headerActions = {
+        logo: [{ type: 'goto', page: 'b_space' }],
+        search: [{ type: 'search', scope: 'all' }],
+        upload: [{ type: 'toast', text: '示例：投稿入口' }],
+        avatar: [{ type: 'goto', page: 'b_space' }],
+      };
+      const tabActions = {
+        'tab.home': [{ type: 'goto', page: 'b_space' }],
+        'tab.dynamic': [{ type: 'goto', page: 'b_dynamic' }],
+        'tab.videos': [{ type: 'toast', text: '示例：投稿列表' }],
+        'tab.collections': [{ type: 'goto', page: 'b_collection' }],
+        'tab.favorites': [{ type: 'toast', text: '示例：收藏夹' }],
+      };
+      function bHeader() {
+        return makeNode('biliHeader', 0, 0, 1000, { avatar: AV.lin }, [], { regionActions: headerActions });
+      }
+      function bTabs(active) {
+        return makeNode('biliSpaceTabs', 0, 80, 1000, { active: active }, [], { regionActions: tabActions });
+      }
+
+      const videos = [
+        { cover: b('《捕梦网》深夜录音室', '#2b2f45', '#6b4f8a'), duration: '03:41', plays: '3.6万', danmaku: '39', title: '林晚原创 / 捕梦网 / 深夜录音室 / 2026 独立音乐创作赛', author: '林晚', date: '12月1日', badge: '合作' },
+        { cover: b('幕后 01 · 消防通道', '#3b3f5c', '#8e7cc3'), duration: '04:52', plays: '1.2万', danmaku: '18', title: '《捕梦网》幕后 01：消防通道那一夜，我们录了什么', author: '林晚', date: '12月1日', badge: '' },
+        { cover: b('幕后 02 · 23:04 的灯', '#5b6c8f', '#2b2f45'), duration: '02:33', plays: '8610', danmaku: '7', title: '《捕梦网》幕后 02：23:04 的灯与最后一段和声', author: '林晚', date: '12月1日', badge: '' },
+        { cover: b('现场 · 向日葵', '#f6b26b', '#e06400'), duration: '03:15', plays: '4321', danmaku: '12', title: '《捕梦网》现场版：楼下向日葵开的时候', author: '林晚', date: '11月30日', badge: '' },
+        { cover: b('demo · 06:22', '#69db7c', '#2b7a4b'), duration: '01:58', plays: '987', danmaku: '3', title: '《捕梦网》最初 demo：06:22 的版本', author: '林晚', date: '11月29日', badge: '' },
+        { cover: b('PV · 未寄出的信', '#b197fc', '#5f3dc4'), duration: '03:03', plays: '1.1万', danmaku: '24', title: '《捕梦网》PV：未寄出的那封信', author: '林晚', date: '11月28日', badge: '' },
+      ];
+
+      const collectionItems = [
+        { cover: b('幕后 01', '#3b3f5c', '#8e7cc3'), duration: '04:52', title: '《捕梦网》幕后 01：消防通道', plays: '1.2万', date: '12月1日' },
+        { cover: b('幕后 02', '#5b6c8f', '#2b2f45'), duration: '02:33', title: '《捕梦网》幕后 02：23:04 的灯', plays: '8610', date: '12月1日' },
+        { cover: b('幕后 03', '#8e7cc3', '#5f3dc4'), duration: '03:26', title: '《捕梦网》幕后 03：鼓组的三次重做', plays: '5320', date: '11月30日' },
+        { cover: b('幕后 04', '#f6b26b', '#e06400'), duration: '03:17', title: '《捕梦网》幕后 04：向日葵与夏天', plays: '3257', date: '11月29日' },
+      ];
+
+      const space = {
+        id: 'b_space',
+        section: 'bili',
+        name: '空间 · 林晚',
+        url: 'bili/space.html',
+        background: '#f6f7f8',
+        nodes: [],
+      };
+      space.nodes.push(bHeader());
+      space.nodes.push(
+        makeNode('biliSpaceBanner', 0, 80, 1000, {
+          cover: b('空间横幅 · 黄昏的图书馆', '#f6b26b', '#8e7cc3'),
+          avatar: AV.lin,
+          name: '林晚',
+          sign: '她说，梦是还没写完的那首歌。\n白天写词，夜里录音；欢迎来到《捕梦网》的世界。',
+        }, [], {
+          regionActions: {
+            follow: [{ type: 'toast', text: '已关注（示例）' }],
+            message: [{ type: 'toast', text: '发消息（示例）' }],
+          },
+        })
+      );
+      space.nodes.push(bTabs('主页'));
+      space.nodes.push(
+        makeNode('biliPinnedVideo', 140, 330, 600, {
+          cover: videos[0].cover,
+          duration: videos[0].duration,
+          title: videos[0].title,
+          badge: '合作',
+          plays: '3.6万',
+          danmaku: '39',
+          date: '2026年12月1日',
+          desc: '不需要特别的机缘，长久的相处便成为某种情愫的沃土。也却也需要特别的机缘，让情愫于一夜间挣破花苞。',
+        }, [], { regionActions: { cover: [{ type: 'goto', page: 'b_video' }] } })
+      );
+      space.nodes.push(
+        makeNode('biliVideoGrid', 140, 620, 600, { title: '视频', sub: '最新发布', items: videos }, [], {
+          regionActions: {
+            'video.0': [{ type: 'goto', page: 'b_video' }],
+            'video.1': [{ type: 'goto', page: 'b_video' }],
+            'video.2': [{ type: 'goto', page: 'b_video' }],
+            'video.3': [{ type: 'goto', page: 'b_video' }],
+            'video.4': [{ type: 'goto', page: 'b_video' }],
+            'video.5': [{ type: 'goto', page: 'b_video' }],
+          },
+        })
+      );
+      space.nodes.push(
+        makeNode('biliCollectionBlock', 140, 1200, 600, {
+          title: '合集 · 捕梦网·幕后', count: '4', playAll: '播放全部', more: '查看更多', items: collectionItems,
+        }, [], {
+          regionActions: {
+            more: [{ type: 'goto', page: 'b_collection' }],
+            playAll: [{ type: 'toast', text: '示例：播放全部' }],
+            'item.0': [{ type: 'goto', page: 'b_video' }],
+            'item.1': [{ type: 'goto', page: 'b_video' }],
+            'item.2': [{ type: 'goto', page: 'b_video' }],
+            'item.3': [{ type: 'goto', page: 'b_video' }],
+          },
+        })
+      );
+      space.nodes.push(
+        makeNode('biliSpaceSidebar', 760, 330, 220, { school: '南城大学' }, [], {
+          regionActions: {
+            school: [{ type: 'goto', page: 'o_school' }],
+            live: [{ type: 'toast', text: '主播不在，开播时会在动态通知你' }],
+          },
+        })
+      );
+
+      const dynamic = {
+        id: 'b_dynamic',
+        section: 'bili',
+        name: '动态 · 林晚',
+        url: 'bili/dynamic.html',
+        background: '#f6f7f8',
+        nodes: [],
+      };
+      dynamic.nodes.push(bHeader());
+      dynamic.nodes.push(bTabs('动态'));
+      dynamic.nodes.push(
+        makeNode('biliFeedFilter', 20, 150, 110, { active: '全部' }, [], {
+          regionActions: {
+            all: [{ type: 'toast', text: '全部动态' }],
+            video: [{ type: 'toast', text: '只看视频（示例）' }],
+          },
+        })
+      );
+      dynamic.nodes.push(
+        makeNode('biliDynamicCard', 140, 150, 600, {
+          avatar: AV.lin,
+          name: '林晚',
+          date: '12月1日 23:40',
+          content: '录音室的灯还亮着。\n《捕梦网》最后一段，今晚一定要把它录完。',
+          image: b('动态配图 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
+          reposts: '57',
+          comments: '486',
+          commentList: [
+            { avatar: AV.zhou, name: '周叙', time: '1 小时前', content: '灯还亮着就说明还没录完，等你。', likes: '128' },
+            { avatar: AV.anon, name: '匿名用户', time: '40 分钟前', content: '消防通道的门到底是谁反锁的？', likes: '96' },
+            { avatar: AV.night, name: '夜航星', time: '20 分钟前', content: '最后一段和声我来帮你垫。', likes: '47' },
+          ],
+          repostList: [
+            { avatar: AV.zhou, name: '周叙', time: '2 小时前', content: '转了，蹲一个原版。', likes: '12' },
+            { avatar: AV.gua, name: '瓜田速报', time: '1 小时前', content: '已关注，蹲后续。', likes: '8' },
+          ],
+        }, [], {
+          regionActions: {
+            avatar: [{ type: 'goto', page: 'b_space' }],
+            repost: [{ type: 'toggle', panel: 'repost' }],
+            comment: [{ type: 'toggle', panel: 'comment' }],
+          },
+        })
+      );
+      dynamic.nodes.push(
+        makeNode('biliDynamicCard', 140, 900, 600, {
+          avatar: AV.night,
+          name: '夜航星',
+          date: '12月1日 21:10',
+          content: '新小样的鼓组重做了三版，还是不对。\n有人听过原版吗？',
+          image: b('动态配图 · 鼓组小样', '#3b3f5c', '#8e7cc3'),
+          reposts: '24',
+          comments: '118',
+          commentList: [
+            { avatar: AV.lin, name: '林晚', time: '50 分钟前', content: '6/8 那段留着吧，和《捕梦网》很合。', likes: '36' },
+          ],
+          repostList: [],
+        }, [], {
+          regionActions: {
+            avatar: [{ type: 'goto', page: 'b_space' }],
+            repost: [{ type: 'toggle', panel: 'repost' }],
+            comment: [{ type: 'toggle', panel: 'comment' }],
+          },
+        })
+      );
+      dynamic.nodes.push(
+        makeNode('biliSpaceSidebar', 760, 150, 220, { school: '南城大学' }, [], {
+          regionActions: {
+            school: [{ type: 'goto', page: 'o_school' }],
+            live: [{ type: 'toast', text: '主播不在，开播时会在动态通知你' }],
+          },
+        })
+      );
+
+      const video = {
+        id: 'b_video',
+        section: 'bili',
+        name: '视频 · 捕梦网',
+        url: 'bili/video.html',
+        background: '#f6f7f8',
+        nodes: [],
+      };
+      video.nodes.push(bHeader());
+      video.nodes.push(
+        makeNode('biliVideoInfo', 140, 80, 600, {
+          title: '林晚原创 / 捕梦网 / “深夜录音室” / 2026 独立音乐创作赛',
+          plays: '3.6万', danmaku: '39', date: '2026-12-01 23:40', note: '未经作者授权，禁止转载',
+        })
+      );
+      video.nodes.push(
+        makeNode('biliPlayer', 140, 190, 600, {}, [], {
+          regionActions: { player: [{ type: 'toast', text: '示例：正在播放《捕梦网》（深夜录音室）' }] },
+        })
+      );
+      video.nodes.push(
+        makeNode('biliDanmakuBar', 140, 620, 600, {}, [], {
+          regionActions: {
+            send: [{ type: 'toast', text: '弹幕已发送（示例）' }],
+            settings: [{ type: 'toast', text: '弹幕设置（示例）' }],
+          },
+        })
+      );
+      video.nodes.push(
+        makeNode('biliVideoActions', 140, 700, 600, {}, [], {
+          regionActions: {
+            like: [{ type: 'toast', text: '已点赞（示例）' }],
+            coin: [{ type: 'toast', text: '已投币（示例）' }],
+            fav: [{ type: 'toast', text: '已收藏（示例）' }],
+            share: [{ type: 'toast', text: '已转发（示例）' }],
+          },
+        })
+      );
+      video.nodes.push(
+        makeNode('biliComments', 140, 780, 600, {
+          count: '204', sort: '最热', placeholder: '万水千山总是情，评论两句行不行',
+          items: [
+            {
+              avatar: AV.zhou, name: '周叙', level: 'LV6', pinned: true,
+              content: '谢谢参与制作的老师以及来支持的大家！《捕梦网》承载着我高中时期那份或许稚嫩却始终清澈的感情，是雏鸟会长大翱翔于天际后的回首。',
+              date: '2026-12-02 11:21', likes: '73', replyCount: '2',
+              replies: '夜航星：老师可以投网易云吗！太神了\n瓜田速报：蹲一个原版 +1',
+              image: '',
+            },
+            {
+              avatar: AV.anon, name: '匿名用户', level: 'LV3', pinned: false,
+              content: '上周日推而来，真的很喜欢的一首歌。',
+              date: '2026-12-02 09:40', likes: '21', replyCount: '', replies: '',
+              image: b('评论配图 · 歌单截图', '#eef0f3', '#c3c9d4'),
+            },
+            {
+              avatar: AV.night, name: '夜航星', level: 'LV5', pinned: false,
+              content: '循环了一整晚。消防通道那段和声太顶了。',
+              date: '2026-12-02 08:15', likes: '12', replyCount: '1',
+              replies: '匿名用户：同感，23:04 的灯那段也是',
+              image: '',
+            },
+          ],
+        }, [], {
+          regionActions: {
+            'avatar.0': [{ type: 'goto', page: 'b_space' }],
+            'avatar.1': [{ type: 'goto', page: 'b_space' }],
+            'avatar.2': [{ type: 'goto', page: 'b_space' }],
+            'image.1': [{ type: 'lightbox' }],
+            'replies.0': [{ type: 'toggle', panel: 'replies.0' }],
+            'replies.2': [{ type: 'toggle', panel: 'replies.2' }],
+          },
+        })
+      );
+      video.nodes.push(
+        makeNode('biliCreatorTeam', 760, 80, 220, {
+          title: '创作团队',
+          members: [
+            { avatar: AV.lin, name: '林晚', role: 'UP主' },
+            { avatar: AV.zhou, name: '周叙', role: '摄影' },
+            { avatar: AV.night, name: '夜航星', role: '编曲' },
+            { avatar: AV.gua, name: '瓜田速报', role: '宣传' },
+          ],
+        }, [], {
+          regionActions: {
+            'creator.0': [{ type: 'goto', page: 'b_space' }],
+            'creator.1': [{ type: 'goto', page: 'b_space' }],
+            'creator.2': [{ type: 'goto', page: 'b_space' }],
+            'creator.3': [{ type: 'goto', page: 'b_space' }],
+          },
+        })
+      );
+      video.nodes.push(
+        makeNode('biliSideVideos', 760, 330, 220, {
+          title: '接下来播放',
+          items: [
+            { cover: b('背后 01', '#3b3f5c', '#8e7cc3'), duration: '04:52', title: '《捕梦网》幕后 01：消防通道', author: '林晚', plays: '1.2万', danmaku: '18' },
+            { cover: b('背后 02', '#5b6c8f', '#2b2f45'), duration: '02:33', title: '《捕梦网》幕后 02：23:04 的灯', author: '林晚', plays: '8610', danmaku: '7' },
+            { cover: b('现场', '#f6b26b', '#e06400'), duration: '03:15', title: '《捕梦网》现场：楼下的向日葵', author: '林晚', plays: '4321', danmaku: '12' },
+            { cover: b('PV', '#b197fc', '#5f3dc4'), duration: '03:03', title: '《捕梦网》PV：未寄出的信', author: '林晚', plays: '1.1万', danmaku: '24' },
+          ],
+        }, [], {
+          regionActions: {
+            'video.0': [{ type: 'goto', page: 'b_video' }],
+            'video.1': [{ type: 'goto', page: 'b_video' }],
+            'video.2': [{ type: 'goto', page: 'b_video' }],
+            'video.3': [{ type: 'goto', page: 'b_video' }],
+          },
+        })
+      );
+
+      const collection = {
+        id: 'b_collection',
+        section: 'bili',
+        name: '合集 · 捕梦网·幕后',
+        url: 'bili/collection.html',
+        background: '#f6f7f8',
+        nodes: [],
+      };
+      collection.nodes.push(bHeader());
+      collection.nodes.push(
+        makeNode('biliVideoGrid', 140, 80, 600, {
+          title: '合集 · 捕梦网·幕后', sub: '共 8 个视频',
+          items: [
+            { cover: b('幕后 01', '#3b3f5c', '#8e7cc3'), duration: '04:52', plays: '1.2万', danmaku: '18', title: '《捕梦网》幕后 01：消防通道那一夜', author: '林晚', date: '12月1日', badge: '' },
+            { cover: b('幕后 02', '#5b6c8f', '#2b2f45'), duration: '02:33', plays: '8610', danmaku: '7', title: '《捕梦网》幕后 02：23:04 的灯', author: '林晚', date: '12月1日', badge: '' },
+            { cover: b('幕后 03', '#8e7cc3', '#5f3dc4'), duration: '03:26', plays: '5320', danmaku: '9', title: '《捕梦网》幕后 03：鼓组的三次重做', author: '林晚', date: '11月30日', badge: '' },
+            { cover: b('幕后 04', '#f6b26b', '#e06400'), duration: '03:17', plays: '3257', danmaku: '6', title: '《捕梦网》幕后 04：向日葵与夏天', author: '林晚', date: '11月29日', badge: '' },
+            { cover: b('幕后 05', '#69db7c', '#2b7a4b'), duration: '02:44', plays: '2870', danmaku: '4', title: '《捕梦网》幕后 05：最早的 demo', author: '林晚', date: '11月28日', badge: '' },
+            { cover: b('幕后 06', '#ff8787', '#c92a2a'), duration: '03:52', plays: '2140', danmaku: '3', title: '《捕梦网》幕后 06：和声的故事', author: '林晚', date: '11月27日', badge: '' },
+          ],
+        }, [], {
+          regionActions: {
+            'video.0': [{ type: 'goto', page: 'b_video' }],
+            'video.1': [{ type: 'goto', page: 'b_video' }],
+            'video.2': [{ type: 'goto', page: 'b_video' }],
+            'video.3': [{ type: 'goto', page: 'b_video' }],
+            'video.4': [{ type: 'goto', page: 'b_video' }],
+            'video.5': [{ type: 'goto', page: 'b_video' }],
+          },
+        })
+      );
+
+      const school = {
+        id: 'o_school',
+        section: 'official',
+        name: '南城大学官网',
+        url: 'official/nandu.html',
+        background: '#ffffff',
+        nodes: [],
+      };
+      school.nodes.push(
+        makeNode('text', 140, 80, 600, {
+          content: '南 城 大 学',
+          size: 34,
+          weight: '700',
+          align: 'center',
+          color: '#1f2329',
+          lineHeight: 1.4,
+        })
+      );
+      school.nodes.push(
+        makeNode('text', 140, 160, 600, {
+          content: 'NANCHENG UNIVERSITY\n\n南城大学是《捕梦网》世界里的虚构学校。\n这里只是官网分区的一个占位页，用来演示“噼哩噼哩 → 学校官网”的跨分区跳转。',
+          size: 14,
+          align: 'center',
+          color: '#4e5969',
+          lineHeight: 1.9,
+        })
+      );
+      school.nodes.push(
+        makeNode('button', 420, 300, 160, { label: '返回噼哩噼哩空间', style: 'ghost', align: 'center' }, [], {
+          regionActions: { button: [{ type: 'goto', page: 'b_space' }] },
+        })
+      );
+
+      return [space, dynamic, video, collection, school];
+    }
+
+    const pages = microPages.concat(biliPages());
 
     return {
       version: 4,

@@ -128,7 +128,7 @@ async function getTarget() {
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
   check('9 个页面标签（3 主 + 6 详情）', tabs === 9, 'tabs=' + tabs);
   const pages = await evalJS("MD.Store.get().pages.length");
-  check('工程共 9 页', pages === 9, 'pages=' + pages);
+  check('工程共 14 页（微界 9 + 噼哩 4 + 官网 1）', pages === 14, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
   check('首页 9 个组件', /9 个组件/.test(status0), status0);
   const bootErr = await evalJS("window.__bootErrors ? window.__bootErrors.join(' | ') : ''");
@@ -645,7 +645,7 @@ async function getTarget() {
   const grouped = await evalJS("document.querySelectorAll('.page-group-title').length");
   check('页面列表按分区分组', grouped === 5, 'groups=' + grouped);
 
-  await evalJS("document.querySelector('[data-section=\"bili\"]').click(); true");
+  await evalJS("document.querySelector('[data-section=\"oo\"]').click(); true");
   await sleep(800);
   const emptySec = await evalJS(`(function(){
     var root = document.getElementById('stage').__md.root;
@@ -666,7 +666,7 @@ async function getTarget() {
     var p = s.pages[s.pages.length - 1];
     return { id: p.id, section: p.section, name: p.name, tabs: document.querySelectorAll('[data-tab]').length };
   })()`);
-  check('在噼哩噼哩分区新建页面', biliPage.section === 'bili' && biliPage.tabs === 1, JSON.stringify(biliPage));
+  check('在 OO 分区新建页面', biliPage.section === 'oo' && biliPage.tabs === 1, JSON.stringify(biliPage));
 
   await evalJS("document.querySelector('[data-pal=\"button\"]').click(); true");
   await sleep(700);
@@ -733,7 +733,7 @@ async function getTarget() {
   await sleep(1300);
   await pvClick('[data-region="button"]');
   await sleep(700);
-  check('试玩中跨分区跳转（噼哩噼哩 → 微界个人主页）', (await pvTitle()) === '个人主页', await pvTitle());
+  check('试玩中跨分区跳转（OO → 微界个人主页）', (await pvTitle()) === '个人主页', await pvTitle());
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
@@ -747,6 +747,127 @@ async function getTarget() {
   await sleep(800);
   check('导出中跨分区跳转生效', (await evalJS("document.title")) === '个人主页', await evalJS("document.title"));
   try { fs.unlinkSync(xPath); } catch (e) {}
+
+  /* ---------- 噼哩噼哩：组件、页面、跨分区跳转 ---------- */
+  const editorUrl = pathToFileURL(path.join(ROOT, 'index.html')).href;
+  await send('Page.navigate', { url: editorUrl });
+  await sleep(1800);
+  await waitFor("document.querySelectorAll('[data-section]').length === 5", 10000);
+  await evalJS("document.querySelector('[data-section=\"bili\"]').click(); true");
+  await sleep(900);
+
+  const biliInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var bp = s.pages.filter(function(p){return p.section==='bili';});
+    return {
+      pages: bp.map(function(p){return p.id;}),
+      tabs: document.querySelectorAll('[data-tab]').length,
+      pals: document.querySelectorAll('[data-pal]').length,
+      hasHeader: !!document.querySelector('[data-pal="biliHeader"]'),
+      noMicro: !document.querySelector('[data-pal="header"]')
+    };
+  })()`);
+  check('噼哩噼哩分区含 4 个默认示例页', ['b_space','b_dynamic','b_video','b_collection'].every(function (id) { return biliInfo.pages.indexOf(id) >= 0; }), biliInfo.pages.join(','));
+  check('噼哩分区页面栏跟随页面数', biliInfo.tabs === biliInfo.pages.length, 'tabs=' + biliInfo.tabs + '/' + biliInfo.pages.length);
+  check('噼哩组件库 16 个专属组件', biliInfo.pals === 20 && biliInfo.hasHeader && biliInfo.noMicro, JSON.stringify(biliInfo));
+
+  const spaceInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_space';});
+    var types = p.nodes.map(function(n){return n.type;});
+    var pin = p.nodes.filter(function(n){return n.type==='biliPinnedVideo';})[0];
+    var side = p.nodes.filter(function(n){return n.type==='biliSpaceSidebar';})[0];
+    var tabs = p.nodes.filter(function(n){return n.type==='biliSpaceTabs';})[0];
+    return {
+      types: types.join(','),
+      pin: pin && pin.regionActions.cover ? pin.regionActions.cover[0].page : '',
+      school: side && side.regionActions.school ? side.regionActions.school[0].page : '',
+      collections: tabs && tabs.regionActions['tab.collections'] ? tabs.regionActions['tab.collections'][0].page : ''
+    };
+  })()`);
+  check('空间页组件齐全', spaceInfo.types.indexOf('biliHeader') >= 0 && spaceInfo.types.indexOf('biliVideoGrid') >= 0 && spaceInfo.types.indexOf('biliCollectionBlock') >= 0, spaceInfo.types);
+  check('置顶视频跳视频页', spaceInfo.pin === 'b_video', spaceInfo.pin);
+  check('学校跳官网分区', spaceInfo.school === 'o_school', spaceInfo.school);
+  check('合集入口跳合集页', spaceInfo.collections === 'b_collection', spaceInfo.collections);
+
+  const dynInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_dynamic';});
+    var cards = p.nodes.filter(function(n){return n.type==='biliDynamicCard';});
+    return { cards: cards.length, toggle: cards[0] && cards[0].regionActions.comment ? cards[0].regionActions.comment[0].type : '' };
+  })()`);
+  check('动态页含动态卡与评论面板', dynInfo.cards === 2 && dynInfo.toggle === 'toggle', JSON.stringify(dynInfo));
+
+  const cmtInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_video';});
+    var c = p.nodes.filter(function(n){return n.type==='biliComments';})[0];
+    var a = c.regionActions;
+    return {
+      lightbox: a['image.1'] && a['image.1'][0].type,
+      replies: a['replies.0'] && a['replies.0'][0].type,
+      avatar: a['avatar.0'] && a['avatar.0'][0].page
+    };
+  })()`);
+  check('评论图 / 楼中楼 / 评论者动作齐全', cmtInfo.lightbox === 'lightbox' && cmtInfo.replies === 'toggle' && cmtInfo.avatar === 'b_space', JSON.stringify(cmtInfo));
+
+  await evalJS("document.querySelector('[data-tab=\"b_space\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1400);
+  check('试玩打开空间页', (await pvTitle()) === '空间 · 林晚', await pvTitle());
+  await pvClick('[data-region="cover"]');
+  await sleep(900);
+  check('点置顶视频进视频页', (await pvTitle()) === '视频 · 捕梦网', await pvTitle());
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  await evalJS("document.querySelector('[data-tab=\"b_space\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1200);
+  await pvClick('[data-region="school"]');
+  await sleep(900);
+  check('学校跳转官网分区页面', (await pvTitle()) === '南城大学官网', await pvTitle());
+  await pvClick('[data-region="button"]');
+  await sleep(800);
+  check('官网返回噼哩空间', (await pvTitle()) === '空间 · 林晚', await pvTitle());
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  await evalJS("document.querySelector('[data-tab=\"b_video\"]').click(); true");
+  await sleep(700);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1400);
+  await pvClick('[data-region="replies.0"]');
+  await sleep(500);
+  check('视频页楼中楼可展开', (await pvHidden('[data-panel="replies.0"]')) === false);
+  await pvClick('[data-region="creator.0"]');
+  await sleep(800);
+  check('创作团队头像进空间页', (await pvTitle()) === '空间 · 林晚', await pvTitle());
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  await evalJS("document.querySelector('[data-tab=\"b_dynamic\"]').click(); true");
+  await sleep(700);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1300);
+  await pvClick('[data-region="comment"]');
+  await sleep(500);
+  check('动态卡评论可展开', (await pvHidden('[data-panel="comment"]')) === false);
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  const bExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'b_space')");
+  const bPath = path.join(__dirname, 'st-bili.html');
+  fs.writeFileSync(bPath, bExport);
+  check('导出包含噼哩页面与官网占位', bExport.indexOf('b_video') >= 0 && bExport.indexOf('南城大学') >= 0);
+  await send('Page.navigate', { url: pathToFileURL(bPath).href });
+  await sleep(1600);
+  await evalJS("(function(){var el=document.querySelector('[data-region=\"school\"]');if(el)el.click();return true;})()");
+  await sleep(900);
+  check('导出中跨分区到官网', (await evalJS("document.title")) === '南城大学官网', await evalJS("document.title"));
+  try { fs.unlinkSync(bPath); } catch (e) {}
 
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);

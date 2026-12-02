@@ -922,12 +922,812 @@
     },
   });
 
+  /* ================= 噼哩噼哩（bili 分区） ================= */
+
+  const BICON = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.4-3.4"/></svg>',
+    like: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v10H4V10h3z"/><path d="M7 10l4-7c1.4 0 2 1 1.6 2.4L12 10h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/></svg>',
+    coin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M9 10h6M9 14h6"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7h16v-7"/><path d="M12 3v11M8 7l4-4 4 4"/></svg>',
+    danmaku: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M7 10h4M7 13h6"/></svg>',
+    upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V5M8 9l4-4 4 4"/><path d="M5 19h14"/></svg>',
+  };
+
+  function blRows(items, base) {
+    return (Array.isArray(items) ? items : [])
+      .map(function (c, i) {
+        const k = base + '.' + i;
+        return (
+          '<div class="bl-row">' +
+          '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" alt="">' +
+          '<div class="bl-row-body"><div class="bl-row-head"><b data-edit="' + k + '.name">' + esc(c.name) + '</b>' +
+          '<span data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
+          '<div class="bl-row-text" data-edit="' + k + '.content">' + nl2br(c.content) + '</div>' +
+          '<div class="bl-row-foot">赞 <b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div></div></div>'
+        );
+      })
+      .join('');
+  }
+
+  function blPanel(kind, items, hidden) {
+    const list = Array.isArray(items) ? items : [];
+    return (
+      '<section class="bl-panel" data-panel="' + kind + '"' + (hidden ? ' hidden' : '') + '>' +
+      '<div class="bl-panel-title">' + (kind === 'repost' ? '转发' : '评论') + ' <b>' + list.length + '</b></div>' +
+      blRows(list, kind === 'repost' ? 'repostList' : 'commentList') +
+      '</section>'
+    );
+  }
+
+  /* ---------- 噼哩顶栏 ---------- */
+  def({
+    type: 'biliHeader',
+    name: '噼哩顶栏',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 1000,
+    icon: ICON.header,
+    regions: [
+      { key: 'logo', label: 'Logo（回空间主页）' },
+      { key: 'search', label: '搜索框' },
+      { key: 'upload', label: '投稿按钮' },
+      { key: 'avatar', label: '头像（空间主页）' },
+    ],
+    fields: [
+      { key: 'logo', label: '站点名', type: 'text' },
+      { key: 'nav', label: '导航（空格分隔）', type: 'text' },
+      { key: 'search', label: '搜索框文案', type: 'text' },
+      { key: 'upload', label: '投稿按钮', type: 'text' },
+      { key: 'avatar', label: '右侧头像', type: 'image' },
+    ],
+    defaults: {
+      logo: '噼哩噼哩',
+      nav: '首页 番剧 直播 游戏中心 会员购 漫画 赛事 下载客户端',
+      search: '搜索视频、动态',
+      upload: '投稿',
+      avatar: AV.lin,
+    },
+    render(n) {
+      const p = n.props || {};
+      const nav = String(p.nav || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(function (x) { return '<span class="bl-nav-item">' + esc(x) + '</span>'; })
+        .join('');
+      return (
+        '<header class="bl-header"><div class="bl-header-in">' +
+        '<div class="bl-logo" data-region="logo"><span class="bl-logo-mark">噼</span><span data-edit="logo">' + esc(p.logo) + '</span></div>' +
+        '<nav class="bl-nav">' + nav + '</nav>' +
+        '<div class="bl-search" data-region="search">' + BICON.search + '<span data-edit="search">' + esc(p.search) + '</span></div>' +
+        '<div class="bl-tools"><span>大会员</span><span>消息</span><span>动态</span><span>收藏</span><span>历史</span><span>创作中心</span></div>' +
+        '<span class="bl-upload" data-region="upload">' + BICON.upload + '<span data-edit="upload">' + esc(p.upload) + '</span></span>' +
+        '<img class="bl-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
+        '</div></header>'
+      );
+    },
+  });
+
+  /* ---------- 空间头 ---------- */
+  def({
+    type: 'biliSpaceBanner',
+    name: '空间头',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 1000,
+    icon: ICON.profile,
+    regions: [
+      { key: 'follow', label: '关注按钮' },
+      { key: 'message', label: '发消息' },
+    ],
+    fields: [
+      { key: 'cover', label: '横幅图', type: 'image' },
+      { key: 'avatar', label: '头像', type: 'image' },
+      { key: 'name', label: '昵称', type: 'text' },
+      { key: 'level', label: '等级', type: 'text' },
+      { key: 'badge', label: '粉丝勋章', type: 'text' },
+      { key: 'sign', label: '签名', type: 'textarea' },
+      { key: 'follow', label: '关注按钮', type: 'text' },
+      { key: 'message', label: '发消息按钮', type: 'text' },
+      { key: 'statFollow', label: '关注数', type: 'text' },
+      { key: 'statFans', label: '粉丝数', type: 'text' },
+      { key: 'statLikes', label: '获赞数', type: 'text' },
+      { key: 'statPlays', label: '播放数', type: 'text' },
+    ],
+    defaults: {
+      cover: cover('空间横幅 · 黄昏的图书馆', '#f6b26b', '#8e7cc3'),
+      avatar: AV.lin,
+      name: '林晚',
+      level: 'LV6',
+      badge: '捕梦网粉丝勋章',
+      sign: '她说，梦是还没写完的那首歌。\n白天写词，夜里录音；欢迎来《捕梦网》的世界。',
+      follow: '+ 关注',
+      message: '发消息',
+      statFollow: '180',
+      statFans: '2216',
+      statLikes: '5.9万',
+      statPlays: '45.9万',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="bl-space">' +
+        '<div class="bl-space-banner" style="background-image:url(' + esc(p.cover) + ')"></div>' +
+        '<div class="bl-space-body">' +
+        '<img class="bl-space-avatar" src="' + esc(p.avatar) + '" data-img="avatar" alt="">' +
+        '<div class="bl-space-info">' +
+        '<div class="bl-space-name"><b data-edit="name">' + esc(p.name) + '</b>' +
+        '<span class="bl-level" data-edit="level">' + esc(p.level) + '</span>' +
+        '<span class="bl-badge" data-edit="badge">' + esc(p.badge) + '</span></div>' +
+        '<div class="bl-space-sign" data-edit="sign">' + nl2br(p.sign) + '</div>' +
+        '</div>' +
+        '<div class="bl-space-btns">' +
+        '<span class="bl-btn-pink" data-region="follow"><span data-edit="follow">' + esc(p.follow) + '</span></span>' +
+        '<span class="bl-btn-ghost" data-region="message"><span data-edit="message">' + esc(p.message) + '</span></span>' +
+        '</div>' +
+        '</div>' +
+        '<div class="bl-space-stats"><span>关注 <b data-edit="statFollow">' + esc(p.statFollow) + '</b></span>' +
+        '<span>粉丝 <b data-edit="statFans">' + esc(p.statFans) + '</b></span>' +
+        '<span>获赞 <b data-edit="statLikes">' + esc(p.statLikes) + '</b></span>' +
+        '<span>播放 <b data-edit="statPlays">' + esc(p.statPlays) + '</b></span></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 空间标签栏 ---------- */
+  def({
+    type: 'biliSpaceTabs',
+    name: '空间标签栏',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 1000,
+    icon: ICON.feedTabs,
+    regions: [
+      { key: 'tab.home', label: '主页' },
+      { key: 'tab.dynamic', label: '动态' },
+      { key: 'tab.videos', label: '投稿' },
+      { key: 'tab.collections', label: '合集和系列' },
+      { key: 'tab.favorites', label: '收藏' },
+    ],
+    fields: [
+      { key: 'active', label: '当前高亮', type: 'select', options: [
+        { value: '主页', label: '主页' },
+        { value: '动态', label: '动态' },
+        { value: '投稿', label: '投稿' },
+        { value: '合集和系列', label: '合集和系列' },
+        { value: '收藏', label: '收藏' },
+      ] },
+      { key: 'videosCount', label: '投稿数', type: 'text' },
+      { key: 'collectionsCount', label: '合集数', type: 'text' },
+      { key: 'favoritesCount', label: '收藏数', type: 'text' },
+    ],
+    defaults: { active: '主页', videosCount: '419', collectionsCount: '3', favoritesCount: '3' },
+    render(n) {
+      const p = n.props || {};
+      const tabs = [
+        { key: 'tab.home', label: '主页', count: '' },
+        { key: 'tab.dynamic', label: '动态', count: '' },
+        { key: 'tab.videos', label: '投稿', count: p.videosCount },
+        { key: 'tab.collections', label: '合集和系列', count: p.collectionsCount },
+        { key: 'tab.favorites', label: '收藏', count: p.favoritesCount },
+      ];
+      return (
+        '<div class="bl-tabs">' + tabs.map(function (t) {
+          return '<span class="bl-tab' + (p.active === t.label ? ' on' : '') + '" data-region="' + t.key + '">' +
+            esc(t.label) + (t.count ? ' <em>' + esc(t.count) + '</em>' : '') + '</span>';
+        }).join('') +
+        '<span class="bl-tab-search">' + BICON.search + '搜索视频、动态</span></div>'
+      );
+    },
+  });
+
+  /* ---------- 置顶视频 ---------- */
+  def({
+    type: 'biliPinnedVideo',
+    name: '置顶视频',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.image,
+    regions: [{ key: 'cover', label: '视频封面（进视频页）' }],
+    fields: [
+      { key: 'cover', label: '封面', type: 'image' },
+      { key: 'duration', label: '时长', type: 'text' },
+      { key: 'title', label: '标题', type: 'textarea' },
+      { key: 'badge', label: '合作徽标', type: 'text' },
+      { key: 'plays', label: '播放', type: 'text' },
+      { key: 'danmaku', label: '弹幕', type: 'text' },
+      { key: 'date', label: '日期', type: 'text' },
+      { key: 'desc', label: '简介', type: 'textarea' },
+    ],
+    defaults: {
+      cover: cover('置顶视频 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
+      duration: '03:41',
+      title: '林晚原创 / 捕梦网 / “深夜录音室” / 2026 独立音乐创作赛',
+      badge: '合作',
+      plays: '3.6万',
+      danmaku: '39',
+      date: '2026年12月1日',
+      desc: '不需要特别的机缘，长久的相处便成为某种情愫的沃土。也却也需要特别的机缘，让情愫于一夜间挣破花苞，夺目惊……',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="bl-card bl-pin">' +
+        '<div class="bl-pin-cover" data-region="cover"><div class="bl-cover">' +
+        '<img src="' + esc(p.cover) + '" data-img="cover" alt="">' +
+        '<span class="bl-dur" data-edit="duration">' + esc(p.duration) + '</span>' +
+        (p.badge ? '<span class="bl-coop" data-edit="badge">' + esc(p.badge) + '</span>' : '') +
+        '</div></div>' +
+        '<div class="bl-pin-info">' +
+        '<div class="bl-pin-title" data-edit="title">' + esc(p.title) + '</div>' +
+        '<div class="bl-pin-desc" data-edit="desc">' + nl2br(p.desc) + '</div>' +
+        '<div class="bl-meta"><span>播放 <b data-edit="plays">' + esc(p.plays) + '</b></span>' +
+        '<span>弹幕 <b data-edit="danmaku">' + esc(p.danmaku) + '</b></span>' +
+        '<span data-edit="date">' + esc(p.date) + '</span></div>' +
+        '</div></section>'
+      );
+    },
+  });
+
+  /* ---------- 视频网格 ---------- */
+  def({
+    type: 'biliVideoGrid',
+    name: '视频网格',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.image,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'video.' + i, label: '视频 ' + (i + 1) + '（进视频页）' }; });
+    },
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      { key: 'sub', label: '副标题', type: 'text' },
+      {
+        key: 'items', label: '视频列表', type: 'list',
+        itemDefaults: { cover: cover('视频封面', '#5b6c8f', '#2b2f45'), duration: '03:00', plays: '0', danmaku: '0', title: '视频标题', author: 'UP主', date: '2026年12月1日', badge: '' },
+        itemFields: [
+          { key: 'cover', label: '封面', type: 'image' },
+          { key: 'duration', label: '时长', type: 'text' },
+          { key: 'plays', label: '播放', type: 'text' },
+          { key: 'danmaku', label: '弹幕', type: 'text' },
+          { key: 'title', label: '标题', type: 'textarea' },
+          { key: 'author', label: 'UP主', type: 'text' },
+          { key: 'date', label: '日期', type: 'text' },
+          { key: 'badge', label: '徽标', type: 'text' },
+        ],
+      },
+    ],
+    defaults: { title: '视频', sub: '最新发布', items: [] },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="bl-section">' +
+        '<div class="bl-section-head"><b data-edit="title">' + esc(p.title) + '</b><span class="bl-section-sub" data-edit="sub">' + esc(p.sub) + '</span></div>' +
+        '<div class="bl-grid">' + items.map(function (it, i) {
+          return '<div class="bl-vcard">' +
+            '<div class="bl-cover" data-region="video.' + i + '">' +
+            '<img src="' + esc(it.cover) + '" data-img="items.' + i + '.cover" alt="">' +
+            '<span class="bl-dur" data-edit="items.' + i + '.duration">' + esc(it.duration) + '</span>' +
+            '<span class="bl-vstat">' + esc(it.plays) + ' · ' + esc(it.danmaku) + '</span>' +
+            (it.badge ? '<span class="bl-coop" data-edit="items.' + i + '.badge">' + esc(it.badge) + '</span>' : '') +
+            '</div>' +
+            '<div class="bl-vtitle" data-edit="items.' + i + '.title">' + esc(it.title) + '</div>' +
+            '<div class="bl-vmeta"><span data-edit="items.' + i + '.author">' + esc(it.author) + '</span>' +
+            '<span data-edit="items.' + i + '.date">' + esc(it.date) + '</span></div>' +
+            '</div>';
+        }).join('') + '</div></section>'
+      );
+    },
+  });
+
+  /* ---------- 合集块 ---------- */
+  def({
+    type: 'biliCollectionBlock',
+    name: '合集块',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.image,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return [{ key: 'more', label: '查看更多' }, { key: 'playAll', label: '播放全部' }]
+        .concat(items.map(function (x, i) { return { key: 'item.' + i, label: '合集视频 ' + (i + 1) }; }));
+    },
+    fields: [
+      { key: 'title', label: '合集名', type: 'text' },
+      { key: 'count', label: '数量', type: 'text' },
+      { key: 'playAll', label: '播放全部按钮', type: 'text' },
+      { key: 'more', label: '查看更多按钮', type: 'text' },
+      {
+        key: 'items', label: '合集视频', type: 'list',
+        itemDefaults: { cover: cover('合集封面', '#8e7cc3', '#2b2f45'), duration: '03:00', title: '视频标题', plays: '0', date: '2026年12月1日' },
+        itemFields: [
+          { key: 'cover', label: '封面', type: 'image' },
+          { key: 'duration', label: '时长', type: 'text' },
+          { key: 'title', label: '标题', type: 'textarea' },
+          { key: 'plays', label: '播放', type: 'text' },
+          { key: 'date', label: '日期', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      title: '合集 · 捕梦网·幕后', count: '4', playAll: '播放全部', more: '查看更多',
+      items: [],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="bl-card bl-collection">' +
+        '<div class="bl-col-head"><div><b data-edit="title">' + esc(p.title) + '</b><em>· ' + esc(p.count) + '</em></div>' +
+        '<div class="bl-col-btns"><span class="bl-btn-ghost" data-region="playAll" data-edit="playAll">' + esc(p.playAll) + '</span>' +
+        '<span class="bl-btn-ghost" data-region="more"><span data-edit="more">' + esc(p.more) + '</span> ›</span></div></div>' +
+        '<div class="bl-col-grid">' + items.map(function (it, i) {
+          return '<div class="bl-vcard"><div class="bl-cover" data-region="item.' + i + '">' +
+            '<img src="' + esc(it.cover) + '" data-img="items.' + i + '.cover" alt="">' +
+            '<span class="bl-dur" data-edit="items.' + i + '.duration">' + esc(it.duration) + '</span>' +
+            '<span class="bl-vstat">' + esc(it.plays) + '</span></div>' +
+            '<div class="bl-vtitle" data-edit="items.' + i + '.title">' + esc(it.title) + '</div>' +
+            '<div class="bl-vmeta"><span data-edit="items.' + i + '.date">' + esc(it.date) + '</span></div></div>';
+        }).join('') + '</div></section>'
+      );
+    },
+  });
+
+  /* ---------- 空间侧栏 ---------- */
+  def({
+    type: 'biliSpaceSidebar',
+    name: '空间侧栏',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 220,
+    icon: ICON.people,
+    regions: [
+      { key: 'school', label: '学校（进官网）' },
+      { key: 'live', label: 'TA 的直播间' },
+    ],
+    fields: [
+      { key: 'uid', label: 'UID', type: 'text' },
+      { key: 'birthday', label: '生日', type: 'text' },
+      { key: 'school', label: '学校', type: 'text' },
+      { key: 'noticeTitle', label: '公告标题', type: 'text' },
+      { key: 'noticeText', label: '公告内容', type: 'textarea' },
+      { key: 'liveTitle', label: '直播间标题', type: 'text' },
+      { key: 'liveText', label: '直播间文案', type: 'textarea' },
+    ],
+    defaults: {
+      uid: '174384877',
+      birthday: '06-22',
+      school: '南城大学',
+      noticeTitle: '公告',
+      noticeText: '在役词作，用滚烫笔尖书写文字热量。\n词作授权请私聊，部分作品不开放授权。',
+      liveTitle: '直播间',
+      liveText: '主播不在，开播的时候会在动态通知你哦。',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<aside class="bl-side">' +
+        '<div class="bl-side-card"><div class="bl-side-title">个人资料</div>' +
+        '<div class="bl-side-row">UID <span data-edit="uid">' + esc(p.uid) + '</span></div>' +
+        '<div class="bl-side-row">生日 <span data-edit="birthday">' + esc(p.birthday) + '</span></div>' +
+        '<div class="bl-side-row">学校 <span class="bl-link" data-region="school" data-edit="school">' + esc(p.school) + '</span></div>' +
+        '</div>' +
+        '<div class="bl-side-card"><div class="bl-side-title" data-edit="noticeTitle">' + esc(p.noticeTitle) + '</div>' +
+        '<div class="bl-side-text" data-edit="noticeText">' + nl2br(p.noticeText) + '</div></div>' +
+        '<div class="bl-side-card"><div class="bl-side-title" data-edit="liveTitle">' + esc(p.liveTitle) + '</div>' +
+        '<div class="bl-side-text" data-edit="liveText">' + nl2br(p.liveText) + '</div>' +
+        '<span class="bl-link" data-region="live">前往 TA 的直播间 ›</span></div>' +
+        '</aside>'
+      );
+    },
+  });
+
+  /* ---------- 动态筛选 ---------- */
+  def({
+    type: 'biliFeedFilter',
+    name: '动态筛选',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 110,
+    icon: ICON.feedTabs,
+    regions: [
+      { key: 'all', label: '全部' },
+      { key: 'video', label: '视频' },
+    ],
+    fields: [
+      { key: 'active', label: '当前高亮', type: 'select', options: [
+        { value: '全部', label: '全部' },
+        { value: '视频', label: '视频' },
+      ] },
+    ],
+    defaults: { active: '全部' },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<aside class="bl-filter">' +
+        '<span class="bl-filter-item' + (p.active !== '视频' ? ' on' : '') + '" data-region="all">全部</span>' +
+        '<span class="bl-filter-item' + (p.active === '视频' ? ' on' : '') + '" data-region="video">视频</span>' +
+        '</aside>'
+      );
+    },
+  });
+
+  /* ---------- 动态卡 ---------- */
+  def({
+    type: 'biliDynamicCard',
+    name: '动态卡',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.post,
+    regions: [
+      { key: 'avatar', label: '头像（进空间）' },
+      { key: 'repost', label: '转发' },
+      { key: 'comment', label: '评论' },
+    ],
+    fields: [
+      { key: 'avatar', label: '头像', type: 'image' },
+      { key: 'name', label: '昵称', type: 'text' },
+      { key: 'date', label: '日期', type: 'text' },
+      { key: 'content', label: '正文', type: 'textarea' },
+      { key: 'image', label: '配图', type: 'image' },
+      { key: 'reposts', label: '转发数', type: 'text' },
+      { key: 'comments', label: '评论数', type: 'text' },
+      { key: 'commentList', label: '评论列表', type: 'list', itemDefaults: POST_ITEM_DEFAULT, itemFields: POST_ITEM_FIELDS },
+      { key: 'repostList', label: '转发列表', type: 'list', itemDefaults: POST_ITEM_DEFAULT, itemFields: POST_ITEM_FIELDS },
+    ],
+    defaults: {
+      avatar: AV.lin,
+      name: '林晚',
+      date: '12月1日 23:40',
+      content: '录音室的灯还亮着。\n《捕梦网》最后一段，今晚一定要把它录完。',
+      image: cover('动态配图 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
+      reposts: '57',
+      comments: '486',
+      commentList: [],
+      repostList: [],
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<article class="bl-card bl-dyn">' +
+        '<div class="bl-dyn-head"><img class="bl-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
+        '<div class="bl-dyn-meta"><b data-edit="name">' + esc(p.name) + '</b><span data-edit="date">' + esc(p.date) + '</span></div></div>' +
+        '<div class="bl-dyn-text" data-edit="content">' + nl2br(p.content) + '</div>' +
+        (p.image ? '<div class="bl-dyn-media"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>' : '') +
+        '<div class="bl-dyn-actions">' +
+        '<span class="bl-act" data-region="repost">转发 <b data-edit="reposts">' + esc(p.reposts) + '</b></span>' +
+        '<span class="bl-act" data-region="comment">评论 <b data-edit="comments">' + esc(p.comments) + '</b></span>' +
+        '<span class="bl-act">赞</span>' +
+        '</div>' +
+        blPanel('repost', p.repostList, n.openPanel !== 'repost') +
+        blPanel('comment', p.commentList, n.openPanel !== 'comment') +
+        '</article>'
+      );
+    },
+  });
+
+  /* ---------- 视频信息 ---------- */
+  def({
+    type: 'biliVideoInfo',
+    name: '视频信息',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.text,
+    fields: [
+      { key: 'title', label: '标题', type: 'textarea' },
+      { key: 'plays', label: '播放', type: 'text' },
+      { key: 'danmaku', label: '弹幕', type: 'text' },
+      { key: 'date', label: '日期', type: 'text' },
+      { key: 'note', label: '版权提示', type: 'text' },
+    ],
+    defaults: {
+      title: '林晚原创 / 捕梦网 / “深夜录音室” / 2026 独立音乐创作赛',
+      plays: '3.6万',
+      danmaku: '39',
+      date: '2026-12-01 23:40',
+      note: '未经作者授权，禁止转载',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="bl-vinfo">' +
+        '<h1 class="bl-vinfo-title" data-edit="title">' + esc(p.title) + '</h1>' +
+        '<div class="bl-vinfo-meta"><span>播放 <b data-edit="plays">' + esc(p.plays) + '</b></span>' +
+        '<span>弹幕 <b data-edit="danmaku">' + esc(p.danmaku) + '</b></span>' +
+        '<span data-edit="date">' + esc(p.date) + '</span>' +
+        '<span class="bl-vinfo-note" data-edit="note">' + esc(p.note) + '</span></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 播放器 ---------- */
+  def({
+    type: 'biliPlayer',
+    name: '播放器',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.image,
+    regions: [{ key: 'player', label: '播放区域' }],
+    fields: [
+      { key: 'time', label: '当前时间', type: 'text' },
+      { key: 'duration', label: '总时长', type: 'text' },
+      { key: 'quality', label: '清晰度', type: 'text' },
+      { key: 'hint', label: '播放提示', type: 'text' },
+    ],
+    defaults: { time: '00:00', duration: '03:41', quality: '1080P 高清', hint: '示例播放器：点击播放区域试试' },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="bl-player" data-region="player">' +
+        '<div class="bl-player-stage"><span class="bl-player-btn">' + BICON.play + '</span></div>' +
+        '<div class="bl-player-bar">' +
+        '<span class="bl-player-play">' + BICON.play + '</span>' +
+        '<span data-edit="time">' + esc(p.time) + '</span>' +
+        '<span data-edit="duration">' + esc(p.duration) + '</span>' +
+        '<span class="bl-player-spacer"></span>' +
+        '<span data-edit="quality">' + esc(p.quality) + '</span>' +
+        '<span>倍速</span><span>字幕</span><span>设置</span><span>全屏</span>' +
+        '</div></section>'
+      );
+    },
+  });
+
+  /* ---------- 点赞投币栏 ---------- */
+  def({
+    type: 'biliVideoActions',
+    name: '点赞投币栏',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.button,
+    regions: [
+      { key: 'like', label: '点赞' },
+      { key: 'coin', label: '投币' },
+      { key: 'fav', label: '收藏' },
+      { key: 'share', label: '转发' },
+    ],
+    fields: [
+      { key: 'likes', label: '点赞数', type: 'text' },
+      { key: 'coins', label: '投币数', type: 'text' },
+      { key: 'favorites', label: '收藏数', type: 'text' },
+      { key: 'shares', label: '转发数', type: 'text' },
+    ],
+    defaults: { likes: '2990', coins: '1790', favorites: '2872', shares: '336' },
+    render(n) {
+      const p = n.props || {};
+      const items = [
+        { key: 'like', icon: BICON.like, label: '点赞', val: p.likes },
+        { key: 'coin', icon: BICON.coin, label: '投币', val: p.coins },
+        { key: 'fav', icon: BICON.star, label: '收藏', val: p.favorites },
+        { key: 'share', icon: BICON.share, label: '转发', val: p.shares },
+      ];
+      return (
+        '<div class="bl-actions">' + items.map(function (it) {
+          return '<span class="bl-action" data-region="' + it.key + '"><span class="bl-action-ico">' + it.icon + '</span>' +
+            '<b data-edit="' + (it.key === 'like' ? 'likes' : it.key === 'coin' ? 'coins' : it.key === 'fav' ? 'favorites' : 'shares') + '">' + esc(it.val) + '</b>' +
+            '<span>' + it.label + '</span></span>';
+        }).join('') + '</div>'
+      );
+    },
+  });
+
+  /* ---------- 弹幕栏 ---------- */
+  def({
+    type: 'biliDanmakuBar',
+    name: '弹幕栏',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.comments,
+    regions: [
+      { key: 'send', label: '发送弹幕' },
+      { key: 'settings', label: '弹幕设置' },
+    ],
+    fields: [
+      { key: 'placeholder', label: '输入占位', type: 'text' },
+      { key: 'etiquette', label: '弹幕礼仪', type: 'text' },
+      { key: 'send', label: '发送按钮', type: 'text' },
+    ],
+    defaults: { placeholder: '发个善意的弹幕见证当下', etiquette: '弹幕礼仪', send: '发送' },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<div class="bl-danmaku">' +
+        '<span class="bl-dm-ico">' + BICON.danmaku + '</span>' +
+        '<span class="bl-dm-input" data-edit="placeholder">' + esc(p.placeholder) + '</span>' +
+        '<span class="bl-dm-eti" data-edit="etiquette" data-region="settings">' + esc(p.etiquette) + '</span>' +
+        '<span class="bl-dm-send" data-region="send" data-edit="send">' + esc(p.send) + '</span>' +
+        '</div>'
+      );
+    },
+  });
+
+  /* ---------- 创作团队 ---------- */
+  def({
+    type: 'biliCreatorTeam',
+    name: '创作团队',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 220,
+    icon: ICON.people,
+    regions: function (node) {
+      const members = (node && node.props && node.props.members) || [];
+      return members.map(function (x, i) { return { key: 'creator.' + i, label: '创作者 ' + (i + 1) + '（进空间）' }; });
+    },
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      {
+        key: 'members', label: '成员', type: 'list',
+        itemDefaults: { avatar: AV.anon, name: '成员', role: '制作' },
+        itemFields: [
+          { key: 'avatar', label: '头像', type: 'image' },
+          { key: 'name', label: '昵称', type: 'text' },
+          { key: 'role', label: '分工', type: 'text' },
+        ],
+      },
+    ],
+    defaults: { title: '创作团队', members: [] },
+    render(n) {
+      const p = n.props || {};
+      const members = Array.isArray(p.members) ? p.members : [];
+      return (
+        '<aside class="bl-side-card bl-team">' +
+        '<div class="bl-team-head"><span data-edit="title">' + esc(p.title) + '</span><b>' + members.length + '</b> 人</div>' +
+        '<div class="bl-team-list">' + members.map(function (m, i) {
+          return '<div class="bl-team-item" data-region="creator.' + i + '">' +
+            '<img class="bl-avatar sm" src="' + esc(m.avatar) + '" data-img="members.' + i + '.avatar" alt="">' +
+            '<b data-edit="members.' + i + '.name">' + esc(m.name) + '</b>' +
+            '<span data-edit="members.' + i + '.role">' + esc(m.role) + '</span></div>';
+        }).join('') + '</div></aside>'
+      );
+    },
+  });
+
+  /* ---------- 评论区 ---------- */
+  def({
+    type: 'biliComments',
+    name: '评论区',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 600,
+    icon: ICON.comments,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      const out = [];
+      items.forEach(function (c, i) {
+        out.push({ key: 'avatar.' + i, label: '评论者 ' + (i + 1) + '（进空间）' });
+        if (c.image) out.push({ key: 'image.' + i, label: '评论图 ' + (i + 1) + '（放大）' });
+        if (Number(c.replyCount || 0) > 0) out.push({ key: 'replies.' + i, label: '楼中楼 ' + (i + 1) + '（展开/收起）' });
+      });
+      return out;
+    },
+    fields: [
+      { key: 'count', label: '评论数', type: 'text' },
+      { key: 'sort', label: '排序', type: 'text' },
+      { key: 'placeholder', label: '输入占位', type: 'text' },
+      {
+        key: 'items', label: '评论列表', type: 'list',
+        itemDefaults: { avatar: AV.anon, name: '用户', level: 'LV3', pinned: false, content: '写点评论……', date: '12月1日', likes: '0', replyCount: '', replies: '', image: '' },
+        itemFields: [
+          { key: 'avatar', label: '头像', type: 'image' },
+          { key: 'name', label: '昵称', type: 'text' },
+          { key: 'level', label: '等级', type: 'text' },
+          { key: 'pinned', label: '置顶', type: 'checkbox' },
+          { key: 'content', label: '内容', type: 'textarea' },
+          { key: 'date', label: '时间', type: 'text' },
+          { key: 'likes', label: '赞', type: 'text' },
+          { key: 'replyCount', label: '回复数', type: 'text' },
+          { key: 'replies', label: '楼中楼（每行：昵称：内容）', type: 'textarea' },
+          { key: 'image', label: '评论图', type: 'image' },
+        ],
+      },
+    ],
+    defaults: { count: '0', sort: '最热', placeholder: '万水千山总是情，评论两句行不行', items: [] },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="bl-comments">' +
+        '<div class="bl-c-head"><b>评论 <em data-edit="count">' + esc(p.count) + '</em></b>' +
+        '<span class="bl-c-sort" data-edit="sort">' + esc(p.sort) + '</span></div>' +
+        '<div class="bl-c-input" data-edit="placeholder">' + esc(p.placeholder) + '</div>' +
+        items.map(function (c, i) {
+          const replies = String(c.replies || '').split('\n').filter(Boolean);
+          return '<div class="bl-comment">' +
+            '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="items.' + i + '.avatar" data-region="avatar.' + i + '" alt="">' +
+            '<div class="bl-c-body">' +
+            '<div class="bl-c-meta"><b data-edit="items.' + i + '.name">' + esc(c.name) + '</b>' +
+            '<span class="bl-level sm" data-edit="items.' + i + '.level">' + esc(c.level) + '</span>' +
+            (c.pinned ? '<span class="bl-pin-badge">置顶</span>' : '') + '</div>' +
+            '<div class="bl-c-text" data-edit="items.' + i + '.content">' + nl2br(c.content) + '</div>' +
+            (c.image ? '<div class="bl-c-img" data-region="image.' + i + '"><img src="' + esc(c.image) + '" data-img="items.' + i + '.image" alt=""></div>' : '') +
+            '<div class="bl-c-foot"><span data-edit="items.' + i + '.date">' + esc(c.date) + '</span>' +
+            '<span>赞 <b data-edit="items.' + i + '.likes">' + esc(c.likes) + '</b></span><span>回复</span></div>' +
+            (Number(c.replyCount || 0) > 0
+              ? '<span class="bl-c-more" data-region="replies.' + i + '">共 ' + esc(String(c.replyCount)) + ' 条回复 点击查看</span>' +
+                '<div class="bl-c-replies" data-panel="replies.' + i + '" hidden>' + replies.map(function (r) {
+                  const parts = String(r).split('：');
+                  return '<div class="bl-c-reply"><b>' + esc(parts[0]) + '</b><span>' + esc(parts.slice(1).join('：')) + '</span></div>';
+                }).join('') + '</div>'
+              : '') +
+            '</div></div>';
+        }).join('') +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 接下来播放 ---------- */
+  def({
+    type: 'biliSideVideos',
+    name: '接下来播放',
+    group: '噼哩噼哩',
+    sections: ['bili'],
+    width: 220,
+    icon: ICON.image,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'video.' + i, label: '接下来播放 ' + (i + 1) }; });
+    },
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      {
+        key: 'items', label: '视频', type: 'list',
+        itemDefaults: { cover: cover('视频封面', '#5b6c8f', '#2b2f45'), duration: '03:00', title: '视频标题', author: 'UP主', plays: '0', danmaku: '0' },
+        itemFields: [
+          { key: 'cover', label: '封面', type: 'image' },
+          { key: 'duration', label: '时长', type: 'text' },
+          { key: 'title', label: '标题', type: 'textarea' },
+          { key: 'author', label: 'UP主', type: 'text' },
+          { key: 'plays', label: '播放', type: 'text' },
+          { key: 'danmaku', label: '弹幕', type: 'text' },
+        ],
+      },
+    ],
+    defaults: { title: '接下来播放', items: [] },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<aside class="bl-side-card bl-sv">' +
+        '<div class="bl-side-title" data-edit="title">' + esc(p.title) + '</div>' +
+        items.map(function (it, i) {
+          return '<div class="bl-sv-item" data-region="video.' + i + '">' +
+            '<div class="bl-sv-cover"><img src="' + esc(it.cover) + '" data-img="items.' + i + '.cover" alt="">' +
+            '<span class="bl-dur" data-edit="items.' + i + '.duration">' + esc(it.duration) + '</span></div>' +
+            '<div class="bl-sv-body"><div class="bl-sv-title" data-edit="items.' + i + '.title">' + esc(it.title) + '</div>' +
+            '<div class="bl-vmeta"><span data-edit="items.' + i + '.author">' + esc(it.author) + '</span></div>' +
+            '<div class="bl-vmeta"><span>播放 ' + esc(it.plays) + '</span><span>弹幕 ' + esc(it.danmaku) + '</span></div></div></div>';
+        }).join('') + '</aside>'
+      );
+    },
+  });
+
   /* ---------------- 渲染与工具 ---------------- */
   MD.COMPONENTS = registry;
   MD.GROUPS = [
     {
       name: '微界',
       types: ['header', 'sideNav', 'composer', 'feedTabs', 'post', 'comments', 'trending', 'profileHeader', 'peopleCard', 'topicHeader', 'supertopicHeader'],
+    },
+    {
+      name: '噼哩噼哩',
+      types: [
+        'biliHeader', 'biliSpaceBanner', 'biliSpaceTabs', 'biliPinnedVideo', 'biliVideoGrid',
+        'biliCollectionBlock', 'biliSpaceSidebar', 'biliFeedFilter', 'biliDynamicCard', 'biliVideoInfo',
+        'biliPlayer', 'biliVideoActions', 'biliDanmakuBar', 'biliCreatorTeam', 'biliComments', 'biliSideVideos',
+      ],
     },
     { name: '通用', types: ['text', 'image', 'button'] },
     { name: '解谜', types: ['hotspot'] },

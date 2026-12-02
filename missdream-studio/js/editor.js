@@ -213,13 +213,19 @@
 
   function applyPostPanels() {
     if (!root) return;
-    root.querySelectorAll('.md-node[data-type="post"]').forEach(function (el) {
+    root.querySelectorAll('.md-node').forEach(function (el) {
+      const panels = el.querySelectorAll('[data-panel]');
+      if (!panels.length) return;
       const node = findNode(el.getAttribute('data-node-id'));
       const isSel = node && node.id === selectedId;
-      const regionPanel = isSel && (selectedRegion === 'repost' || selectedRegion === 'comment') ? selectedRegion : null;
-      const showPanel = regionPanel || (node && node.openPanel) || null;
-      el.querySelectorAll('[data-panel]').forEach(function (panel) {
-        panel.hidden = panel.getAttribute('data-panel') !== showPanel;
+      let show = null;
+      if (isSel && selectedRegion) {
+        if (el.querySelector('[data-panel="' + selectedRegion + '"]')) show = selectedRegion;
+        else if (selectedRegion === 'comment' || selectedRegion === 'repost') show = selectedRegion;
+      }
+      if (!show) show = (node && node.openPanel) || null;
+      panels.forEach(function (panel) {
+        panel.hidden = panel.getAttribute('data-panel') !== show;
       });
     });
   }
