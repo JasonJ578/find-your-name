@@ -2040,7 +2040,7 @@
       { key: 'pageTotal', label: '总页数', type: 'text' },
       {
         key: 'items', label: '帖子', type: 'list',
-        itemDefaults: { title: '新帖子', weight: '400', tag: '新人贴', author: '匿名用户', replies: '0', views: '0', lastAuthor: '匿名用户', lastTime: '刚刚', pages: '' },
+        itemDefaults: { title: '新帖子', weight: '400', tag: '新人贴', author: '匿名用户', replies: '0', views: '0', lastAuthor: '匿名用户', lastTime: '刚刚', pages: '', link: false, targetPage: '' },
         itemFields: [
           { key: 'title', label: '标题', type: 'text' },
           WEIGHT_FIELD,
@@ -2057,6 +2057,8 @@
           { key: 'lastAuthor', label: '最后发表人', type: 'text' },
           { key: 'lastTime', label: '最后发表时间', type: 'text' },
           { key: 'pages', label: '页码（如 2 3，可空）', type: 'text' },
+          { key: 'link', label: '可跳转', type: 'checkbox' },
+          { key: 'targetPage', label: '跳转到', type: 'page' },
         ],
       },
     ],
@@ -2088,6 +2090,7 @@
           return '<div class="fm-topic" data-tag="' + esc(t.tag || '') + '" data-replies="' + Number(t.replies || 0) + '" data-order="' + i + '" data-region="topic.' + i + '">' +
             '<span class="fm-topic-icon">' + esc(String(t.tag || '文').slice(0, 1)) + '</span>' +
             '<span class="fm-topic-title"><b data-edit="items.' + i + '.title"' + fmWeightStyle(t.weight) + '>' + esc(t.title) + '</b>' +
+            (t.link ? '<span class="fm-link-mark" title="可跳转">↗</span>' : '') +
             (t.tag ? fmTag(t.tag) : '') + (pages ? '<em class="fm-topic-pages">' + esc(pages) + '</em>' : '') + '</span>' +
             '<span class="fm-topic-author" data-edit="items.' + i + '.author">' + esc(t.author) + '</span>' +
             '<span class="fm-topic-stats"><b data-edit="items.' + i + '.replies">' + esc(t.replies) + '</b><em>/</em><span data-edit="items.' + i + '.views">' + esc(t.views) + '</span></span>' +
@@ -2296,6 +2299,322 @@
     },
   });
 
+  /* ================= OO（oo 分区） ================= */
+
+  /* ---------- OO 登录 ---------- */
+  def({
+    type: 'ooLogin',
+    sections: ['oo'],
+    name: 'OO 登录',
+    group: 'OO',
+    width: 420,
+    x: 290,
+    icon: ICON.profile,
+    regions: [
+      { key: 'login', label: '登录' },
+      { key: 'phoneTab', label: '手机号登录（置灰）' },
+      { key: 'forgot', label: '找回密码（置灰）' },
+      { key: 'terms', label: '服务协议' },
+      { key: 'privacy', label: '隐私政策' },
+    ],
+    fields: [
+      { key: 'brand', label: '标识', type: 'text' },
+      { key: 'account', label: '登录账号', type: 'text' },
+      { key: 'password', label: '登录密码', type: 'text' },
+      { key: 'userPlaceholder', label: '账号占位', type: 'text' },
+      { key: 'passPlaceholder', label: '密码占位', type: 'text' },
+      { key: 'tabAccount', label: '账号登录文案', type: 'text' },
+      { key: 'tabPhone', label: '手机号登录文案', type: 'text' },
+      { key: 'forgot', label: '找回密码文案', type: 'text' },
+      { key: 'autoLogin', label: '自动登录文案', type: 'text' },
+      { key: 'remember', label: '记住密码文案', type: 'text' },
+      { key: 'loginText', label: '登录按钮文案', type: 'text' },
+      { key: 'agreement', label: '协议勾选文案', type: 'text' },
+    ],
+    defaults: {
+      brand: 'OO',
+      account: '3302253187',
+      password: '20030801dwtgqxzywl',
+      userPlaceholder: '请输入OO号/QID/邮箱',
+      passPlaceholder: '请输入OO密码',
+      tabAccount: '账号登录',
+      tabPhone: '手机号登录',
+      forgot: '找回密码',
+      autoLogin: '自动登录',
+      remember: '记住密码',
+      loginText: '登录',
+      agreement: '已阅读并同意',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="oo-login">' +
+        '<div class="oo-login-brand" data-edit="brand">' + esc(p.brand) + '</div>' +
+        '<div class="oo-login-tabs"><span class="on" data-edit="tabAccount">' + esc(p.tabAccount) + '</span>' +
+        '<span class="off" data-region="phoneTab" data-edit="tabPhone">' + esc(p.tabPhone) + '</span></div>' +
+        '<div class="oo-field"><span class="oo-field-ico">👤</span><input class="oo-user" type="text" autocomplete="off" placeholder="' + esc(p.userPlaceholder) + '"><span class="oo-field-arrow">▾</span></div>' +
+        '<div class="oo-field"><span class="oo-field-ico">🔒</span><input class="oo-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '">' +
+        '<span class="oo-forgot off" data-region="forgot" data-edit="forgot">' + esc(p.forgot) + '</span></div>' +
+        '<div class="oo-login-opts"><span class="oo-opt off"><i></i><em data-edit="autoLogin">' + esc(p.autoLogin) + '</em></span>' +
+        '<span class="oo-opt on"><i>✓</i><em data-edit="remember">' + esc(p.remember) + '</em></span></div>' +
+        '<div class="oo-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></div>' +
+        '<div class="oo-agree"><i></i><span data-edit="agreement">' + esc(p.agreement) + '</span> ' +
+        '<b data-region="terms">服务协议</b> 和 <b data-region="privacy">隐私政策</b></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- OO 标题栏 ---------- */
+  def({
+    type: 'ooTitlebar',
+    sections: ['oo'],
+    name: 'OO 标题栏',
+    group: 'OO',
+    width: 1000,
+    icon: ICON.header,
+    regions: [
+      { key: 'avatar', label: '当前用户' },
+      { key: 'win.min', label: '最小化' },
+      { key: 'win.max', label: '最大化' },
+      { key: 'win.close', label: '关闭' },
+    ],
+    fields: [
+      { key: 'brand', label: '标识', type: 'text' },
+      { key: 'title', label: '标题', type: 'text' },
+      { key: 'user', label: '当前用户', type: 'text' },
+      { key: 'status', label: '状态', type: 'text' },
+    ],
+    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线' },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<header class="oo-titlebar">' +
+        '<div class="oo-tb-left"><span class="oo-tb-mark" data-edit="brand">' + esc(p.brand) + '</span>' +
+        '<b data-edit="title">' + esc(p.title) + '</b></div>' +
+        '<div class="oo-tb-right"><span class="oo-tb-user" data-region="avatar"><i></i><span data-edit="user">' + esc(p.user) + '</span>' +
+        '<em data-edit="status">' + esc(p.status) + '</em></span>' +
+        '<span class="oo-win-btns"><span data-region="win.min">—</span><span data-region="win.max">□</span><span class="close" data-region="win.close">×</span></span></div>' +
+        '</header>'
+      );
+    },
+  });
+
+  /* ---------- OO 聊天窗（含历史消息弹层） ---------- */
+  def({
+    type: 'ooChat',
+    sections: ['oo'],
+    name: 'OO 聊天窗',
+    group: 'OO',
+    width: 620,
+    x: 0,
+    y: 48,
+    icon: ICON.comments,
+    regions: [
+      { key: 'call', label: '语音通话' },
+      { key: 'video', label: '视频通话' },
+      { key: 'history', label: '历史消息（展开/收起）' },
+      { key: 'historyClose', label: '关闭历史消息' },
+      { key: 'more', label: '更多' },
+      { key: 'send', label: '发送' },
+      { key: 'close', label: '关闭' },
+    ],
+    fields: [
+      { key: 'title', label: '会话对象', type: 'text' },
+      { key: 'myAvatar', label: '我的头像', type: 'image' },
+      { key: 'friendAvatar', label: '对方头像', type: 'image' },
+      { key: 'inputPlaceholder', label: '输入区提示', type: 'text' },
+      { key: 'sendText', label: '发送按钮', type: 'text' },
+      { key: 'closeText', label: '关闭按钮', type: 'text' },
+      { key: 'historyTitle', label: '历史面板标题', type: 'text' },
+      { key: 'historySearch', label: '历史搜索占位', type: 'text' },
+      { key: 'dateLabel', label: '日期筛选标签', type: 'text' },
+      {
+        key: 'items', label: '消息', type: 'list',
+        itemDefaults: { kind: 'text', side: 'other', name: '牧星者', time: '16:33', text: '写点什么……', image: '', fileName: '', fileMeta: '' },
+        itemFields: [
+          { key: 'kind', label: '类型', type: 'select', options: [
+            { value: 'time', label: '时间分隔' },
+            { value: 'text', label: '文字' },
+            { value: 'image', label: '图片' },
+            { value: 'file', label: '文件' },
+          ] },
+          { key: 'side', label: '方向', type: 'select', options: [
+            { value: 'other', label: '对方' },
+            { value: 'me', label: '我' },
+          ] },
+          { key: 'time', label: '时间', type: 'text' },
+          { key: 'text', label: '文字', type: 'textarea' },
+          { key: 'image', label: '图片', type: 'image' },
+          { key: 'fileName', label: '文件名', type: 'text' },
+          { key: 'fileMeta', label: '文件信息', type: 'text' },
+        ],
+      },
+      {
+        key: 'history', label: '历史消息（按日期）', type: 'list',
+        itemDefaults: { date: '2026/11/16', items: [] },
+        itemFields: [
+          { key: 'date', label: '日期', type: 'text' },
+          {
+            key: 'items', label: '当天消息', type: 'list',
+            itemDefaults: { time: '16:33', name: '牧星者', text: '历史消息' },
+            itemFields: [
+              { key: 'time', label: '时间', type: 'text' },
+              { key: 'name', label: '昵称', type: 'text' },
+              { key: 'text', label: '内容', type: 'textarea' },
+            ],
+          },
+        ],
+      },
+    ],
+    defaults: {
+      title: '牧星者',
+      myAvatar: AV.lin,
+      friendAvatar: AV.zhou,
+      inputPlaceholder: '按住 Win + Alt，使用语音输入文字',
+      sendText: '发送',
+      closeText: '关闭',
+      historyTitle: '牧星者',
+      historySearch: '搜索',
+      dateLabel: '发送日期',
+      items: [
+        { kind: 'time', side: 'other', name: '', time: '2026/11/16 16:33', text: '', image: '', fileName: '', fileMeta: '' },
+        { kind: 'image', side: 'me', name: '我', time: '16:33', text: '', image: cover('OO 图片 · 柑橘', '#e8a33d', '#5c8a3a'), fileName: 'IMG20261114212929.jpg', fileMeta: '10.41 MB 已过期' },
+        { kind: 'text', side: 'other', name: '牧星者', time: '16:33', text: '理由', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'other', name: '牧星者', time: '16:33', text: '理由', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'other', name: '牧星者', time: '16:34', text: '测试', image: '', fileName: '', fileMeta: '' },
+      ],
+      history: [
+        { date: '2026/11/16', items: [
+          { time: '16:36', name: '牧星者', text: '测试' },
+          { time: '16:33', name: '牧星者', text: '理由' },
+          { time: '16:33', name: '牧星者', text: '理由' },
+        ] },
+        { date: '2026/11/15', items: [
+          { time: '03:44', name: '枯鹃野鹤。', text: '柑橘收到了，谢谢。' },
+        ] },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      const history = Array.isArray(p.history) ? p.history : [];
+      const dates = history.map(function (g) { return g.date; }).filter(Boolean);
+      return (
+        '<section class="oo-chat">' +
+        '<div class="oo-chat-head"><b data-edit="title">' + esc(p.title) + '</b>' +
+        '<div class="oo-chat-tools"><span data-region="call">📞</span><span data-region="video">▣</span>' +
+        '<span class="oo-clock" data-region="history" title="消息记录">🕘</span><span data-region="more">⋯</span></div></div>' +
+        '<div class="oo-msg-area">' + items.map(function (m, i) {
+          const k = 'items.' + i;
+          if (m.kind === 'time') return '<div class="oo-time" data-edit="' + k + '.time">' + esc(m.time) + '</div>';
+          const ava = m.side === 'me' ? p.myAvatar : p.friendAvatar;
+          const body = m.kind === 'image'
+            ? '<div class="oo-file"><img class="oo-file-img" src="' + esc(m.image) + '" data-img="' + k + '.image" alt="">' +
+              '<b data-edit="' + k + '.fileName">' + esc(m.fileName) + '</b><em data-edit="' + k + '.fileMeta">' + esc(m.fileMeta) + '</em>' +
+              '<span class="oo-flash">OO闪传</span></div>'
+            : m.kind === 'file'
+              ? '<div class="oo-file plain"><span class="oo-file-ico">📄</span><b data-edit="' + k + '.fileName">' + esc(m.fileName) + '</b>' +
+                '<em data-edit="' + k + '.fileMeta">' + esc(m.fileMeta) + '</em></div>'
+              : '<div class="oo-bubble" data-edit="' + k + '.text">' + nl2br(m.text) + '</div>';
+          return '<div class="oo-msg' + (m.side === 'me' ? ' me' : '') + '">' +
+            '<img class="oo-ava" src="' + esc(ava) + '" alt="">' +
+            '<div class="oo-msg-body">' + body + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="oo-editor"><div class="oo-editor-bar"><span>😊</span><span>✂</span><span>📁</span><span>🖼</span><span>📷</span><span>🎤</span>' +
+        '<span class="oo-clock" data-region="history" title="消息记录">🕘</span></div>' +
+        '<div class="oo-input" data-edit="inputPlaceholder">' + esc(p.inputPlaceholder) + '</div>' +
+        '<div class="oo-send-row"><span class="oo-btn ghost" data-region="close"><span data-edit="closeText">' + esc(p.closeText) + '</span></span>' +
+        '<span class="oo-btn primary" data-region="send"><span data-edit="sendText">' + esc(p.sendText) + '</span></span></div></div>' +
+        '<div class="oo-history" data-panel="history" hidden>' +
+        '<div class="oo-h-head"><b data-edit="historyTitle">' + esc(p.historyTitle) + '</b><span class="oo-h-close" data-region="historyClose">×</span></div>' +
+        '<div class="oo-h-tabs"><span class="on">全部</span><span>图片视频</span><span>表情</span><span>文件</span><span>链接</span></div>' +
+        '<div class="oo-h-search">🔍 <span data-edit="historySearch">' + esc(p.historySearch) + '</span></div>' +
+        '<div class="oo-h-filter"><span data-edit="dateLabel">' + esc(p.dateLabel) + '</span>' +
+        '<select class="oo-date-select"><option value="">全部日期</option>' +
+        dates.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="oo-h-days">' + history.map(function (g, gi) {
+          return '<div class="oo-day" data-date="' + esc(g.date) + '"><b data-edit="history.' + gi + '.date">' + esc(g.date) + '</b>' +
+            (Array.isArray(g.items) ? g.items : []).map(function (h, hi) {
+              return '<div class="oo-h-msg"><img class="oo-ava sm" src="' + esc(p.friendAvatar) + '" alt="">' +
+                '<div><span data-edit="history.' + gi + '.items.' + hi + '.name">' + esc(h.name) + '</span>' +
+                '<em data-edit="history.' + gi + '.items.' + hi + '.time">' + esc(h.time) + '</em>' +
+                '<p data-edit="history.' + gi + '.items.' + hi + '.text">' + esc(h.text) + '</p></div></div>';
+            }).join('') + '</div>';
+        }).join('') + '</div></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- OO 联系人栏 ---------- */
+  def({
+    type: 'ooContacts',
+    sections: ['oo'],
+    name: 'OO 联系人栏',
+    group: 'OO',
+    width: 380,
+    x: 620,
+    y: 48,
+    icon: ICON.people,
+    regions: [
+      { key: 'me', label: '我的资料' },
+      { key: 'search', label: '搜索' },
+    ],
+    fields: [
+      { key: 'meName', label: '我的昵称', type: 'text' },
+      { key: 'meSign', label: '我的签名', type: 'text' },
+      { key: 'meAvatar', label: '我的头像', type: 'image' },
+      { key: 'searchPlaceholder', label: '搜索占位', type: 'text' },
+      {
+        key: 'items', label: '会话列表', type: 'list',
+        itemDefaults: { avatar: AV.anon, name: '新会话', preview: '暂无消息', time: '刚刚', badge: '' },
+        itemFields: [
+          { key: 'avatar', label: '头像', type: 'image' },
+          { key: 'name', label: '昵称', type: 'text' },
+          { key: 'preview', label: '最后一条', type: 'text' },
+          { key: 'time', label: '时间', type: 'text' },
+          { key: 'badge', label: '未读角标', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      meName: '枯鹃野鹤。',
+      meSign: '无病呻吟是苦口良药 一口饮下',
+      meAvatar: AV.night,
+      searchPlaceholder: '搜索',
+      items: [
+        { avatar: AV.zhou, name: '牧星者', preview: '测试', time: '11/16', badge: '51' },
+        { avatar: AV.lin, name: 'I AM-调-4.1可以做到吗', preview: '枯鹃野鹤。：[动画表情]', time: '01/29', badge: '' },
+        { avatar: AV.gua, name: '心九·Sp.新春-除夜有怀…', preview: '【曲】Dizzy_TC3：[动画表情]', time: '2025/11/24', badge: '' },
+        { avatar: AV.anon, name: '奇美拉堂堂来袭！', preview: '【调混】白糖：@幻 是这样的', time: '2025/09/20', badge: '' },
+        { avatar: AV.night, name: '挖土坐企划锐意制作中！', preview: '本群2226：好！', time: '2025/02/10', badge: '' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<aside class="oo-contacts">' +
+        '<div class="oo-me"><img class="oo-me-ava" src="' + esc(p.meAvatar) + '" data-img="meAvatar" data-region="me" alt="">' +
+        '<div class="oo-me-text"><b data-edit="meName">' + esc(p.meName) + '</b><span data-edit="meSign">' + esc(p.meSign) + '</span></div>' +
+        '<span class="oo-me-more">⋯</span></div>' +
+        '<div class="oo-search" data-region="search">🔍 <span data-edit="searchPlaceholder">' + esc(p.searchPlaceholder) + '</span></div>' +
+        '<div class="oo-contact-tabs"><span class="on">消息</span><span>联系人</span><span>收藏</span><span>文件</span></div>' +
+        '<div class="oo-convs">' + items.map(function (c, i) {
+          return '<div class="oo-conv" data-region="conv.' + i + '">' +
+            '<img class="oo-conv-ava" src="' + esc(c.avatar) + '" data-img="items.' + i + '.avatar" alt="">' +
+            '<div class="oo-conv-body"><b data-edit="items.' + i + '.name">' + esc(c.name) + '</b>' +
+            '<span data-edit="items.' + i + '.preview">' + esc(c.preview) + '</span></div>' +
+            '<div class="oo-conv-meta"><em data-edit="items.' + i + '.time">' + esc(c.time) + '</em>' +
+            (c.badge ? '<i data-edit="items.' + i + '.badge">' + esc(c.badge) + '</i>' : '') + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="oo-cfoot"><span>☰</span></div>' +
+        '</aside>'
+      );
+    },
+  });
+
   /* ---------------- 渲染与工具 ---------------- */
   MD.COMPONENTS = registry;
   MD.GROUPS = [
@@ -2317,6 +2636,10 @@
         'forumHeader', 'forumNotice', 'forumBoards', 'forumTopicLinks', 'forumCrumbs',
         'forumTopicList', 'forumThreadTitle', 'forumThreadBar', 'forumFloor', 'forumReplyBox', 'forumSide',
       ],
+    },
+    {
+      name: 'OO',
+      types: ['ooLogin', 'ooTitlebar', 'ooChat', 'ooContacts'],
     },
     { name: '通用', types: ['text', 'image', 'button'] },
     { name: '解谜', types: ['hotspot'] },

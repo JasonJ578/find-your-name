@@ -14,6 +14,8 @@
   let pageH = 720;
   let selectedId = null;
   let selectedRegion = null;
+  let selectedTopicIndex = null;
+  let pendingTopicFocus = false;
   let editing = false;
   let canvasRaf = null;
 
@@ -476,9 +478,11 @@
 
   /* ============ 选中层 ============ */
 
-  function selectNode(id, regionKey) {
+  function selectNode(id, regionKey, topicIndex) {
     selectedId = id || null;
     selectedRegion = selectedId ? regionKey || null : null;
+    selectedTopicIndex = typeof topicIndex === 'number' && !isNaN(topicIndex) ? topicIndex : null;
+    pendingTopicFocus = selectedTopicIndex !== null;
     applyPostPanels();
     updateSelection();
     renderInspector();
@@ -527,13 +531,15 @@
     }
     const node = findNode(el.getAttribute('data-node-id'));
     if (!node) return;
+    const topicRow = t.closest ? t.closest('.fm-topic') : null;
+    const topicIndex = topicRow && node.type === 'forumTopicList' ? Number(topicRow.getAttribute('data-order')) : null;
     const panel = t.closest ? t.closest('[data-panel]') : null;
     if (panel) {
-      selectNode(node.id, panel.getAttribute('data-panel'));
+      selectNode(node.id, panel.getAttribute('data-panel'), topicIndex);
       return;
     }
     const region = t.closest ? t.closest('[data-region]') : null;
-    selectNode(node.id, region ? region.getAttribute('data-region') : null);
+    selectNode(node.id, region ? region.getAttribute('data-region') : null, topicIndex);
   }
 
   function startMove(e, node, el) {
@@ -1087,27 +1093,28 @@
       return;
     }
     const insertAfter = !!($('#insertAfter') && $('#insertAfter').checked);
-    if (type === 'header' && p.nodes.some((n) => n.type === 'header')) {
-      toast('每页只能有一个顶栏');
+    const SINGLE_HEADERS = ['header', 'biliHeader', 'forumHeader', 'ooTitlebar'];
+    if (SINGLE_HEADERS.indexOf(type) >= 0 && p.nodes.some((n) => n.type === type)) {
+      toast('每页只能有一个' + (def.name || '顶栏'));
       return;
     }
     if (type === 'post' && p.nodes.some(function (n) { return n.type === 'post' && n.refId; })) {
       toast('详情页是单帖视图，请回原页面新增帖子');
       return;
     }
-    let x = 140;
-    let y = 80;
-    let w = 600;
-    if (type === 'header') {
+    const defW = Number(def.width) || 600;
+    const fullWidth = defW >= s.width * 0.95;
+    let x = Number.isFinite(def.x) ? def.x : 140;
+    let y = Number.isFinite(def.y) ? def.y : 80;
+    let w = defW;
+    if (fullWidth) {
       x = 0;
       y = 0;
       w = s.width;
-    } else if (type === 'sideNav') {
+    } else if (defW <= 140) {
       x = 20;
-      w = 110;
-    } else if (type === 'trending' || type === 'peopleCard') {
+    } else if (defW <= 240) {
       x = 760;
-      w = 220;
     }
     pushUndo(JSON.stringify(s));
     const node = MD.makeNode(type, x, y, w, {}, [], type === 'hotspot' ? { h: 56 } : null);
@@ -1120,7 +1127,7 @@
       };
     }
     let idx = p.nodes.length;
-    if (type === 'header') {
+    if (fullWidth) {
       idx = 0;
     } else if (insertAfter && selectedId) {
       const sel = findNode(selectedId);
@@ -1511,6 +1518,16 @@
     const view = selectedId ? findNode(selectedId) : null;
     const content = view ? findSourceNode(view) : null;
     host.innerHTML = view ? nodeInspectorHTML(view, content) : pageInspectorHTML();
+    if (pendingTopicFocus && selectedTopicIndex != null) {
+      const item = host.querySelector('.list-item[data-item-index="' + selectedTopicIndex + '"]');
+      if (item) {
+        item.classList.add('focus');
+        const ir = host.getBoundingClientRect();
+        const r = item.getBoundingClientRect();
+        host.scrollTop += r.top - ir.top - 120;
+      }
+    }
+    pendingTopicFocus = false;
   }
 
   function pageInspectorHTML() {
@@ -1739,7 +1756,7 @@
       .map((item, i) => {
         const base = path + '.' + i;
         return (
-          '<div class="list-item">' +
+          '<div class="list-item" data-item-index="' + i + '">' +
           '<div class="list-item-head"><b>' + (i + 1) + '</b><span class="li-actions">' +
           '<button class="mini" data-list-up="' + base + '">↑</button>' +
           '<button class="mini" data-list-down="' + base + '">↓</button>' +
@@ -1780,6 +1797,7 @@
       '<option value="search">打开搜索</option>' +
       '<option value="dynsearch">搜索动态</option>' +
       '<option value="forumlogin">登录校验（论坛）</option>' +
+      '<option value="oologin">OO 登录校验</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -1814,6 +1832,11 @@
                 '</select><span class="act-hint">命中后只显示相关动态</span>';
             } else if (a.type === 'forumlogin') {
               params = '<span class="act-hint">校验论坛顶栏的账号密码，成功后解锁论坛</span>';
+            } else if (a.type === 'oologin') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                pageOptionsHTML(a.page) +
+                '</select><span class="act-hint">校验 OO 登录页的账号密码，成功后进入目标页</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -1902,8 +1925,37 @@
       if (path === 'supertopicPage') renderInspector();
       return;
     }
+    const topicField = node.type === 'forumTopicList' ? path.match(/^items\.(\d+)\.(link|targetPage)$/) : null;
+    if (topicField) {
+      syncForumTopicAction(node, Number(topicField[1]));
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      renderInspector();
+      return;
+    }
     MD.Store.saveSoon();
     renderCanvasSoon();
+  }
+
+  /* 最新发帖列表：勾选可跳转 + 选页面，自动维护 topic.N 的 goto 动作。 */
+  function syncForumTopicAction(node, idx) {
+    const items = (node.props && node.props.items) || [];
+    const it = items[idx];
+    if (!it) return;
+    if (!node.regionActions) node.regionActions = {};
+    if (it.link) {
+      if (!it.targetPage) {
+        const cur = activePage();
+        const cand =
+          state().pages.find(function (p) { return p.section === 'forum' && (!cur || p.id !== cur.id); }) ||
+          state().pages.find(function (p) { return p.section === 'forum'; });
+        it.targetPage = cand ? cand.id : '';
+      }
+      if (it.targetPage) node.regionActions['topic.' + idx] = [{ type: 'goto', page: it.targetPage }];
+      else delete node.regionActions['topic.' + idx];
+    } else {
+      delete node.regionActions['topic.' + idx];
+    }
   }
 
   /* 超话名 + 超话页面都填了，就自动把标签做成“跳到该超话页”的区域动作；
@@ -2012,6 +2064,12 @@
       return { type: 'dynsearch', page: dyn ? dyn.id : (state().pages[0] || {}).id };
     }
     if (type === 'forumlogin') return { type: 'forumlogin' };
+    if (type === 'oologin') {
+      const ooPage = state().pages.find(function (p) {
+        return p.section === 'oo' && (p.nodes || []).some(function (n) { return n.type === 'ooTitlebar'; });
+      }) || state().pages.find(function (p) { return p.section === 'oo'; });
+      return { type: 'oologin', page: ooPage ? ooPage.id : '' };
+    }
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };
@@ -2463,6 +2521,8 @@
           if (!s || !Array.isArray(s.pages) || !s.pages.length || !s.width) throw new Error('不是有效的工程文件');
           MD.Store.migrate(s);
           if (MD.Store.upgradeBiliFeatures) MD.Store.upgradeBiliFeatures(s);
+          if (MD.Store.upgradeForumTopicLinks) MD.Store.upgradeForumTopicLinks(s);
+          if (MD.Store.repairFullWidthBlocks) MD.Store.repairFullWidthBlocks(s);
           if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
           MD.Store.replace(s);
           undoStack.length = 0;

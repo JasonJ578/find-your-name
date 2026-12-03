@@ -188,7 +188,7 @@ async function getTarget() {
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
   check('9 个页面标签（3 主 + 6 详情）', tabs === 9, 'tabs=' + tabs);
   const pages = await evalJS("MD.Store.get().pages.length");
-  check('工程共 19 页（微界 9 + 噼哩 4 + 论坛 5 + 官网 1）', pages === 19, 'pages=' + pages);
+  check('工程共 21 页（微界 9 + 噼哩 4 + 论坛 5 + OO 2 + 官网 1）', pages === 21, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
   check('首页 9 个组件', /9 个组件/.test(status0), status0);
   const bootErr = await evalJS("window.__bootErrors ? window.__bootErrors.join(' | ') : ''");
@@ -716,7 +716,7 @@ async function getTarget() {
       palText: !!document.querySelector('[data-pal="text"]')
     };
   })()`);
-  check('空分区显示引导、页面栏为空', emptySec.hint && emptySec.tabs === 0, JSON.stringify(emptySec));
+  check('OO 分区默认 2 页、不再显示空分区引导', emptySec.hint === false && emptySec.tabs === 2, JSON.stringify(emptySec));
   check('非微界分区不显示微界专属组件', emptySec.palPost === false && emptySec.palText === true, JSON.stringify(emptySec));
 
   await evalJS("document.querySelector('[data-tab-add]').click(); true");
@@ -726,7 +726,7 @@ async function getTarget() {
     var p = s.pages[s.pages.length - 1];
     return { id: p.id, section: p.section, name: p.name, tabs: document.querySelectorAll('[data-tab]').length };
   })()`);
-  check('在 OO 分区新建页面', biliPage.section === 'oo' && biliPage.tabs === 1, JSON.stringify(biliPage));
+  check('在 OO 分区新建页面', biliPage.section === 'oo' && biliPage.tabs === 3, JSON.stringify(biliPage));
   const shortHint = await evalJS(`(function(){
     var s = MD.Store.get();
     var p = s.pages[s.pages.length - 1];
@@ -1324,6 +1324,167 @@ async function getTarget() {
   const fPath = path.join(__dirname, 'st-forum.html');
   fs.writeFileSync(fPath, fExport);
 
+  /* ---------- 论坛修复：组件库通栏 / 旧工程修复 / 帖子编辑定位 ---------- */
+  await evalJS("document.querySelector('[data-tab-add]').click(); true");
+  await sleep(800);
+  const probePageId = await evalJS("MD.Store.get().pages[MD.Store.get().pages.length - 1].id");
+  await evalJS("document.querySelector('[data-pal=\"forumHeader\"]').click(); true");
+  await sleep(800);
+  const fullHeader = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='${probePageId}';});
+    var n = p && p.nodes.filter(function(x){return x.type==='forumHeader';})[0];
+    return n ? { x: n.x, y: n.y, w: n.w } : null;
+  })()`);
+  check('组件库新增论坛顶栏自动通栏', fullHeader && fullHeader.x === 0 && fullHeader.y === 0 && fullHeader.w === 1000, JSON.stringify(fullHeader));
+
+  await evalJS("document.getElementById('stage').__md.root.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:9,pointerType:'mouse'})); true");
+  await sleep(300);
+  await evalJS("window.confirm=function(){return true;}; document.querySelector('[data-page-del=\"" + probePageId + "\"]').click(); true");
+  await sleep(500);
+
+  const repaired = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, pages: [{ id: 'x', section: 'forum', nodes: [
+      { id: 'h', type: 'forumHeader', x: 140, y: 80, w: 600, props: {}, actions: [], regionActions: {} }
+    ] }] };
+    var n = MD.Store.repairFullWidthBlocks(fake);
+    var h = fake.pages[0].nodes[0];
+    return { n: n, x: h.x, y: h.y, w: h.w };
+  })()`);
+  check('旧工程 600 宽论坛顶栏自动修复', repaired.n === 1 && repaired.x === 0 && repaired.y === 0 && repaired.w === 1000, JSON.stringify(repaired));
+
+  await evalJS("document.querySelector('[data-tab=\"f_latest\"]').click(); true");
+  await sleep(700);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var row = root.querySelector('.fm-topic[data-order="0"]');
+    var r = row.getBoundingClientRect();
+    row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 33, pointerType: 'mouse', clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10 }));
+    return true;
+  })()`);
+  await sleep(600);
+  const topicEdit = await evalJS(`(function(){
+    var host = document.getElementById('inspector');
+    var item = host.querySelector('.list-item[data-item-index="0"]');
+    var r = item ? item.getBoundingClientRect() : null;
+    var hr = host.getBoundingClientRect();
+    return {
+      focus: item ? item.classList.contains('focus') : false,
+      inView: r ? r.top >= hr.top - 1 && r.top <= hr.bottom - 40 : false,
+      link: !!host.querySelector('[data-path="items.0.link"]'),
+      target: !!host.querySelector('[data-path="items.0.targetPage"]')
+    };
+  })()`);
+  check('选中帖子行定位到该帖编辑栏', topicEdit.focus && topicEdit.inView && topicEdit.link && topicEdit.target, JSON.stringify(topicEdit));
+
+  const fieldOrder = await evalJS(`(function(){
+    var paths = Array.prototype.map.call(document.querySelectorAll('#inspector [data-path^="items.0."]'), function(el){return el.getAttribute('data-path');});
+    return { pages: paths.indexOf('items.0.pages'), link: paths.indexOf('items.0.link'), target: paths.indexOf('items.0.targetPage') };
+  })()`);
+  check('可跳转 / 跳转到 位于页码之后', fieldOrder.pages >= 0 && fieldOrder.link === fieldOrder.pages + 1 && fieldOrder.target === fieldOrder.link + 1, JSON.stringify(fieldOrder));
+
+  const itemLink0 = await evalJS(`(function(){
+    var s = MD.Store.get(); var p = s.pages.find(function(x){return x.id==='f_latest';});
+    var n = p.nodes.find(function(x){return x.type==='forumTopicList';});
+    return { link: n.props.items[0].link, target: n.props.items[0].targetPage, act: n.regionActions['topic.0'] && n.regionActions['topic.0'][0] };
+  })()`);
+  check('旧工程回填可跳转字段', itemLink0.link === true && itemLink0.target === 'f_thread_a' && itemLink0.act && itemLink0.act.page === 'f_thread_a', JSON.stringify(itemLink0));
+
+  await evalJS(`(function(){
+    var el = document.querySelector('#inspector [data-path="items.0.link"]');
+    el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); return true;
+  })()`);
+  await sleep(500);
+  const unlinked = await evalJS(`(function(){
+    var s = MD.Store.get(); var p = s.pages.find(function(x){return x.id==='f_latest';});
+    var n = p.nodes.find(function(x){return x.type==='forumTopicList';});
+    return { act: n.regionActions['topic.0'] || null };
+  })()`);
+  check('取消可跳转自动移除动作', unlinked.act === null, JSON.stringify(unlinked));
+
+  await evalJS(`(function(){
+    var el = document.querySelector('#inspector [data-path="items.0.link"]');
+    el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); return true;
+  })()`);
+  await sleep(500);
+  await setInspectorSelect('#inspector [data-path="items.0.targetPage"]', 'f_thread_b');
+  await sleep(500);
+  const relinked = await evalJS(`(function(){
+    var s = MD.Store.get(); var p = s.pages.find(function(x){return x.id==='f_latest';});
+    var n = p.nodes.find(function(x){return x.type==='forumTopicList';});
+    return { link: n.props.items[0].link, target: n.props.items[0].targetPage, act: n.regionActions['topic.0'] && n.regionActions['topic.0'][0] };
+  })()`);
+  check('勾选可跳转并选页面自动写动作', relinked.link === true && relinked.target === 'f_thread_b' && relinked.act && relinked.act.page === 'f_thread_b', JSON.stringify(relinked));
+
+  /* ---------- OO 分区 ---------- */
+  await evalJS("document.querySelector('[data-section=\"oo\"]').click(); true");
+  await sleep(800);
+  const ooInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var pages = s.pages.filter(function(p){return p.section==='oo';});
+    var keys = Array.prototype.map.call(document.querySelectorAll('[data-pal]'), function(e){return e.getAttribute('data-pal');});
+    return {
+      tabs: document.querySelectorAll('[data-tab]').length,
+      ids: pages.map(function(p){return p.id;}),
+      pal: { login: keys.indexOf('ooLogin') >= 0, chat: keys.indexOf('ooChat') >= 0, bar: keys.indexOf('ooTitlebar') >= 0, contacts: keys.indexOf('ooContacts') >= 0 }
+    };
+  })()`);
+  check('OO 分区含登录与主界面页', ooInfo.ids.indexOf('o_login') >= 0 && ooInfo.ids.indexOf('o_main') >= 0, JSON.stringify(ooInfo.ids));
+  check('OO 4 个专属组件进入组件库', ooInfo.pal.login && ooInfo.pal.chat && ooInfo.pal.bar && ooInfo.pal.contacts, JSON.stringify(ooInfo.pal));
+
+  const ooLogin = await evalJS(`(function(){
+    var s = MD.Store.get(); var p = s.pages.find(function(x){return x.id==='o_login';});
+    var n = p.nodes.find(function(x){return x.type==='ooLogin';});
+    return { nodes: p.nodes.length, account: n.props.account, password: n.props.password, act: n.regionActions.login && n.regionActions.login[0] };
+  })()`);
+  check('OO 登录页账号与本页动作已配置', ooLogin.nodes === 1 && ooLogin.account === '3302253187' && ooLogin.password === '20030801dwtgqxzywl' && ooLogin.act && ooLogin.act.type === 'oologin' && ooLogin.act.page === 'o_main', JSON.stringify(ooLogin));
+
+  await evalJS("document.querySelector('[data-tab=\"o_login\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1400);
+  check('OO 登录页可预览', (await pvTitle()) === 'OO 登录');
+  await pvEval("d.querySelector('.oo-user').value='bad'; d.querySelector('.oo-pass').value='bad'; d.querySelector('[data-region=\"login\"]').click(); return true;");
+  await sleep(450);
+  const ooBad = await pvEval("var ts=d.querySelectorAll('.md-toast'); return { toast: ts.length ? ts[ts.length-1].textContent : '', title: d.title };");
+  check('OO 错误账号密码提示、停留登录页', ooBad.toast.indexOf('不正确') >= 0 && ooBad.title === 'OO 登录', JSON.stringify(ooBad));
+
+  await pvEval("d.querySelector('.oo-user').value='3302253187'; d.querySelector('.oo-pass').value='20030801dwtgqxzywl'; d.querySelector('[data-region=\"login\"]').click(); return true;");
+  await sleep(900);
+  check('OO 正确登录进入主界面', (await pvTitle()) === 'OO 主界面');
+  const ooMain = await pvEval("return { bar: !!d.querySelector('.oo-titlebar'), chat: !!d.querySelector('.oo-chat'), contacts: !!d.querySelector('.oo-contacts'), history: d.querySelector('.oo-history') ? d.querySelector('.oo-history').hidden : null };");
+  check('OO 主界面三栏齐全、历史弹层默认收起', ooMain.bar && ooMain.chat && ooMain.contacts && ooMain.history === true, JSON.stringify(ooMain));
+
+  await pvClick('[data-region="history"]');
+  await sleep(500);
+  check('点时钟展开历史消息', (await pvEval("return d.querySelector('.oo-history').hidden;")) === false);
+  const ooFilter = await pvEval("var s=d.querySelector('.oo-date-select'); s.value='2026/11/15'; s.dispatchEvent(new Event('change',{bubbles:true})); return Array.prototype.filter.call(d.querySelectorAll('.oo-day'), function(x){return getComputedStyle(x).display !== 'none';}).length;");
+  check('历史消息按日期过滤', ooFilter === 1, 'visible=' + ooFilter);
+  const ooAll = await pvEval("var s=d.querySelector('.oo-date-select'); s.value=''; s.dispatchEvent(new Event('change',{bubbles:true})); return Array.prototype.filter.call(d.querySelectorAll('.oo-day'), function(x){return getComputedStyle(x).display !== 'none';}).length;");
+  check('历史消息恢复全部日期', ooAll === 2, 'visible=' + ooAll);
+  await pvClick('[data-region="historyClose"]');
+  await sleep(450);
+  check('关闭历史消息弹层', (await pvEval("return d.querySelector('.oo-history').hidden;")) === true);
+  await pvClick('[data-region="send"]');
+  await sleep(350);
+  const ooSend = await pvEval("var ts=d.querySelectorAll('.md-toast'); return ts.length ? ts[ts.length-1].textContent : '';");
+  check('OO 发送按钮提示', ooSend.indexOf('已发送') >= 0, ooSend);
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  const ooSeed = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), demoSeed: 2, forumSeed: 1, pages: [{ id: 'p1', section: 'weijie', name: '首页', nodes: [] }] };
+    var n = MD.Store.seedOOPages(fake);
+    var again = MD.Store.seedOOPages(fake);
+    return { added: n, again: again, login: fake.pages.some(function(p){return p.id==='o_login';}), main: fake.pages.some(function(p){return p.id==='o_main';}) };
+  })()`);
+  check('旧工程自动补齐 OO 页且只补一次', ooSeed.added === 2 && ooSeed.again === 0 && ooSeed.login && ooSeed.main, JSON.stringify(ooSeed));
+
+  const ooExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'o_main')");
+  check('导出含 OO 登录与门禁', ooExport.indexOf('oologin') >= 0 && ooExport.indexOf('oo-gate') >= 0 && ooExport.indexOf('oo-date-select') >= 0);
+  const oPath = path.join(__dirname, 'st-oo.html');
+  fs.writeFileSync(oPath, ooExport);
+
   const bExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'b_space')");
   const bPath = path.join(__dirname, 'st-bili.html');
   fs.writeFileSync(bPath, bExport);
@@ -1348,6 +1509,20 @@ async function getTarget() {
   await sleep(900);
   check('导出文件登录后解锁', await evalJS("!document.getElementById('md-forum-gate') && document.querySelectorAll('.md-node[hidden]').length === 0"));
   try { fs.unlinkSync(fPath); } catch (e) {}
+
+  /* ---------- OO 独立导出：直接打开主界面 → 门禁 → 登录 ---------- */
+  await send('Page.navigate', { url: pathToFileURL(oPath).href });
+  await sleep(1600);
+  await evalJS("try{sessionStorage.removeItem('mdoo');}catch(e){}; location.reload(); true");
+  await sleep(1600);
+  check('OO 导出直接打开主界面显示门禁', await evalJS("!!document.getElementById('md-oo-gate')"));
+  await evalJS("document.querySelector('.oo-gate-btn').click(); true");
+  await sleep(900);
+  check('门禁「去登录」进入 OO 登录页', (await evalJS("document.title")) === 'OO 登录');
+  await evalJS("(function(){var u=document.querySelector('.oo-user');var p=document.querySelector('.oo-pass');u.value='3302253187';p.value='20030801dwtgqxzywl';document.querySelector('[data-region=\"login\"]').click();return true;})()");
+  await sleep(900);
+  check('OO 导出登录后进入主界面', (await evalJS("document.title")) === 'OO 主界面' && !(await evalJS("!!document.getElementById('md-oo-gate')")));
+  try { fs.unlinkSync(oPath); } catch (e) {}
 
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);

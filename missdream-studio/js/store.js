@@ -1031,9 +1031,79 @@
       return [home, latest, threadA, threadB, notice];
     }
 
-    const pages = microPages.concat(biliPages()).concat(forumPages());
+    /* ---------- OO 分区示例页 ---------- */
+    function ooPages() {
+      const login = {
+        id: 'o_login',
+        section: 'oo',
+        name: 'OO 登录',
+        url: 'oo/login.html',
+        background: '#eaf3fb',
+        nodes: [],
+      };
+      login.nodes.push(
+        makeNode('ooLogin', 290, 120, 420, {}, [], {
+          regionActions: {
+            login: [{ type: 'oologin', page: 'o_main' }],
+            phoneTab: [{ type: 'toast', text: '暂不可用' }],
+            forgot: [{ type: 'toast', text: '暂不可用' }],
+            terms: [{ type: 'toast', text: '示例：服务协议' }],
+            privacy: [{ type: 'toast', text: '示例：隐私政策' }],
+          },
+        })
+      );
 
-    return {
+      const main = {
+        id: 'o_main',
+        section: 'oo',
+        name: 'OO 主界面',
+        url: 'oo/main.html',
+        background: '#eef3fa',
+        nodes: [],
+      };
+      main.nodes.push(
+        makeNode('ooTitlebar', 0, 0, 1000, {}, [], {
+          regionActions: {
+            avatar: [{ type: 'toast', text: '示例：个人资料' }],
+            'win.min': [{ type: 'toast', text: '示例：最小化' }],
+            'win.max': [{ type: 'toast', text: '示例：最大化' }],
+            'win.close': [{ type: 'toast', text: '示例：关闭窗口' }],
+          },
+        })
+      );
+      main.nodes.push(
+        makeNode('ooChat', 0, 48, 620, {}, [], {
+          regionActions: {
+            call: [{ type: 'toast', text: '示例：语音通话' }],
+            video: [{ type: 'toast', text: '示例：视频通话' }],
+            history: [{ type: 'toggle', panel: 'history' }],
+            historyClose: [{ type: 'toggle', panel: 'history' }],
+            more: [{ type: 'toast', text: '示例：更多' }],
+            send: [{ type: 'toast', text: '示例：消息已发送' }],
+            close: [{ type: 'toast', text: '示例：关闭会话' }],
+          },
+        })
+      );
+      main.nodes.push(
+        makeNode('ooContacts', 620, 48, 380, {}, [], {
+          regionActions: {
+            me: [{ type: 'toast', text: '示例：个人资料' }],
+            search: [{ type: 'toast', text: '示例：搜索' }],
+            'conv.0': [{ type: 'toast', text: '示例：牧星者' }],
+            'conv.1': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.2': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.3': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
+          },
+        })
+      );
+
+      return [login, main];
+    }
+
+    const pages = microPages.concat(biliPages()).concat(forumPages()).concat(ooPages());
+
+    const project = {
       version: 4,
       name: '微界 · 交互界面',
       width: 1000,
@@ -1041,6 +1111,7 @@
       activeSection: 'weijie',
       demoSeed: 2,
       forumSeed: 1,
+      ooSeed: 1,
       pages: pages,
       activePage: 'p1',
       searchKeywords: [
@@ -1051,6 +1122,9 @@
       ],
       savedAt: null,
     };
+    upgradeForumTopicLinks(project);
+    repairFullWidthBlocks(project);
+    return project;
   }
 
   const DEMO_PAGE_IDS = ['b_space', 'b_dynamic', 'b_video', 'b_collection', 'o_school'];
@@ -1118,6 +1192,44 @@
     return changed;
   }
 
+  const FULL_WIDTH_TYPES = ['header', 'biliHeader', 'forumHeader', 'ooTitlebar'];
+
+  /* 修复历史数据里被按 600 宽放进去的通栏组件（顶栏/标题栏），改成整页宽。 */
+  function repairFullWidthBlocks(s) {
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (FULL_WIDTH_TYPES.indexOf(n.type) < 0) return;
+        if (n.w < s.width * 0.95 || n.x !== 0) {
+          n.x = 0;
+          n.w = s.width;
+          if (n.type !== 'header') n.y = 0;
+          changed++;
+        }
+      });
+    });
+    return changed;
+  }
+
+  /* 论坛最新发帖：从已有 topic.N 跳转动作回填 item.link / item.targetPage。 */
+  function upgradeForumTopicLinks(s) {
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type !== 'forumTopicList' || !n.props || !Array.isArray(n.props.items)) return;
+        n.props.items.forEach(function (it, i) {
+          if (it.link !== undefined && it.targetPage !== undefined) return;
+          const acts = (n.regionActions || {})['topic.' + i] || [];
+          const go = acts.filter(function (a) { return a.type === 'goto'; })[0];
+          it.link = !!go;
+          it.targetPage = go ? go.page : '';
+          changed++;
+        });
+      });
+    });
+    return changed;
+  }
+
   /* 旧工程里没有噼哩示例页时补齐（按 id 幂等，已有页面不重复加）。
      只补一次：demoSeed 标记后不再回填，避免用户删掉示例页又被加回来。 */
   function seedDemoPages(s) {
@@ -1171,6 +1283,33 @@
     return added;
   }
 
+  const OO_PAGE_IDS = ['o_login', 'o_main'];
+
+  /* 旧工程里没有 OO 示例页时补齐（幂等，只补一次）。 */
+  function seedOOPages(s) {
+    if (s.ooSeed) return 0;
+    const need = OO_PAGE_IDS.filter(function (id) {
+      return !(s.pages || []).some(function (p) { return p.id === id; });
+    });
+    if (!need.length) {
+      s.ooSeed = 1;
+      return 0;
+    }
+    const def = defaultProject();
+    let added = 0;
+    def.pages.forEach(function (p) {
+      if (need.indexOf(p.id) < 0) return;
+      s.pages.push(JSON.parse(JSON.stringify(p)));
+      added++;
+    });
+    s.ooSeed = 1;
+    if (added && !s.pages.some(function (p) { return p.id === s.activePage; })) {
+      const first = s.pages.find(function (p) { return p.section === s.activeSection; }) || s.pages[0];
+      s.activePage = first ? first.id : '';
+    }
+    return added;
+  }
+
   function load() {
     let raw = null;
     try {
@@ -1197,8 +1336,11 @@
           const cleaned = cleanPlaceholderText(state);
           const seeded = seedDemoPages(state);
           const forumSeeded = seedForumPages(state);
+          const ooSeeded = seedOOPages(state);
           const upgraded = upgradeBiliFeatures(state);
-          if (cleaned || seeded || forumSeeded || upgraded) {
+          const repaired = repairFullWidthBlocks(state);
+          const topicLinked = upgradeForumTopicLinks(state);
+          if (cleaned || seeded || forumSeeded || ooSeeded || upgraded || repaired || topicLinked) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -1268,7 +1410,10 @@
     cleanPlaceholderText: cleanPlaceholderText,
     seedDemoPages: seedDemoPages,
     seedForumPages: seedForumPages,
+    seedOOPages: seedOOPages,
     upgradeBiliFeatures: upgradeBiliFeatures,
+    upgradeForumTopicLinks: upgradeForumTopicLinks,
+    repairFullWidthBlocks: repairFullWidthBlocks,
     saveSoon: saveSoon,
     saveNow: saveNow,
     canPersist: function () {
