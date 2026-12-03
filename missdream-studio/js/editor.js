@@ -1798,6 +1798,9 @@
       '<option value="dynsearch">搜索动态</option>' +
       '<option value="forumlogin">登录校验（论坛）</option>' +
       '<option value="oologin">OO 登录校验</option>' +
+      '<option value="ooenter">OO 初始账号进入</option>' +
+      '<option value="ooselect">OO 选择目标账号</option>' +
+      '<option value="oologout">OO 退出登录</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -1837,6 +1840,15 @@
                 '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
                 pageOptionsHTML(a.page) +
                 '</select><span class="act-hint">校验 OO 登录页的账号密码，成功后进入目标页</span>';
+            } else if (a.type === 'ooenter') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                pageOptionsHTML(a.page) +
+                '</select><span class="act-hint">初始账号无需密码，直接进入</span>';
+            } else if (a.type === 'ooselect') {
+              params = '<span class="act-hint">把目标账号填进账号框，等待输入密码</span>';
+            } else if (a.type === 'oologout') {
+              params = '<span class="act-hint">退出当前账号并回到 OO 登录页</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -2070,6 +2082,14 @@
       }) || state().pages.find(function (p) { return p.section === 'oo'; });
       return { type: 'oologin', page: ooPage ? ooPage.id : '' };
     }
+    if (type === 'ooenter') {
+      const ooPage = state().pages.find(function (p) {
+        return p.section === 'oo' && (p.nodes || []).some(function (n) { return n.type === 'ooTitlebar'; });
+      }) || state().pages.find(function (p) { return p.section === 'oo'; });
+      return { type: 'ooenter', page: ooPage ? ooPage.id : '' };
+    }
+    if (type === 'ooselect') return { type: 'ooselect' };
+    if (type === 'oologout') return { type: 'oologout' };
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };
@@ -2523,6 +2543,8 @@
           if (MD.Store.upgradeBiliFeatures) MD.Store.upgradeBiliFeatures(s);
           if (MD.Store.upgradeForumTopicLinks) MD.Store.upgradeForumTopicLinks(s);
           if (MD.Store.repairFullWidthBlocks) MD.Store.repairFullWidthBlocks(s);
+          if (MD.Store.seedOOPages) MD.Store.seedOOPages(s);
+          if (MD.Store.seedOfficialPages) MD.Store.seedOfficialPages(s);
           if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
           MD.Store.replace(s);
           undoStack.length = 0;
@@ -2543,7 +2565,7 @@
     $('#pvClose').addEventListener('click', closePreview);
     $('#pvNew').addEventListener('click', function () {
       const s = state();
-      const html = MD.Exporter.buildGameHTML(s, s.activePage || (s.pages[0] && s.pages[0].id));
+      const html = MD.Exporter.buildGameHTML(s, previewStartId(s));
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const w = window.open(url, '_blank');
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
@@ -2554,9 +2576,16 @@
     });
   }
 
+  function previewStartId(s) {
+    let id = s.activePage || (s.pages[0] && s.pages[0].id);
+    const p = s.pages.find(function (x) { return x.id === id; });
+    if (p && p.section === 'oo' && p.id === 'o_main') return 'o_login';
+    return id;
+  }
+
   function openPreview() {
     const s = state();
-    const html = MD.Exporter.buildGameHTML(s, s.activePage || (s.pages[0] && s.pages[0].id));
+    const html = MD.Exporter.buildGameHTML(s, previewStartId(s));
     $('#pvFrame').srcdoc = html;
     $('#previewOverlay').hidden = false;
   }

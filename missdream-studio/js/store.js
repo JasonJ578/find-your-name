@@ -719,40 +719,7 @@
         })
       );
 
-      const school = {
-        id: 'o_school',
-        section: 'official',
-        name: '南城大学官网',
-        url: 'official/nandu.html',
-        background: '#ffffff',
-        nodes: [],
-      };
-      school.nodes.push(
-        makeNode('text', 140, 80, 600, {
-          content: '南 城 大 学',
-          size: 34,
-          weight: '700',
-          align: 'center',
-          color: '#1f2329',
-          lineHeight: 1.4,
-        })
-      );
-      school.nodes.push(
-        makeNode('text', 140, 160, 600, {
-          content: 'NANCHENG UNIVERSITY\n\n南城大学是《捕梦网》世界里的虚构学校。\n这里只是官网分区的一个占位页，用来演示“噼哩噼哩 → 学校官网”的跨分区跳转。',
-          size: 14,
-          align: 'center',
-          color: '#4e5969',
-          lineHeight: 1.9,
-        })
-      );
-      school.nodes.push(
-        makeNode('button', 420, 300, 160, { label: '返回噼哩噼哩空间', style: 'ghost', align: 'center' }, [], {
-          regionActions: { button: [{ type: 'goto', page: 'b_space' }] },
-        })
-      );
-
-      return [space, dynamic, video, collection, school];
+      return [space, dynamic, video, collection];
     }
 
     /* ---------- 论坛分区示例页 ---------- */
@@ -1047,6 +1014,10 @@
             login: [{ type: 'oologin', page: 'o_main' }],
             phoneTab: [{ type: 'toast', text: '暂不可用' }],
             forgot: [{ type: 'toast', text: '暂不可用' }],
+            switch: [{ type: 'toggle', panel: 'accounts' }],
+            useInitial: [{ type: 'ooenter', page: 'o_main' }],
+            useTarget: [{ type: 'ooselect' }],
+            accClose: [{ type: 'toggle', panel: 'accounts' }],
             terms: [{ type: 'toast', text: '示例：服务协议' }],
             privacy: [{ type: 'toast', text: '示例：隐私政策' }],
           },
@@ -1065,6 +1036,7 @@
         makeNode('ooTitlebar', 0, 0, 1000, {}, [], {
           regionActions: {
             avatar: [{ type: 'toast', text: '示例：个人资料' }],
+            logout: [{ type: 'oologout' }],
             'win.min': [{ type: 'toast', text: '示例：最小化' }],
             'win.max': [{ type: 'toast', text: '示例：最大化' }],
             'win.close': [{ type: 'toast', text: '示例：关闭窗口' }],
@@ -1101,7 +1073,152 @@
       return [login, main];
     }
 
-    const pages = microPages.concat(biliPages()).concat(forumPages()).concat(ooPages());
+    /* ---------- 学校官网分区示例页 ---------- */
+    function officialPages() {
+      function mcHeader(active) {
+        return makeNode('musicHeader', 0, 0, 1000, { active: active }, [], {
+          regionActions: {
+            home: [{ type: 'goto', page: 'o_school' }],
+            about: [{ type: 'goto', page: 'm_about' }],
+            org: [{ type: 'goto', page: 'm_org' }],
+            practice: [{ type: 'goto', page: 'm_practice' }],
+            back: [{ type: 'goto', page: 'b_space' }],
+            search: [{ type: 'toast', text: '示例：站内搜索' }],
+          },
+        });
+      }
+      function mcFooter() {
+        return makeNode('text', 50, 0, 900, {
+          content: '南城大学音乐学院 · 版权所有 © 2026 · 本页面为《捕梦网》虚构内容',
+          size: 12,
+          align: 'center',
+          color: '#9b9288',
+          lineHeight: 1.6,
+        });
+      }
+      function mcTitle(title) {
+        return makeNode('musicPageTitle', 50, 0, 900, { title: title, parent: '首页' }, [], {
+          regionActions: { home: [{ type: 'goto', page: 'o_school' }] },
+        });
+      }
+      function mcPage(id, name, url, headerActive, nodes) {
+        const page = { id: id, section: 'official', name: name, url: url, background: '#f7f3ee', nodes: [] };
+        page.nodes.push(mcHeader(headerActive));
+        nodes.forEach(function (n) { page.nodes.push(n); });
+        page.nodes.push(mcFooter());
+        return page;
+      }
+
+      const home = mcPage('o_school', '南城大学 · 音乐学院', 'official/index.html', '首页', [
+        makeNode('musicHero', 0, 0, 1000),
+        makeNode('text', 50, 0, 900, {
+          content:
+            '南城大学音乐学院坐落于南城西郊，前身是 1957 年创办的南城音乐学校。学院现有作曲、声乐、钢琴、管弦、音乐教育五个系，建有音乐厅、琴房楼与录音棚，每年举办新年音乐会、艺术实践周与创作者比赛。',
+          size: 14,
+          align: 'left',
+          color: '#5c5147',
+          lineHeight: 2,
+        }),
+      ]);
+
+      const aboutTabs = [
+        { label: '学校简介', title: '学院简介', text: '南城大学音乐学院由 1957 年创办的南城音乐学校发展而来，数易校名、几经分合。学院以“铸艺为民、兴乐报国”为院训，设有作曲、声乐、钢琴、管弦、音乐教育五个系，拥有音乐厅、琴房楼、录音棚等教学实践场所。', image: MD.cover('学院风光', '#8b1a1a', '#3b2a1a') },
+        { label: '现任领导', title: '现任领导', text: '院长：林知远\n党委书记：周明川\n副院长：沈音、顾清和\n党委副书记：许南' },
+        { label: '历任领导', title: '历任领导', text: '1957—1978：老院长 陈望舒\n1978—1996：院长 沈伯安\n1996—2012：院长 顾长风\n2012—2024：院长 林知远' },
+        { label: '领导关怀', title: '领导关怀', text: '多年来，上级部门与社会各界关心学院发展，先后支持音乐厅改造、琴房楼扩建与艺术实践基地建设。' },
+        { label: '学校风光', title: '校园风光', text: '音乐厅、琴房楼、银杏道与图书馆构成了校园的主要风景。', image: MD.cover('校园风光', '#6b4f1d', '#c39a52') },
+        { label: '学校地址', title: '学校地址', text: '地址：南城市西郊大学路 88 号\n邮编：210000\n电话：025-0000 0000' },
+      ];
+      const about = mcPage('m_about', '学校概况', 'official/about.html', '学校概况', [
+        mcTitle('学校概况'),
+        makeNode('musicTabs', 50, 0, 900, { interactive: true, showPanels: true, tabs: aboutTabs }),
+      ]);
+
+      const orgTabs = [
+        { label: '党政办公室', title: '党政办公室', text: '负责学院党务、行政日常事务与对外联络。' },
+        { label: '教学单位', title: '教学单位', text: '作曲系、声乐系、钢琴系、管弦系、音乐教育系。' },
+        { label: '科研机构', title: '科研机构', text: '音乐研究所、民族音乐研究中心、录音艺术实验室。' },
+        { label: '直属单位', title: '直属单位', text: '音乐厅、图书馆、琴房管理中心。' },
+        { label: '附属机构', title: '附属机构', text: '附属中等音乐学校、社会音乐教育部。' },
+      ];
+      const org = mcPage('m_org', '机构设置', 'official/org.html', '机构设置', [
+        mcTitle('机构设置'),
+        makeNode('musicTabs', 50, 0, 900, { interactive: true, showPanels: true, tabs: orgTabs }),
+      ]);
+
+      const practiceTabs = [
+        { label: '实践动态', title: '实践动态', text: '' },
+        { label: '演出信息', title: '演出信息', text: '' },
+        { label: '重大赛事', title: '重大赛事', text: '' },
+      ];
+      const timeline = [
+        { date: '09-02', year: '2026', title: '学院推进原创音乐剧《南城旧梦》创排工作', excerpt: '学院召开创作推进会，主创团队赴多地采风调研，推进剧目创排。', image: MD.cover('创作推进会', '#8b1a1a', '#3b2a1a'), clue: true, targetPage: 'm_contest_2026' },
+        { date: '06-18', year: '2026', title: '校园开放日：走进音乐厅与琴房楼', excerpt: '面向中学生与家长开放校园，安排音乐厅参观与小型音乐会。', image: MD.cover('校园开放日', '#3d2b4f', '#8e7cc3'), clue: false, targetPage: '' },
+        { date: '09-05', year: '2025', title: '全国音乐教育研讨会在我院召开', excerpt: '来自全国的音乐教育专家围绕“课堂与舞台”展开研讨。', image: MD.cover('音乐教育研讨会', '#2f3c4f', '#7d8ea3'), clue: true, targetPage: 'm_contest_2025' },
+        { date: '03-12', year: '2025', title: '春季音乐会：青年教师专场', excerpt: '青年教师与学生在音乐厅同台演出。', image: MD.cover('春季音乐会', '#5c1d1d', '#a06a2c'), clue: false, targetPage: '' },
+        { date: '09-01', year: '2024', title: '学院作曲比赛获奖名单公布', excerpt: '本届比赛共收到作品 120 余件，评选出一、二、三等奖。', image: MD.cover('作曲比赛', '#6b4f1d', '#c39a52'), clue: true, targetPage: 'm_contest_2024' },
+        { date: '09-03', year: '2023', title: '南城大学生合唱节在我院举行', excerpt: '来自全市高校的合唱团参加展演。', image: MD.cover('合唱节', '#8b1a1a', '#b23a2f'), clue: true, targetPage: 'm_contest_2023' },
+      ];
+      const practice = mcPage('m_practice', '艺术实践', 'official/practice.html', '艺术实践', [
+        mcTitle('艺术实践'),
+        makeNode('musicTabs', 50, 0, 900, { interactive: false, showPanels: false, tabs: practiceTabs }),
+        makeNode('musicTimeline', 50, 0, 900, { items: timeline }, [], {
+          regionActions: {
+            'card.0': [{ type: 'goto', page: 'm_contest_2026' }],
+            'card.1': [{ type: 'goto', page: 'm_404' }],
+            'card.2': [{ type: 'goto', page: 'm_contest_2025' }],
+            'card.3': [{ type: 'goto', page: 'm_404' }],
+            'card.4': [{ type: 'goto', page: 'm_contest_2024' }],
+            'card.5': [{ type: 'goto', page: 'm_contest_2023' }],
+          },
+        }),
+      ]);
+
+      function contestPage(year, rows) {
+        const id = 'm_contest_' + year;
+        return mcPage(id, '创作者比赛 · ' + year, 'official/contest-' + year + '.html', '艺术实践', [
+          mcTitle('创作者比赛'),
+          makeNode('musicAttachments', 50, 0, 900, {
+            year: String(year),
+            title: '创作者比赛',
+            subtitle: '以下附件可在官网下载（示例）',
+            items: rows,
+          }),
+        ]);
+      }
+      const c2026 = contestPage(2026, [
+        { name: '附件1：全国大学生艺术展演（2026）获奖名单', date: '2026-09-01', note: '示例' },
+        { name: '附件2：“青年红色筑梦之旅”赛道获奖名单', date: '2026-09-01', note: '示例' },
+        { name: '附件3：创作者比赛报名表', date: '2026-08-20', note: '示例' },
+      ]);
+      const c2025 = contestPage(2025, [
+        { name: '附件1：全国音乐教育研讨会（2025）论文集', date: '2025-09-04', note: '示例' },
+        { name: '附件2：青年教师专场节目单', date: '2025-03-10', note: '示例' },
+        { name: '附件3：艺术实践学分认定表', date: '2025-01-15', note: '示例' },
+      ]);
+      const c2024 = contestPage(2024, [
+        { name: '附件1：作曲比赛（2024）获奖名单', date: '2024-08-30', note: '示例' },
+        { name: '附件2：作品总谱提交说明', date: '2024-08-01', note: '示例' },
+        { name: '附件3：评审细则', date: '2024-07-20', note: '示例' },
+      ]);
+      const c2023 = contestPage(2023, [
+        { name: '附件1：大学生合唱节（2023）参演名单', date: '2023-09-02', note: '示例' },
+        { name: '附件2：合唱节曲目单', date: '2023-08-25', note: '示例' },
+        { name: '附件3：场地与彩排安排', date: '2023-08-10', note: '示例' },
+      ]);
+
+      const notFound = mcPage('m_404', '页面不存在', 'official/404.html', '首页', [
+        makeNode('text', 50, 0, 900, { content: '404', size: 72, weight: '700', align: 'center', color: '#8b1a1a', lineHeight: 1.2 }),
+        makeNode('text', 50, 0, 900, { content: '页面不存在，或该内容已下线。', size: 14, align: 'center', color: '#7b6f63', lineHeight: 1.8 }),
+        makeNode('button', 420, 0, 160, { label: '返回官网首页', style: 'primary', align: 'center' }, [], {
+          regionActions: { button: [{ type: 'goto', page: 'o_school' }] },
+        }),
+      ]);
+
+      return [home, about, org, practice, c2026, c2025, c2024, c2023, notFound];
+    }
+
+    const pages = microPages.concat(biliPages()).concat(forumPages()).concat(ooPages()).concat(officialPages());
 
     const project = {
       version: 4,
@@ -1112,6 +1229,7 @@
       demoSeed: 2,
       forumSeed: 1,
       ooSeed: 1,
+      officialSeed: 1,
       pages: pages,
       activePage: 'p1',
       searchKeywords: [
@@ -1310,6 +1428,45 @@
     return added;
   }
 
+  const OFFICIAL_PAGE_IDS = [
+    'o_school', 'm_about', 'm_org', 'm_practice',
+    'm_contest_2026', 'm_contest_2025', 'm_contest_2024', 'm_contest_2023', 'm_404',
+  ];
+
+  /* 旧工程官网升级：旧 o_school 占位页替换成音乐学院主页，补齐其余官网页。 */
+  function seedOfficialPages(s) {
+    if (s.officialSeed) return 0;
+    const def = defaultProject();
+    const defHome = def.pages.find(function (p) { return p.id === 'o_school'; });
+    let changed = 0;
+    const existing = (s.pages || []).find(function (p) { return p.id === 'o_school'; });
+    if (existing && defHome) {
+      const hasMusic = (existing.nodes || []).some(function (n) { return n.type === 'musicHeader'; });
+      if (!hasMusic) {
+        existing.name = defHome.name;
+        existing.url = defHome.url;
+        existing.background = defHome.background;
+        existing.nodes = JSON.parse(JSON.stringify(defHome.nodes));
+        changed++;
+      }
+    }
+    OFFICIAL_PAGE_IDS.forEach(function (id) {
+      if (id === 'o_school') return;
+      if ((s.pages || []).some(function (p) { return p.id === id; })) return;
+      const p = def.pages.find(function (x) { return x.id === id; });
+      if (p) {
+        s.pages.push(JSON.parse(JSON.stringify(p)));
+        changed++;
+      }
+    });
+    if (!(s.pages || []).some(function (p) { return p.id === 'o_school'; }) && defHome) {
+      s.pages.push(JSON.parse(JSON.stringify(defHome)));
+      changed++;
+    }
+    s.officialSeed = 1;
+    return changed;
+  }
+
   function load() {
     let raw = null;
     try {
@@ -1337,10 +1494,11 @@
           const seeded = seedDemoPages(state);
           const forumSeeded = seedForumPages(state);
           const ooSeeded = seedOOPages(state);
+          const officialSeeded = seedOfficialPages(state);
           const upgraded = upgradeBiliFeatures(state);
           const repaired = repairFullWidthBlocks(state);
           const topicLinked = upgradeForumTopicLinks(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || upgraded || repaired || topicLinked) {
+          if (cleaned || seeded || forumSeeded || ooSeeded || officialSeeded || upgraded || repaired || topicLinked) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -1411,6 +1569,7 @@
     seedDemoPages: seedDemoPages,
     seedForumPages: seedForumPages,
     seedOOPages: seedOOPages,
+    seedOfficialPages: seedOfficialPages,
     upgradeBiliFeatures: upgradeBiliFeatures,
     upgradeForumTopicLinks: upgradeForumTopicLinks,
     repairFullWidthBlocks: repairFullWidthBlocks,

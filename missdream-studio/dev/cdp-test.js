@@ -188,7 +188,7 @@ async function getTarget() {
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
   check('9 个页面标签（3 主 + 6 详情）', tabs === 9, 'tabs=' + tabs);
   const pages = await evalJS("MD.Store.get().pages.length");
-  check('工程共 21 页（微界 9 + 噼哩 4 + 论坛 5 + OO 2 + 官网 1）', pages === 21, 'pages=' + pages);
+  check('工程共 29 页（微界 9 + OO 2 + 噼哩 4 + 论坛 5 + 官网 9）', pages === 29, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
   check('首页 9 个组件', /9 个组件/.test(status0), status0);
   const bootErr = await evalJS("window.__bootErrors ? window.__bootErrors.join(' | ') : ''");
@@ -940,8 +940,8 @@ async function getTarget() {
   await sleep(1200);
   await pvClick('[data-region="school"]');
   await sleep(900);
-  check('学校跳转官网分区页面', (await pvTitle()) === '南城大学官网', await pvTitle());
-  await pvClick('[data-region="button"]');
+  check('学校跳转官网分区页面', (await pvTitle()) === '南城大学 · 音乐学院', await pvTitle());
+  await pvClick('[data-region="back"]');
   await sleep(800);
   check('官网返回噼哩空间', (await pvTitle()) === '个人主页 · 林晚', await pvTitle());
   await evalJS("document.getElementById('pvClose').click(); true");
@@ -1452,6 +1452,8 @@ async function getTarget() {
   await pvEval("d.querySelector('.oo-user').value='3302253187'; d.querySelector('.oo-pass').value='20030801dwtgqxzywl'; d.querySelector('[data-region=\"login\"]').click(); return true;");
   await sleep(900);
   check('OO 正确登录进入主界面', (await pvTitle()) === 'OO 主界面');
+  const ooUserTarget = await pvEval("var el=d.querySelector('.oo-tb-user span'); return el ? el.textContent : '';");
+  check('OO 登录目标账号后显示目标昵称', ooUserTarget === '牧星者', ooUserTarget);
   const ooMain = await pvEval("return { bar: !!d.querySelector('.oo-titlebar'), chat: !!d.querySelector('.oo-chat'), contacts: !!d.querySelector('.oo-contacts'), history: d.querySelector('.oo-history') ? d.querySelector('.oo-history').hidden : null };");
   check('OO 主界面三栏齐全、历史弹层默认收起', ooMain.bar && ooMain.chat && ooMain.contacts && ooMain.history === true, JSON.stringify(ooMain));
 
@@ -1469,6 +1471,25 @@ async function getTarget() {
   await sleep(350);
   const ooSend = await pvEval("var ts=d.querySelectorAll('.md-toast'); return ts.length ? ts[ts.length-1].textContent : '';");
   check('OO 发送按钮提示', ooSend.indexOf('已发送') >= 0, ooSend);
+
+  await pvClick('[data-region="logout"]');
+  await sleep(700);
+  check('OO 退出登录回到登录页', (await pvTitle()) === 'OO 登录');
+  await pvClick('[data-region="switch"]');
+  await sleep(400);
+  check('OO 切换账号面板展开', (await pvEval("return !d.querySelector('.oo-accounts').hidden;")) === true);
+  await pvClick('[data-region="useInitial"]');
+  await sleep(800);
+  const ooInitialUser = await pvEval("var el=d.querySelector('.oo-tb-user span'); return el ? el.textContent : '';");
+  check('OO 一键回到初始账号', (await pvTitle()) === 'OO 主界面' && ooInitialUser === '枯鹃野鹤。', ooInitialUser);
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  await evalJS("document.querySelector('[data-tab=\"o_main\"]').click(); true");
+  await sleep(500);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1300);
+  check('试玩 OO 主界面仍先到登录页', (await pvTitle()) === 'OO 登录');
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
@@ -1481,9 +1502,96 @@ async function getTarget() {
   check('旧工程自动补齐 OO 页且只补一次', ooSeed.added === 2 && ooSeed.again === 0 && ooSeed.login && ooSeed.main, JSON.stringify(ooSeed));
 
   const ooExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'o_main')");
-  check('导出含 OO 登录与门禁', ooExport.indexOf('oologin') >= 0 && ooExport.indexOf('oo-gate') >= 0 && ooExport.indexOf('oo-date-select') >= 0);
+  check('导出含 OO 登录与账号切换', ooExport.indexOf('oologin') >= 0 && ooExport.indexOf('oo-accounts') >= 0 && ooExport.indexOf('oo-date-select') >= 0);
   const oPath = path.join(__dirname, 'st-oo.html');
   fs.writeFileSync(oPath, ooExport);
+
+  /* ---------- 学校官网分区 ---------- */
+  await evalJS("document.querySelector('[data-section=\"official\"]').click(); true");
+  await sleep(800);
+  const offInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var pages = s.pages.filter(function(p){return p.section==='official';});
+    var keys = Array.prototype.map.call(document.querySelectorAll('[data-pal]'), function(e){return e.getAttribute('data-pal');});
+    return {
+      tabs: document.querySelectorAll('[data-tab]').length,
+      ids: pages.map(function(p){return p.id;}),
+      pal: { header: keys.indexOf('musicHeader') >= 0, hero: keys.indexOf('musicHero') >= 0, tabs: keys.indexOf('musicTabs') >= 0, timeline: keys.indexOf('musicTimeline') >= 0, attach: keys.indexOf('musicAttachments') >= 0 }
+    };
+  })()`);
+  check('官网分区含 9 个页面', offInfo.tabs === 9 && offInfo.ids.indexOf('o_school') >= 0 && offInfo.ids.indexOf('m_404') >= 0, JSON.stringify(offInfo.ids));
+  check('官网 6 个专属组件进入组件库', offInfo.pal.header && offInfo.pal.hero && offInfo.pal.tabs && offInfo.pal.timeline && offInfo.pal.attach, JSON.stringify(offInfo.pal));
+
+  const offHome = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='o_school';});
+    var types = p.nodes.map(function(n){return n.type;});
+    var h = p.nodes.find(function(n){return n.type==='musicHeader';});
+    return {
+      name: p.name,
+      types: types.join(','),
+      nav: h.regionActions.about && h.regionActions.about[0].page,
+      back: h.regionActions.back && h.regionActions.back[0].page,
+      slides: p.nodes.find(function(n){return n.type==='musicHero';}).props.slides.length
+    };
+  })()`);
+  check('官网主页顶栏/轮播/导航动作齐全', offHome.name === '南城大学 · 音乐学院' && offHome.types.indexOf('musicHeader') >= 0 && offHome.types.indexOf('musicHero') >= 0 && offHome.nav === 'm_about' && offHome.back === 'b_space' && offHome.slides === 5, JSON.stringify(offHome));
+
+  await evalJS("document.querySelector('[data-tab=\"o_school\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1400);
+  check('官网主页可预览', (await pvTitle()) === '南城大学 · 音乐学院');
+  const slide1 = await pvEval("var el=d.querySelector('.mc-slide.on .mc-slide-cap');return el?el.textContent:'';");
+  await pvClick('[data-mc-next]');
+  await sleep(400);
+  const slide2 = await pvEval("var el=d.querySelector('.mc-slide.on .mc-slide-cap');return el?el.textContent:'';");
+  check('官网轮播左右箭头可切换', slide1 === '南城大学音乐学院' && slide2 === '音乐厅 · 新年音乐会', slide1 + ' -> ' + slide2);
+
+  await pvClick('[data-region="about"]');
+  await sleep(800);
+  check('官网导航进入学校概况', (await pvTitle()) === '学校概况');
+  await pvClick('[data-mc-tab="1"]');
+  await sleep(400);
+  const aboutPanel = await pvEval("var p=d.querySelector('.mc-panel:not([hidden])');return p?p.querySelector('h3').textContent:'';");
+  check('学校概况页签切换内容', aboutPanel === '现任领导', aboutPanel);
+
+  await pvClick('[data-region="practice"]');
+  await sleep(800);
+  check('官网导航进入艺术实践', (await pvTitle()) === '艺术实践');
+  await pvClick('[data-region="card.0"]');
+  await sleep(800);
+  const contestInfo = await pvEval("return { title: d.title, rows: d.querySelectorAll('.mc-table tbody tr').length };");
+  check('艺术实践线索卡进入比赛页', contestInfo.title === '创作者比赛 · 2026' && contestInfo.rows === 3, JSON.stringify(contestInfo));
+
+  await pvClick('[data-region="home"]');
+  await sleep(700);
+  await pvClick('[data-region="practice"]');
+  await sleep(700);
+  await pvClick('[data-region="card.1"]');
+  await sleep(800);
+  check('非线索卡进入 404', (await pvTitle()) === '页面不存在');
+  await pvClick('[data-region="button"]');
+  await sleep(700);
+  check('404 返回官网首页', (await pvTitle()) === '南城大学 · 音乐学院');
+  await pvClick('[data-region="back"]');
+  await sleep(800);
+  check('官网返回噼哩空间', (await pvTitle()) === '个人主页 · 林晚');
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  const offSeed = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), demoSeed: 2, forumSeed: 1, ooSeed: 1,
+      pages: [{ id: 'o_school', section: 'official', name: '南城大学官网', nodes: [{ id: 't', type: 'text', props: { content: '旧占位' } }] }] };
+    var n = MD.Store.seedOfficialPages(fake);
+    var again = MD.Store.seedOfficialPages(fake);
+    var home = fake.pages.find(function(p){return p.id==='o_school';});
+    return { added: n, again: again, pages: fake.pages.length, music: home.nodes.some(function(x){return x.type==='musicHeader';}), contest: fake.pages.some(function(p){return p.id==='m_contest_2026';}) };
+  })()`);
+  check('旧工程官网占位页升级且补齐 9 页', offSeed.added === 9 && offSeed.again === 0 && offSeed.pages === 9 && offSeed.music && offSeed.contest, JSON.stringify(offSeed));
+
+  const offExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'o_school')");
+  check('导出含官网页、轮播与时间线', offExport.indexOf('musicHeader') >= 0 && offExport.indexOf('m_contest_2026') >= 0 && offExport.indexOf('mc-hero') >= 0 && offExport.indexOf('mc-timeline') >= 0);
 
   const bExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'b_space')");
   const bPath = path.join(__dirname, 'st-bili.html');
@@ -1496,7 +1604,7 @@ async function getTarget() {
   await sleep(1600);
   await evalJS("(function(){var el=document.querySelector('[data-region=\"school\"]');if(el)el.click();return true;})()");
   await sleep(900);
-  check('导出中跨分区到官网', (await evalJS("document.title")) === '南城大学官网', await evalJS("document.title"));
+  check('导出中跨分区到官网', (await evalJS("document.title")) === '南城大学 · 音乐学院', await evalJS("document.title"));
   try { fs.unlinkSync(bPath); } catch (e) {}
 
   /* ---------- 论坛独立导出：门禁 / 登录 ---------- */
@@ -1510,18 +1618,23 @@ async function getTarget() {
   check('导出文件登录后解锁', await evalJS("!document.getElementById('md-forum-gate') && document.querySelectorAll('.md-node[hidden]').length === 0"));
   try { fs.unlinkSync(fPath); } catch (e) {}
 
-  /* ---------- OO 独立导出：直接打开主界面 → 门禁 → 登录 ---------- */
+  /* ---------- OO 独立导出：初始账号已登录 → 退出 → 切换账号 ---------- */
   await send('Page.navigate', { url: pathToFileURL(oPath).href });
   await sleep(1600);
   await evalJS("try{sessionStorage.removeItem('mdoo');}catch(e){}; location.reload(); true");
   await sleep(1600);
-  check('OO 导出直接打开主界面显示门禁', await evalJS("!!document.getElementById('md-oo-gate')"));
-  await evalJS("document.querySelector('.oo-gate-btn').click(); true");
-  await sleep(900);
-  check('门禁「去登录」进入 OO 登录页', (await evalJS("document.title")) === 'OO 登录');
-  await evalJS("(function(){var u=document.querySelector('.oo-user');var p=document.querySelector('.oo-pass');u.value='3302253187';p.value='20030801dwtgqxzywl';document.querySelector('[data-region=\"login\"]').click();return true;})()");
-  await sleep(900);
-  check('OO 导出登录后进入主界面', (await evalJS("document.title")) === 'OO 主界面' && !(await evalJS("!!document.getElementById('md-oo-gate')")));
+  const ooBoot = await evalJS("(function(){var u=document.querySelector('.oo-tb-user span');return { title: document.title, gate: !!document.getElementById('md-oo-gate'), user: u ? u.textContent : '' };})()");
+  check('OO 导出默认已登录初始账号', ooBoot.title === 'OO 主界面' && !ooBoot.gate && ooBoot.user === '枯鹃野鹤。', JSON.stringify(ooBoot));
+  await evalJS("document.querySelector('[data-region=\"logout\"]').click(); true");
+  await sleep(800);
+  check('OO 退出登录回到登录页', (await evalJS("document.title")) === 'OO 登录');
+  await evalJS("document.querySelector('[data-region=\"switch\"]').click(); true");
+  await sleep(400);
+  check('OO 账号切换面板可展开', (await evalJS("!document.querySelector('.oo-accounts').hidden")));
+  await evalJS("document.querySelector('[data-region=\"useInitial\"]').click(); true");
+  await sleep(800);
+  const ooBack = await evalJS("(function(){var u=document.querySelector('.oo-tb-user span');return { title: document.title, user: u ? u.textContent : '' };})()");
+  check('OO 切换回初始账号无需密码', ooBack.title === 'OO 主界面' && ooBack.user === '枯鹃野鹤。', JSON.stringify(ooBack));
   try { fs.unlinkSync(oPath); } catch (e) {}
 
   const failed = results.filter((r) => !r.ok);

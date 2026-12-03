@@ -2314,13 +2314,19 @@
       { key: 'login', label: '登录' },
       { key: 'phoneTab', label: '手机号登录（置灰）' },
       { key: 'forgot', label: '找回密码（置灰）' },
+      { key: 'switch', label: '切换账号' },
+      { key: 'useInitial', label: '初始账号一键进入' },
+      { key: 'useTarget', label: '选择需要密码的账号' },
+      { key: 'accClose', label: '关闭账号面板' },
       { key: 'terms', label: '服务协议' },
       { key: 'privacy', label: '隐私政策' },
     ],
     fields: [
       { key: 'brand', label: '标识', type: 'text' },
-      { key: 'account', label: '登录账号', type: 'text' },
-      { key: 'password', label: '登录密码', type: 'text' },
+      { key: 'account', label: '要破解的账号', type: 'text' },
+      { key: 'password', label: '要破解的密码', type: 'text' },
+      { key: 'initialName', label: '初始账号显示名', type: 'text' },
+      { key: 'targetName', label: '目标账号显示名', type: 'text' },
       { key: 'userPlaceholder', label: '账号占位', type: 'text' },
       { key: 'passPlaceholder', label: '密码占位', type: 'text' },
       { key: 'tabAccount', label: '账号登录文案', type: 'text' },
@@ -2330,11 +2336,19 @@
       { key: 'remember', label: '记住密码文案', type: 'text' },
       { key: 'loginText', label: '登录按钮文案', type: 'text' },
       { key: 'agreement', label: '协议勾选文案', type: 'text' },
+      { key: 'switchText', label: '切换账号文案', type: 'text' },
+      { key: 'accountsTitle', label: '账号面板标题', type: 'text' },
+      { key: 'initialLabel', label: '初始账号说明', type: 'text' },
+      { key: 'targetLabel', label: '目标账号说明', type: 'text' },
+      { key: 'enterText', label: '进入按钮', type: 'text' },
+      { key: 'selectText', label: '选择按钮', type: 'text' },
     ],
     defaults: {
       brand: 'OO',
       account: '3302253187',
       password: '20030801dwtgqxzywl',
+      initialName: '枯鹃野鹤。',
+      targetName: '牧星者',
       userPlaceholder: '请输入OO号/QID/邮箱',
       passPlaceholder: '请输入OO密码',
       tabAccount: '账号登录',
@@ -2344,6 +2358,12 @@
       remember: '记住密码',
       loginText: '登录',
       agreement: '已阅读并同意',
+      switchText: '切换账号',
+      accountsTitle: '选择账号',
+      initialLabel: '初始账号 · 已记住',
+      targetLabel: '需要密码',
+      enterText: '进入',
+      selectText: '选择',
     },
     render(n) {
       const p = n.props || {};
@@ -2352,6 +2372,7 @@
         '<div class="oo-login-brand" data-edit="brand">' + esc(p.brand) + '</div>' +
         '<div class="oo-login-tabs"><span class="on" data-edit="tabAccount">' + esc(p.tabAccount) + '</span>' +
         '<span class="off" data-region="phoneTab" data-edit="tabPhone">' + esc(p.tabPhone) + '</span></div>' +
+        '<div class="oo-switch-row"><span class="oo-switch" data-region="switch"><span data-edit="switchText">' + esc(p.switchText) + '</span> ›</span></div>' +
         '<div class="oo-field"><span class="oo-field-ico">👤</span><input class="oo-user" type="text" autocomplete="off" placeholder="' + esc(p.userPlaceholder) + '"><span class="oo-field-arrow">▾</span></div>' +
         '<div class="oo-field"><span class="oo-field-ico">🔒</span><input class="oo-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '">' +
         '<span class="oo-forgot off" data-region="forgot" data-edit="forgot">' + esc(p.forgot) + '</span></div>' +
@@ -2360,6 +2381,15 @@
         '<div class="oo-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></div>' +
         '<div class="oo-agree"><i></i><span data-edit="agreement">' + esc(p.agreement) + '</span> ' +
         '<b data-region="terms">服务协议</b> 和 <b data-region="privacy">隐私政策</b></div>' +
+        '<div class="oo-accounts" data-panel="accounts" hidden>' +
+        '<div class="oo-acc-head"><b data-edit="accountsTitle">' + esc(p.accountsTitle) + '</b><span data-region="accClose">×</span></div>' +
+        '<div class="oo-acc-row" data-region="useInitial"><span class="oo-acc-ava">夜</span>' +
+        '<div class="oo-acc-text"><b data-edit="initialName">' + esc(p.initialName) + '</b><em data-edit="initialLabel">' + esc(p.initialLabel) + '</em></div>' +
+        '<span class="oo-acc-go" data-edit="enterText">' + esc(p.enterText) + '</span></div>' +
+        '<div class="oo-acc-row" data-region="useTarget"><span class="oo-acc-ava blue">33</span>' +
+        '<div class="oo-acc-text"><b data-edit="account">' + esc(p.account) + '</b><em data-edit="targetLabel">' + esc(p.targetLabel) + '</em></div>' +
+        '<span class="oo-acc-go" data-edit="selectText">' + esc(p.selectText) + '</span></div>' +
+        '</div>' +
         '</section>'
       );
     },
@@ -2375,6 +2405,7 @@
     icon: ICON.header,
     regions: [
       { key: 'avatar', label: '当前用户' },
+      { key: 'logout', label: '退出登录' },
       { key: 'win.min', label: '最小化' },
       { key: 'win.max', label: '最大化' },
       { key: 'win.close', label: '关闭' },
@@ -2384,8 +2415,9 @@
       { key: 'title', label: '标题', type: 'text' },
       { key: 'user', label: '当前用户', type: 'text' },
       { key: 'status', label: '状态', type: 'text' },
+      { key: 'logoutText', label: '退出文案', type: 'text' },
     ],
-    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线' },
+    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线', logoutText: '退出' },
     render(n) {
       const p = n.props || {};
       return (
@@ -2394,6 +2426,7 @@
         '<b data-edit="title">' + esc(p.title) + '</b></div>' +
         '<div class="oo-tb-right"><span class="oo-tb-user" data-region="avatar"><i></i><span data-edit="user">' + esc(p.user) + '</span>' +
         '<em data-edit="status">' + esc(p.status) + '</em></span>' +
+        '<span class="oo-tb-logout" data-region="logout"><span data-edit="logoutText">' + esc(p.logoutText) + '</span></span>' +
         '<span class="oo-win-btns"><span data-region="win.min">—</span><span data-region="win.max">□</span><span class="close" data-region="win.close">×</span></span></div>' +
         '</header>'
       );
@@ -2615,6 +2648,280 @@
     },
   });
 
+  /* ================= 学校官网（official 分区） ================= */
+
+  const MC_NAV = { 首页: 'home', 学校概况: 'about', 机构设置: 'org', 艺术实践: 'practice' };
+
+  /* ---------- 官网顶栏 ---------- */
+  def({
+    type: 'musicHeader',
+    sections: ['official'],
+    name: '官网顶栏',
+    group: '官网',
+    width: 1000,
+    icon: ICON.header,
+    regions: [
+      { key: 'home', label: '首页' },
+      { key: 'about', label: '学校概况' },
+      { key: 'org', label: '机构设置' },
+      { key: 'practice', label: '艺术实践' },
+      { key: 'back', label: '返回噼哩噼哩' },
+      { key: 'search', label: '搜索' },
+    ],
+    fields: [
+      { key: 'welcome', label: '顶部欢迎语', type: 'text' },
+      { key: 'siteName', label: '学校名', type: 'text' },
+      { key: 'sub', label: '学院名', type: 'text' },
+      { key: 'nav', label: '导航（空格分隔）', type: 'text' },
+      { key: 'active', label: '当前高亮项', type: 'text' },
+      { key: 'backText', label: '返回噼哩文案', type: 'text' },
+    ],
+    defaults: {
+      welcome: '欢迎访问南城大学音乐学院',
+      siteName: '南城大学',
+      sub: '音乐学院',
+      nav: '首页 学校概况 机构设置 招生培养 艺术实践 资源服务 学校章程',
+      active: '首页',
+      backText: '返回噼哩噼哩',
+    },
+    render(n) {
+      const p = n.props || {};
+      const nav = String(p.nav || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(function (x) {
+          const key = MC_NAV[x];
+          return '<span class="mc-nav-item' + (x === p.active ? ' on' : '') + '"' +
+            (key ? ' data-region="' + key + '"' : '') + '>' + esc(x) + '</span>';
+        })
+        .join('');
+      return (
+        '<header class="mc-header">' +
+        '<div class="mc-top"><span class="mc-welcome" data-edit="welcome">' + esc(p.welcome) + '</span>' +
+        '<span class="mc-top-right"><span>智慧校园</span><span>校园邮箱</span><span>书记院长信箱</span>' +
+        '<b data-region="back" data-edit="backText">' + esc(p.backText) + '</b></span></div>' +
+        '<div class="mc-main"><div class="mc-brand" data-region="home"><span class="mc-mark">♫</span>' +
+        '<div class="mc-brand-text"><b data-edit="siteName">' + esc(p.siteName) + '</b><em data-edit="sub">' + esc(p.sub) + '</em></div></div>' +
+        '<nav class="mc-nav">' + nav + '</nav>' +
+        '<span class="mc-search" data-region="search">🔍</span></div>' +
+        '</header>'
+      );
+    },
+  });
+
+  /* ---------- 首页轮播 ---------- */
+  def({
+    type: 'musicHero',
+    sections: ['official'],
+    name: '首页轮播',
+    group: '官网',
+    width: 1000,
+    icon: ICON.image,
+    regions: [],
+    fields: [
+      {
+        key: 'slides', label: '轮播图', type: 'list',
+        itemDefaults: { image: cover('校园风光', '#8b1a1a', '#2b2b2b'), caption: '校园风光' },
+        itemFields: [
+          { key: 'image', label: '图片', type: 'image' },
+          { key: 'caption', label: '标题', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      slides: [
+        { image: cover('南城大学 · 音乐学院', '#7a1717', '#3b2a1a'), caption: '南城大学音乐学院' },
+        { image: cover('音乐厅 · 新年音乐会', '#5c1d1d', '#a06a2c'), caption: '音乐厅 · 新年音乐会' },
+        { image: cover('校园银杏道', '#6b4f1d', '#c39a52'), caption: '校园银杏道' },
+        { image: cover('琴房楼', '#2f3c4f', '#7d8ea3'), caption: '琴房楼' },
+        { image: cover('图书馆', '#3d2b4f', '#8e7cc3'), caption: '图书馆' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const slides = Array.isArray(p.slides) ? p.slides : [];
+      return (
+        '<section class="mc-hero" data-mc-hero>' +
+        '<div class="mc-slides">' + slides.map(function (s, i) {
+          return '<div class="mc-slide' + (i === 0 ? ' on' : '') + '"' +
+            (i === 0 ? '' : ' hidden') + '><img src="' + esc(s.image) + '" data-img="slides.' + i + '.image" alt="">' +
+            '<span class="mc-slide-cap" data-edit="slides.' + i + '.caption">' + esc(s.caption) + '</span></div>';
+        }).join('') + '</div>' +
+        '<span class="mc-arrow prev" data-mc-prev>‹</span><span class="mc-arrow next" data-mc-next>›</span>' +
+        '<div class="mc-dots">' + slides.map(function (s, i) {
+          return '<span class="mc-dot' + (i === 0 ? ' on' : '') + '" data-mc-dot="' + i + '"></span>';
+        }).join('') + '</div></section>'
+      );
+    },
+  });
+
+  /* ---------- 页标题 / 面包屑 ---------- */
+  def({
+    type: 'musicPageTitle',
+    sections: ['official'],
+    name: '页标题',
+    group: '官网',
+    width: 900,
+    x: 50,
+    icon: ICON.text,
+    regions: [{ key: 'home', label: '面包屑首页' }],
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      { key: 'parent', label: '上级名称', type: 'text' },
+    ],
+    defaults: { title: '学校概况', parent: '首页' },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="mc-pagehead"><h1 data-edit="title">' + esc(p.title) + '</h1>' +
+        '<div class="mc-crumb"><span data-region="home" data-edit="parent">' + esc(p.parent) + '</span> › ' +
+        '<em data-edit="title">' + esc(p.title) + '</em></div></section>'
+      );
+    },
+  });
+
+  /* ---------- 页签内容块 ---------- */
+  def({
+    type: 'musicTabs',
+    sections: ['official'],
+    name: '页签内容',
+    group: '官网',
+    width: 900,
+    x: 50,
+    icon: ICON.sideNav,
+    regions: [],
+    fields: [
+      { key: 'interactive', label: '页签可切换', type: 'checkbox' },
+      { key: 'showPanels', label: '显示内容面板', type: 'checkbox' },
+      {
+        key: 'tabs', label: '页签', type: 'list',
+        itemDefaults: { label: '新页签', title: '标题', text: '填充文本。', image: '' },
+        itemFields: [
+          { key: 'label', label: '页签名称', type: 'text' },
+          { key: 'title', label: '内容标题', type: 'text' },
+          { key: 'text', label: '正文', type: 'textarea' },
+          { key: 'image', label: '配图', type: 'image' },
+        ],
+      },
+    ],
+    defaults: {
+      interactive: true,
+      showPanels: true,
+      tabs: [
+        { label: '页签一', title: '标题一', text: '填充文本。', image: '' },
+        { label: '页签二', title: '标题二', text: '填充文本。', image: '' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const tabs = Array.isArray(p.tabs) ? p.tabs : [];
+      const clickable = p.interactive !== false;
+      const showPanels = p.showPanels !== false;
+      return (
+        '<section class="mc-tabs"><div class="mc-tabbar">' + tabs.map(function (t, i) {
+          return '<span class="mc-tab' + (i === 0 ? ' on' : '') + '"' +
+            (clickable ? ' data-mc-tab="' + i + '"' : '') + ' data-edit="tabs.' + i + '.label">' + esc(t.label) + '</span>';
+        }).join('') + '</div>' +
+        (showPanels ? '<div class="mc-panels">' + tabs.map(function (t, i) {
+          return '<div class="mc-panel" data-mc-panel="' + i + '"' + (i === 0 ? '' : ' hidden') + '>' +
+            '<div class="mc-panel-text"><h3 data-edit="tabs.' + i + '.title">' + esc(t.title) + '</h3>' +
+            '<p data-edit="tabs.' + i + '.text">' + nl2br(t.text) + '</p></div>' +
+            (t.image ? '<img class="mc-panel-img" src="' + esc(t.image) + '" data-img="tabs.' + i + '.image" alt="">' : '') +
+            '</div>';
+        }).join('') + '</div>' : '') +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 艺术实践时间线 ---------- */
+  def({
+    type: 'musicTimeline',
+    sections: ['official'],
+    name: '艺术实践时间线',
+    group: '官网',
+    width: 900,
+    x: 50,
+    icon: ICON.feedTabs,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'card.' + i, label: '卡片 ' + (i + 1) + '（线索/404）' }; });
+    },
+    fields: [
+      {
+        key: 'items', label: '时间线卡片', type: 'list',
+        itemDefaults: { date: '09-02', year: '2026', title: '新闻标题', excerpt: '摘要文本。', image: cover('新闻图片', '#8b1a1a', '#2b2b2b'), clue: false, targetPage: '' },
+        itemFields: [
+          { key: 'date', label: '日期（MM-DD）', type: 'text' },
+          { key: 'year', label: '年份', type: 'text' },
+          { key: 'title', label: '标题', type: 'text' },
+          { key: 'excerpt', label: '摘要', type: 'textarea' },
+          { key: 'image', label: '图片', type: 'image' },
+          { key: 'clue', label: '是否真线索', type: 'checkbox' },
+          { key: 'targetPage', label: '线索跳转页', type: 'page' },
+        ],
+      },
+    ],
+    defaults: { items: [] },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="mc-timeline">' + items.map(function (it, i) {
+          return '<div class="mc-tl-item" data-region="card.' + i + '">' +
+            '<div class="mc-tl-date"><b data-edit="items.' + i + '.date">' + esc(it.date) + '</b>' +
+            '<span data-edit="items.' + i + '.year">' + esc(it.year) + '</span></div>' +
+            '<div class="mc-tl-img"><img src="' + esc(it.image) + '" data-img="items.' + i + '.image" alt=""></div>' +
+            '<div class="mc-tl-body"><h4 data-edit="items.' + i + '.title">' + esc(it.title) + '</h4>' +
+            '<p data-edit="items.' + i + '.excerpt">' + esc(it.excerpt) + '</p>' +
+            (it.clue ? '<span class="mc-tl-clue">线索</span>' : '') + '</div>' +
+            '<span class="mc-tl-arrow">↗</span></div>';
+        }).join('') + '</section>'
+      );
+    },
+  });
+
+  /* ---------- 比赛附件表 ---------- */
+  def({
+    type: 'musicAttachments',
+    sections: ['official'],
+    name: '比赛附件表',
+    group: '官网',
+    width: 900,
+    x: 50,
+    icon: ICON.comments,
+    regions: [],
+    fields: [
+      { key: 'year', label: '年份', type: 'text' },
+      { key: 'title', label: '标题', type: 'text' },
+      { key: 'subtitle', label: '副标题', type: 'text' },
+      {
+        key: 'items', label: '附件', type: 'list',
+        itemDefaults: { name: '附件名称', date: '2026-09-01', note: '' },
+        itemFields: [
+          { key: 'name', label: '附件名称', type: 'text' },
+          { key: 'date', label: '发布日期', type: 'text' },
+          { key: 'note', label: '备注', type: 'text' },
+        ],
+      },
+    ],
+    defaults: { year: '2026', title: '创作者比赛', subtitle: '附件可在官网下载', items: [] },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="mc-attach"><div class="mc-attach-head"><b data-edit="title">' + esc(p.title) + '</b>' +
+        '<em data-edit="year">' + esc(p.year) + '</em><span data-edit="subtitle">' + esc(p.subtitle) + '</span></div>' +
+        '<table class="mc-table"><thead><tr><th>序号</th><th>附件名称</th><th>发布日期</th><th>备注</th></tr></thead><tbody>' +
+        items.map(function (it, i) {
+          return '<tr><td>' + (i + 1) + '</td><td data-edit="items.' + i + '.name">' + esc(it.name) + '</td>' +
+            '<td data-edit="items.' + i + '.date">' + esc(it.date) + '</td>' +
+            '<td data-edit="items.' + i + '.note">' + esc(it.note) + '</td></tr>';
+        }).join('') + '</tbody></table></section>'
+      );
+    },
+  });
+
   /* ---------------- 渲染与工具 ---------------- */
   MD.COMPONENTS = registry;
   MD.GROUPS = [
@@ -2640,6 +2947,10 @@
     {
       name: 'OO',
       types: ['ooLogin', 'ooTitlebar', 'ooChat', 'ooContacts'],
+    },
+    {
+      name: '官网',
+      types: ['musicHeader', 'musicHero', 'musicPageTitle', 'musicTabs', 'musicTimeline', 'musicAttachments'],
     },
     { name: '通用', types: ['text', 'image', 'button'] },
     { name: '解谜', types: ['hotspot'] },
