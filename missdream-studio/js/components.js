@@ -1760,6 +1760,542 @@
     },
   });
 
+  /* ================= 论坛（forum 分区） ================= */
+
+  const FM_TAG_CLASS = { 新人贴: 'new', 热门: 'hot', 恋爱: 'love', 二手: 'trade', 打听: 'ask' };
+
+  function fmTag(tag) {
+    if (!tag) return '';
+    return '<span class="fm-tag fm-tag-' + (FM_TAG_CLASS[tag] || 'new') + '">' + esc(tag) + '</span>';
+  }
+
+  function fmWeightStyle(w) {
+    return Number(w) >= 600 || String(w) === '700' ? ' style="font-weight:700"' : '';
+  }
+
+  const WEIGHT_FIELD = {
+    key: 'weight', label: '字重', type: 'select', options: [
+      { value: '400', label: '常规' },
+      { value: '700', label: '加粗' },
+    ],
+  };
+  const WEIGHT_OPTIONS = WEIGHT_FIELD.options;
+
+  /* ---------- 论坛顶栏 ---------- */
+  def({
+    type: 'forumHeader',
+    sections: ['forum'],
+    name: '论坛顶栏',
+    group: '论坛',
+    width: 1000,
+    icon: ICON.header,
+    regions: [
+      { key: 'logo', label: '站名（回论坛首页）' },
+      { key: 'login', label: '登录按钮' },
+      { key: 'register', label: '注册链接' },
+    ],
+    fields: [
+      { key: 'site', label: '站名', type: 'text' },
+      { key: 'sub', label: '副标题', type: 'text' },
+      { key: 'nav', label: '导航（空格分隔）', type: 'text' },
+      { key: 'active', label: '当前高亮项', type: 'text' },
+      { key: 'account', label: '登录账号', type: 'text' },
+      { key: 'password', label: '登录密码', type: 'text' },
+      { key: 'userPlaceholder', label: '账号占位', type: 'text' },
+      { key: 'passPlaceholder', label: '密码占位', type: 'text' },
+      { key: 'loginText', label: '登录按钮文案', type: 'text' },
+      { key: 'registerText', label: '注册链接文案', type: 'text' },
+    ],
+    defaults: {
+      site: '东方中学论坛',
+      sub: '东方中学 · 校园论坛',
+      nav: '首页 最新发帖 校园杂谈 二手市场 恋爱树洞 打听求助',
+      active: '首页',
+      account: '20160529',
+      password: 'moyan0529',
+      userPlaceholder: '用户名/Email',
+      passPlaceholder: '密码',
+      loginText: '登录',
+      registerText: '立即注册',
+    },
+    render(n) {
+      const p = n.props || {};
+      const nav = String(p.nav || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(function (x) { return '<span class="fm-nav-item' + (x === p.active ? ' on' : '') + '">' + esc(x) + '</span>'; })
+        .join('');
+      return (
+        '<header class="fm-header">' +
+        '<div class="fm-header-top">' +
+        '<div class="fm-brand" data-region="logo"><span class="fm-brand-mark">东</span>' +
+        '<b data-edit="site">' + esc(p.site) + '</b><em data-edit="sub">' + esc(p.sub) + '</em></div>' +
+        '<div class="fm-login">' +
+        '<span class="fm-login-field"><label>账号</label><input class="fm-user" type="text" autocomplete="off" placeholder="' + esc(p.userPlaceholder) + '"></span>' +
+        '<span class="fm-login-field"><label>密码</label><input class="fm-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '"></span>' +
+        '<span class="fm-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
+        '<span class="fm-register" data-region="register" data-edit="registerText">' + esc(p.registerText) + '</span>' +
+        '</div></div>' +
+        '<nav class="fm-nav"><div class="fm-nav-in">' + nav + '</div><span class="fm-nav-right">快捷导航 ▾</span></nav>' +
+        '</header>'
+      );
+    },
+  });
+
+  /* ---------- 停站公告（图文热点位置） ---------- */
+  def({
+    type: 'forumNotice',
+    sections: ['forum'],
+    name: '停站公告',
+    group: '论坛',
+    width: 600,
+    icon: ICON.topic,
+    regions: [{ key: 'notice', label: '公告（进公告页）' }],
+    fields: [
+      { key: 'label', label: '公告标签', type: 'text' },
+      { key: 'title', label: '标题', type: 'textarea' },
+      { key: 'excerpt', label: '摘要', type: 'textarea' },
+      { key: 'date', label: '日期', type: 'text' },
+      { key: 'more', label: '详情文案', type: 'text' },
+    ],
+    defaults: {
+      label: '停站公告',
+      title: '因论坛维护成本日益上涨，本站即日起停站',
+      excerpt: '已发布的帖子登录账号后可正常浏览。感谢大家这些年在这里留下的每一句话。',
+      date: '2026-12-03',
+      more: '查看详情 ›',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="fm-card fm-notice" data-region="notice">' +
+        '<div class="fm-notice-side"><span class="fm-notice-label" data-edit="label">' + esc(p.label) + '</span>' +
+        '<span class="fm-notice-date" data-edit="date">' + esc(p.date) + '</span></div>' +
+        '<div class="fm-notice-main"><h3 data-edit="title">' + esc(p.title) + '</h3>' +
+        '<p data-edit="excerpt">' + nl2br(p.excerpt) + '</p>' +
+        '<span class="fm-more" data-edit="more">' + esc(p.more) + '</span></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 论坛分区 ---------- */
+  def({
+    type: 'forumBoards',
+    sections: ['forum'],
+    name: '论坛分区',
+    group: '论坛',
+    width: 600,
+    icon: ICON.feedTabs,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'board.' + i, label: x.name + '（进版块）' }; });
+    },
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      {
+        key: 'items', label: '版块', type: 'list',
+        itemDefaults: { name: '新版块', desc: '版块说明', today: '0' },
+        itemFields: [
+          { key: 'name', label: '名称', type: 'text' },
+          { key: 'desc', label: '说明', type: 'text' },
+          { key: 'today', label: '今日帖数', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      title: '论坛分区',
+      items: [
+        { name: '最新发帖', desc: '全站新帖按时间排列', today: '128' },
+        { name: '校园杂谈', desc: '校园日常与活动', today: '56' },
+        { name: '二手市场', desc: '闲置交换，校内面交', today: '32' },
+        { name: '恋爱树洞', desc: '匿名倾诉，理性发言', today: '88' },
+        { name: '打听求助', desc: '找人问事，互帮互助', today: '41' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="fm-card fm-boards">' +
+        '<div class="fm-card-title"><span data-edit="title">' + esc(p.title) + '</span><em>共 ' + items.length + ' 个版块</em></div>' +
+        '<div class="fm-board-grid">' + items.map(function (b, i) {
+          return '<div class="fm-board" data-region="board.' + i + '">' +
+            '<span class="fm-board-icon">' + esc(String(b.name || '版').slice(0, 1)) + '</span>' +
+            '<div class="fm-board-body"><b data-edit="items.' + i + '.name">' + esc(b.name) + '</b>' +
+            '<span data-edit="items.' + i + '.desc">' + esc(b.desc) + '</span></div>' +
+            '<span class="fm-board-today">今日 <b data-edit="items.' + i + '.today">' + esc(b.today) + '</b></span></div>';
+        }).join('') + '</div></section>'
+      );
+    },
+  });
+
+  /* ---------- 最新主题（首页右栏） ---------- */
+  def({
+    type: 'forumTopicLinks',
+    sections: ['forum'],
+    name: '最新主题',
+    group: '论坛',
+    width: 220,
+    icon: ICON.trending,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'topic.' + i, label: '主题 ' + (i + 1) + '（进帖子）' }; });
+    },
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      {
+        key: 'items', label: '主题', type: 'list',
+        itemDefaults: { title: '新主题', threadTitle: '新主题', tag: '新人贴', weight: '400', author: '匿名用户', time: '刚刚' },
+        itemFields: [
+          { key: 'title', label: '标题（列表）', type: 'text' },
+          { key: 'tag', label: '标签', type: 'select', options: [
+            { value: '', label: '无' },
+            { value: '新人贴', label: '新人贴' },
+            { value: '热门', label: '热门' },
+            { value: '恋爱', label: '恋爱' },
+            { value: '二手', label: '二手' },
+            { value: '打听', label: '打听' },
+          ] },
+          WEIGHT_FIELD,
+          { key: 'author', label: '作者', type: 'text' },
+          { key: 'time', label: '时间', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      title: '最新主题',
+      items: [
+        { title: '打群架时，你冲在第一个，你觉得喊什么口号最屌爆？', tag: '热门', weight: '400', author: '陈屿', time: '12-03 21:12' },
+        { title: '二手吉他转让，九成新，价格可聊', tag: '二手', weight: '400', author: '江野', time: '12-03 20:40' },
+        { title: '求助：高二（3）班那个戴眼镜的男生叫什么', tag: '打听', weight: '400', author: '匿名用户', time: '12-03 19:55' },
+        { title: '恋爱求助：要不要在毕业前告白', tag: '恋爱', weight: '700', author: '匿名用户', time: '12-03 18:20' },
+        { title: '新人报到，请多关照', tag: '新人贴', weight: '400', author: '小满', time: '12-03 17:02' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<aside class="fm-card fm-links"><div class="fm-card-title"><span data-edit="title">' + esc(p.title) + '</span><span class="fm-more">更多 ›</span></div>' +
+        '<div class="fm-link-list">' + items.map(function (t, i) {
+          return '<div class="fm-link-row" data-region="topic.' + i + '">' +
+            '<b data-edit="items.' + i + '.title"' + fmWeightStyle(t.weight) + '>' + esc(t.title) + '</b>' +
+            '<div class="fm-link-meta">' + fmTag(t.tag) + '<span data-edit="items.' + i + '.author">' + esc(t.author) + '</span>' +
+            '<em data-edit="items.' + i + '.time">' + esc(t.time) + '</em></div></div>';
+        }).join('') + '</div></aside>'
+      );
+    },
+  });
+
+  /* ---------- 面包屑 ---------- */
+  def({
+    type: 'forumCrumbs',
+    sections: ['forum'],
+    name: '面包屑',
+    group: '论坛',
+    width: 600,
+    icon: ICON.sideNav,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'crumb.' + i, label: x.text + '（跳转）' }; });
+    },
+    fields: [
+      {
+        key: 'items', label: '路径', type: 'list',
+        itemDefaults: { text: '新路径' },
+        itemFields: [{ key: 'text', label: '文字', type: 'text' }],
+      },
+    ],
+    defaults: { items: [{ text: '论坛首页' }, { text: '最新发帖' }] },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<div class="fm-crumbs">' + items.map(function (c, i) {
+          return '<span class="fm-crumb" data-region="crumb.' + i + '" data-edit="items.' + i + '.text">' + esc(c.text) + '</span>' +
+            (i < items.length - 1 ? '<em>›</em>' : '');
+        }).join('') + '</div>'
+      );
+    },
+  });
+
+  /* ---------- 最新发帖列表（工具栏 + 行 + 分页） ---------- */
+  def({
+    type: 'forumTopicList',
+    sections: ['forum'],
+    name: '最新发帖列表',
+    group: '论坛',
+    width: 600,
+    icon: ICON.post,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'topic.' + i, label: '帖子 ' + (i + 1) + '（进帖子页）' }; });
+    },
+    fields: [
+      { key: 'filterLabel', label: '筛选标签', type: 'text' },
+      { key: 'sortLatest', label: '最新排序文案', type: 'text' },
+      { key: 'sortHot', label: '热门排序文案', type: 'text' },
+      { key: 'pageCurrent', label: '当前页', type: 'text' },
+      { key: 'pageTotal', label: '总页数', type: 'text' },
+      {
+        key: 'items', label: '帖子', type: 'list',
+        itemDefaults: { title: '新帖子', weight: '400', tag: '新人贴', author: '匿名用户', replies: '0', views: '0', lastAuthor: '匿名用户', lastTime: '刚刚', pages: '' },
+        itemFields: [
+          { key: 'title', label: '标题', type: 'text' },
+          WEIGHT_FIELD,
+          { key: 'tag', label: '标签', type: 'select', options: [
+            { value: '新人贴', label: '新人贴' },
+            { value: '热门', label: '热门' },
+            { value: '恋爱', label: '恋爱' },
+            { value: '二手', label: '二手' },
+            { value: '打听', label: '打听' },
+          ] },
+          { key: 'author', label: '作者', type: 'text' },
+          { key: 'replies', label: '回复数', type: 'text' },
+          { key: 'views', label: '查看数', type: 'text' },
+          { key: 'lastAuthor', label: '最后发表人', type: 'text' },
+          { key: 'lastTime', label: '最后发表时间', type: 'text' },
+          { key: 'pages', label: '页码（如 2 3，可空）', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      filterLabel: '全部主题',
+      sortLatest: '最新发帖',
+      sortHot: '热门',
+      pageCurrent: '1',
+      pageTotal: '2',
+      items: [],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="fm-card fm-topic-list">' +
+        '<div class="fm-toolbar">' +
+        '<label class="fm-filter"><span>主题</span><select class="fm-filter-select" aria-label="全部主题">' +
+        '<option value="">' + esc(p.filterLabel || '全部主题') + '</option>' +
+        ['新人贴', '热门', '恋爱', '二手', '打听'].map(function (t) {
+          return '<option value="' + t + '">' + t + '</option>';
+        }).join('') + '</select></label>' +
+        '<div class="fm-sorts"><span class="fm-sort on" data-fm-sort="latest">' + esc(p.sortLatest || '最新发帖') + '</span>' +
+        '<span class="fm-sort" data-fm-sort="hot">' + esc(p.sortHot || '热门') + '</span></div>' +
+        '</div>' +
+        '<div class="fm-topic-head"><span>图标</span><span>标题</span><span>作者</span><span>回复/查看</span><span>最后发表</span></div>' +
+        '<div class="fm-topic-rows">' + items.map(function (t, i) {
+          const pages = String(t.pages || '').trim();
+          return '<div class="fm-topic" data-tag="' + esc(t.tag || '') + '" data-replies="' + Number(t.replies || 0) + '" data-order="' + i + '" data-region="topic.' + i + '">' +
+            '<span class="fm-topic-icon">' + esc(String(t.tag || '文').slice(0, 1)) + '</span>' +
+            '<span class="fm-topic-title"><b data-edit="items.' + i + '.title"' + fmWeightStyle(t.weight) + '>' + esc(t.title) + '</b>' +
+            (t.tag ? fmTag(t.tag) : '') + (pages ? '<em class="fm-topic-pages">' + esc(pages) + '</em>' : '') + '</span>' +
+            '<span class="fm-topic-author" data-edit="items.' + i + '.author">' + esc(t.author) + '</span>' +
+            '<span class="fm-topic-stats"><b data-edit="items.' + i + '.replies">' + esc(t.replies) + '</b><em>/</em><span data-edit="items.' + i + '.views">' + esc(t.views) + '</span></span>' +
+            '<span class="fm-topic-last"><b data-edit="items.' + i + '.lastAuthor">' + esc(t.lastAuthor) + '</b><em data-edit="items.' + i + '.lastTime">' + esc(t.lastTime) + '</em></span>' +
+            '</div>';
+        }).join('') +
+        '<div class="fm-topic-empty" hidden>没有符合条件的帖子</div>' +
+        '</div>' +
+        '<div class="fm-pager"><span class="fm-pager-info">' + esc(p.pageCurrent || '1') + ' / ' + esc(p.pageTotal || '1') + ' 页</span>' +
+        '<span class="fm-page">1</span><span class="fm-page">2</span><span class="fm-page next">下一页 ›</span></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 帖子标题 ---------- */
+  def({
+    type: 'forumThreadTitle',
+    sections: ['forum'],
+    name: '帖子标题',
+    group: '论坛',
+    width: 600,
+    icon: ICON.text,
+    regions: [],
+    fields: [
+      { key: 'title', label: '标题', type: 'textarea' },
+      WEIGHT_FIELD,
+      { key: 'meta', label: '作者/时间/查看', type: 'text' },
+    ],
+    defaults: {
+      title: '打群架时，你冲在第一个，你觉得喊什么口号最屌爆？',
+      weight: '700',
+      meta: '陈屿 发表于 2026-12-03 21:12 · 查看 5777',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<div class="fm-thread-title-wrap">' +
+        '<h1 class="fm-thread-title"' + fmWeightStyle(p.weight) + ' data-edit="title">' + esc(p.title) + '</h1>' +
+        '<div class="fm-thread-meta" data-edit="meta">' + esc(p.meta) + '</div>' +
+        '</div>'
+      );
+    },
+  });
+
+  /* ---------- 帖子工具条 ---------- */
+  def({
+    type: 'forumThreadBar',
+    sections: ['forum'],
+    name: '帖子工具条',
+    group: '论坛',
+    width: 600,
+    icon: ICON.feedTabs,
+    regions: [
+      { key: 'post', label: '发帖' },
+      { key: 'back', label: '返回列表' },
+      { key: 'next', label: '下一页' },
+    ],
+    fields: [
+      { key: 'postText', label: '发帖文案', type: 'text' },
+      { key: 'backText', label: '返回文案', type: 'text' },
+      { key: 'nextText', label: '下一页文案', type: 'text' },
+      { key: 'pageInfo', label: '页码信息', type: 'text' },
+    ],
+    defaults: { postText: '发帖', backText: '◀ 返回列表', nextText: '下一页 ▶', pageInfo: '1 / 2 页' },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<div class="fm-threadbar">' +
+        '<span class="fm-btn primary" data-region="post"><span data-edit="postText">' + esc(p.postText) + '</span></span>' +
+        '<span class="fm-threadbar-right"><span class="fm-btn ghost" data-region="back"><span data-edit="backText">' + esc(p.backText) + '</span></span>' +
+        '<span class="fm-pageinfo" data-edit="pageInfo">' + esc(p.pageInfo) + '</span>' +
+        '<span class="fm-btn ghost" data-region="next"><span data-edit="nextText">' + esc(p.nextText) + '</span></span></span>' +
+        '</div>'
+      );
+    },
+  });
+
+  /* ---------- 楼层 ---------- */
+  def({
+    type: 'forumFloor',
+    sections: ['forum'],
+    name: '楼层',
+    group: '论坛',
+    width: 600,
+    icon: ICON.profile,
+    regions: [
+      { key: 'avatar', label: '头像（进个人资料）' },
+      { key: 'reply', label: '回复' },
+      { key: 'quote', label: '引用' },
+    ],
+    fields: [
+      { key: 'no', label: '楼层号', type: 'text' },
+      { key: 'host', label: '楼主', type: 'checkbox' },
+      { key: 'avatar', label: '头像', type: 'image' },
+      { key: 'author', label: '昵称', type: 'text' },
+      { key: 'level', label: '等级', type: 'text' },
+      { key: 'time', label: '时间', type: 'text' },
+      { key: 'text', label: '正文', type: 'textarea' },
+      WEIGHT_FIELD,
+      { key: 'signature', label: '签名', type: 'text' },
+      { key: 'quote', label: '引用内容（可空）', type: 'textarea' },
+    ],
+    defaults: {
+      no: '1', host: true, avatar: AV.lin, author: '陈屿', level: 'Lv.5', time: '2026-12-03 21:12',
+      text: '打群架时，你冲在第一个，你觉的喊什么口号最屌爆。转',
+      weight: '400', signature: '什么，口号', quote: '',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<article class="fm-floor fm-card">' +
+        '<aside class="fm-floor-side"><img class="fm-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
+        '<b data-edit="author">' + esc(p.author) + '</b><span class="fm-level" data-edit="level">' + esc(p.level) + '</span>' +
+        (p.host ? '<span class="fm-host-badge">楼主</span>' : '') + '</aside>' +
+        '<div class="fm-floor-main">' +
+        '<div class="fm-floor-head"><span class="fm-floor-no"><em data-edit="no">' + esc(p.no) + '</em>楼</span>' +
+        '<span class="fm-floor-time" data-edit="time">' + esc(p.time) + '</span></div>' +
+        (p.quote ? '<div class="fm-floor-quote" data-edit="quote">' + nl2br(p.quote) + '</div>' : '') +
+        '<div class="fm-floor-text" data-edit="text"' + fmWeightStyle(p.weight) + '>' + nl2br(p.text) + '</div>' +
+        '<div class="fm-floor-sign" data-edit="signature">' + esc(p.signature) + '</div>' +
+        '<div class="fm-floor-actions"><span data-region="reply">回复</span><span data-region="quote">引用</span></div>' +
+        '</div></article>'
+      );
+    },
+  });
+
+  /* ---------- 回复框 ---------- */
+  def({
+    type: 'forumReplyBox',
+    sections: ['forum'],
+    name: '回复框',
+    group: '论坛',
+    width: 600,
+    icon: ICON.comments,
+    regions: [
+      { key: 'submit', label: '发表回复' },
+      { key: 'login', label: '登录' },
+    ],
+    fields: [
+      { key: 'placeholder', label: '输入区提示', type: 'text' },
+      { key: 'hint', label: '登录提示', type: 'text' },
+      { key: 'loginText', label: '登录文案', type: 'text' },
+      { key: 'submitText', label: '发表按钮', type: 'text' },
+    ],
+    defaults: {
+      placeholder: '您需要登录后才可以回帖',
+      hint: '您需要登录后才可以回帖',
+      loginText: '登录',
+      submitText: '发表回复',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="fm-card fm-reply">' +
+        '<div class="fm-reply-toolbar"><span><b>B</b></span><span><i>A</i></span><span>🖼</span><span>🔗</span><span>❝</span><span>&lt;&gt;</span><span>😊</span><span class="fm-adv">高级模式</span></div>' +
+        '<div class="fm-reply-input" data-edit="placeholder">' + esc(p.placeholder) + '</div>' +
+        '<div class="fm-reply-foot"><span class="fm-reply-hint"><span data-edit="hint">' + esc(p.hint) + '</span> ' +
+        '<b data-region="login" data-edit="loginText">' + esc(p.loginText) + '</b> | 立即注册</span>' +
+        '<span class="fm-reply-submit" data-region="submit"><span data-edit="submitText">' + esc(p.submitText) + '</span></span></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- 论坛侧栏 ---------- */
+  def({
+    type: 'forumSide',
+    sections: ['forum'],
+    name: '论坛侧栏',
+    group: '论坛',
+    width: 220,
+    icon: ICON.people,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return items.map(function (x, i) { return { key: 'related.' + i, label: '相关帖子 ' + (i + 1) }; });
+    },
+    fields: [
+      { key: 'modName', label: '版主昵称', type: 'text' },
+      { key: 'modNote', label: '版主说明', type: 'text' },
+      { key: 'relatedTitle', label: '相关帖子标题', type: 'text' },
+      {
+        key: 'items', label: '相关帖子', type: 'list',
+        itemDefaults: { title: '相关帖子' },
+        itemFields: [{ key: 'title', label: '标题', type: 'text' }],
+      },
+    ],
+    defaults: {
+      modName: '江野',
+      modNote: '版主 · 在线',
+      relatedTitle: '相关帖子',
+      items: [{ title: '二手吉他转让，九成新，价格可聊' }, { title: '恋爱求助：要不要在毕业前告白' }],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<aside class="fm-side">' +
+        '<div class="fm-card fm-side-card"><div class="fm-card-title">版主</div>' +
+        '<div class="fm-mod"><span class="fm-mod-avatar">江</span><b data-edit="modName">' + esc(p.modName) + '</b><em data-edit="modNote">' + esc(p.modNote) + '</em></div></div>' +
+        '<div class="fm-card fm-side-card"><div class="fm-card-title"><span data-edit="relatedTitle">' + esc(p.relatedTitle) + '</span></div>' +
+        '<div class="fm-link-list">' + items.map(function (t, i) {
+          return '<div class="fm-link-row slim" data-region="related.' + i + '"><b data-edit="items.' + i + '.title">' + esc(t.title) + '</b></div>';
+        }).join('') + '</div></div></aside>'
+      );
+    },
+  });
+
   /* ---------------- 渲染与工具 ---------------- */
   MD.COMPONENTS = registry;
   MD.GROUPS = [
@@ -1773,6 +2309,13 @@
         'biliHeader', 'biliSpaceBanner', 'biliSpaceTabs', 'biliPinnedVideo', 'biliVideoGrid',
         'biliCollectionBlock', 'biliSpaceSidebar', 'biliFeedFilter', 'biliDynamicCard', 'biliVideoInfo',
         'biliPlayer', 'biliVideoActions', 'biliDanmakuBar', 'biliCreatorTeam', 'biliComments', 'biliSideVideos',
+      ],
+    },
+    {
+      name: '论坛',
+      types: [
+        'forumHeader', 'forumNotice', 'forumBoards', 'forumTopicLinks', 'forumCrumbs',
+        'forumTopicList', 'forumThreadTitle', 'forumThreadBar', 'forumFloor', 'forumReplyBox', 'forumSide',
       ],
     },
     { name: '通用', types: ['text', 'image', 'button'] },

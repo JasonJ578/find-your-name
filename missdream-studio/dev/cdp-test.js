@@ -114,6 +114,23 @@ async function getTarget() {
     })()`);
   }
 
+  async function pvEval(code) {
+    return evalJS(`(function(){
+      var d = document.getElementById('pvFrame').contentDocument;
+      ${code}
+    })()`);
+  }
+
+  async function setInspectorSelect(sel, value) {
+    return evalJS(`(function(){
+      var el = document.querySelector(${JSON.stringify(sel)});
+      if (!el) return false;
+      el.value = ${JSON.stringify(String(value))};
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+  }
+
   async function setRichHTML(html) {
     await evalJS(`(function(){
       var a = document.getElementById('rtArea');
@@ -171,7 +188,7 @@ async function getTarget() {
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
   check('9 个页面标签（3 主 + 6 详情）', tabs === 9, 'tabs=' + tabs);
   const pages = await evalJS("MD.Store.get().pages.length");
-  check('工程共 14 页（微界 9 + 噼哩 4 + 官网 1）', pages === 14, 'pages=' + pages);
+  check('工程共 19 页（微界 9 + 噼哩 4 + 论坛 5 + 官网 1）', pages === 19, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
   check('首页 9 个组件', /9 个组件/.test(status0), status0);
   const bootErr = await evalJS("window.__bootErrors ? window.__bootErrors.join(' | ') : ''");
@@ -1157,6 +1174,156 @@ async function getTarget() {
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
+  /* ---------- 论坛分区：页面 / 组件 / 登录门禁 / 筛选 / 字重 ---------- */
+  await evalJS("document.querySelector('[data-section=\"forum\"]').click(); true");
+  await sleep(900);
+  const fInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var pages = s.pages.filter(function(p){return p.section==='forum';});
+    return {
+      tabs: document.querySelectorAll('[data-tab]').length,
+      ids: pages.map(function(p){return p.id;}),
+      total: s.pages.length
+    };
+  })()`);
+  check('论坛分区含 5 个默认页', fInfo.tabs === 5 && fInfo.ids.join(',') === 'f_home,f_latest,f_thread_a,f_thread_b,f_notice', JSON.stringify(fInfo));
+
+  const fPal = await evalJS(`(function(){
+    var keys = Array.prototype.map.call(document.querySelectorAll('[data-pal]'), function(e){return e.getAttribute('data-pal');});
+    return {
+      total: keys.length,
+      header: keys.indexOf('forumHeader') >= 0,
+      floor: keys.indexOf('forumFloor') >= 0,
+      list: keys.indexOf('forumTopicList') >= 0,
+      reply: keys.indexOf('forumReplyBox') >= 0
+    };
+  })()`);
+  check('论坛 11 个专属组件进入组件库', fPal.header && fPal.floor && fPal.list && fPal.reply && fPal.total >= 11, JSON.stringify(fPal));
+
+  const fHome = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='f_home';});
+    var h = p.nodes.find(function(n){return n.type==='forumHeader';});
+    return {
+      nodes: p.nodes.length,
+      account: h.props.account,
+      password: h.props.password,
+      login: h.regionActions.login && h.regionActions.login[0].type,
+      notice: p.nodes.some(function(n){return n.type==='forumNotice';})
+    };
+  })()`);
+  check('论坛首页 5 个组件、账号密码已配置', fHome.nodes === 5 && fHome.account === '20160529' && fHome.password === 'moyan0529' && fHome.login === 'forumlogin' && fHome.notice, JSON.stringify(fHome));
+
+  await evalJS("document.querySelector('[data-tab=\"f_home\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1500);
+  check('论坛未登录显示门禁', await pvHas('#md-forum-gate'));
+  const gateState = await pvEval("return { title: d.title, hidden: d.querySelectorAll('.md-node[hidden]').length };");
+  check('论坛未登录时帖子被隐藏', gateState.title === '论坛首页' && gateState.hidden >= 4, JSON.stringify(gateState));
+
+  await pvEval("d.querySelector('.fm-user').value='bad'; d.querySelector('.fm-pass').value='bad'; d.querySelector('.fm-header [data-region=\"login\"]').click(); return true;");
+  await sleep(450);
+  const badToast = await pvEval("var ts=d.querySelectorAll('.md-toast'); return ts.length ? ts[ts.length-1].textContent : '';");
+  const stillGate = await pvHas('#md-forum-gate');
+  check('错误账号密码提示且保持锁定', badToast.indexOf('不正确') >= 0 && stillGate, badToast);
+
+  await pvEval("d.querySelector('.fm-user').value='20160529'; d.querySelector('.fm-pass').value='moyan0529'; d.querySelector('.fm-header [data-region=\"login\"]').click(); return true;");
+  await sleep(900);
+  const unlocked = await pvEval("return { gate: !!d.getElementById('md-forum-gate'), hidden: d.querySelectorAll('.md-node[hidden]').length };");
+  check('正确登录后解锁论坛', !unlocked.gate && unlocked.hidden === 0, JSON.stringify(unlocked));
+
+  await pvClick('[data-region="board.0"]');
+  await sleep(800);
+  check('论坛分区「最新发帖」进入列表页', (await pvTitle()) === '最新发帖');
+
+  const filterTwo = await pvEval("var s=d.querySelector('.fm-filter-select'); s.value='二手'; s.dispatchEvent(new Event('change',{bubbles:true})); return Array.prototype.filter.call(d.querySelectorAll('.fm-topic'), function(r){return getComputedStyle(r).display !== 'none';}).length;");
+  check('全部主题筛选：二手 2 条', filterTwo === 2, 'visible=' + filterTwo);
+
+  const hotSort = await pvEval("d.querySelector('[data-fm-sort=\"hot\"]').click(); var rows=Array.prototype.filter.call(d.querySelectorAll('.fm-topic'), function(r){return getComputedStyle(r).display !== 'none';}); return { title: rows[0].querySelector('.fm-topic-title b').textContent, replies: rows[0].getAttribute('data-replies') };");
+  check('热门排序按回复数重排', hotSort.replies === '8', JSON.stringify(hotSort));
+
+  const allHot = await pvEval("var s=d.querySelector('.fm-filter-select'); s.value=''; s.dispatchEvent(new Event('change',{bubbles:true})); d.querySelector('[data-fm-sort=\"hot\"]').click(); var rows=Array.prototype.slice.call(d.querySelectorAll('.fm-topic')); var vis=Array.prototype.filter.call(rows, function(r){return getComputedStyle(r).display !== 'none';}); return { first: vis[0].getAttribute('data-replies'), visible: vis.length };");
+  check('清空筛选后热门第一为 33 回复', allHot.first === '33' && allHot.visible === 10, JSON.stringify(allHot));
+
+  await pvClick('[data-region="topic.0"]');
+  await sleep(800);
+  check('点帖子标题进入帖子页', (await pvTitle()) === '帖子 · 打群架口号');
+  const fThread = await pvEval("return { floors: d.querySelectorAll('.fm-floor').length, host: d.querySelector('.fm-host-badge') ? d.querySelector('.fm-host-badge').textContent : '', title: d.querySelector('.fm-thread-title').textContent };");
+  check('帖子页 3 层、1 楼为楼主', fThread.floors === 3 && fThread.host === '楼主' && fThread.title.indexOf('打群架') >= 0, JSON.stringify(fThread));
+
+  await pvClick('[data-region="back"]');
+  await sleep(700);
+  check('帖子页返回列表', (await pvTitle()) === '最新发帖');
+
+  await pvClick('[data-region="topic.9"]');
+  await sleep(800);
+  const noticeInfo = await pvEval("return { title: d.title, text: d.querySelector('.fm-floor-text').textContent };");
+  check('停站公告页与公告正文', noticeInfo.title === '停站公告' && noticeInfo.text.indexOf('维护成本') >= 0 && noticeInfo.text.indexOf('可正常浏览') >= 0, JSON.stringify(noticeInfo).slice(0, 120));
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  /* 标题 / 正文字重 */
+  await evalJS("document.querySelector('[data-tab=\"f_latest\"]').click(); true");
+  await sleep(700);
+  await selectCanvasEl('.fm-topic');
+  await sleep(500);
+  await setInspectorSelect('#inspector [data-path="items.0.weight"]', '700');
+  await sleep(700);
+  const titleWeight = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='f_latest';});
+    var n = p.nodes.find(function(x){return x.type==='forumTopicList';});
+    var b = document.getElementById('stage').__md.root.querySelector('.fm-topic-title b');
+    return { prop: n.props.items[0].weight, fw: b ? getComputedStyle(b).fontWeight : '' };
+  })()`);
+  check('最新发帖标题字重可改', titleWeight.prop === '700' && titleWeight.fw === '700', JSON.stringify(titleWeight));
+
+  await evalJS("document.querySelector('[data-tab=\"f_home\"]').click(); true");
+  await sleep(700);
+  await selectCanvasEl('.fm-link-row');
+  await sleep(500);
+  await setInspectorSelect('#inspector [data-path="items.0.weight"]', '700');
+  await sleep(700);
+  const homeWeight = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='f_home';});
+    var n = p.nodes.find(function(x){return x.type==='forumTopicLinks';});
+    var b = document.getElementById('stage').__md.root.querySelector('.fm-link-row b');
+    return { prop: n.props.items[0].weight, fw: b ? getComputedStyle(b).fontWeight : '' };
+  })()`);
+  check('主页帖子标题字重可改', homeWeight.prop === '700' && homeWeight.fw === '700', JSON.stringify(homeWeight));
+
+  await evalJS("document.querySelector('[data-tab=\"f_thread_a\"]').click(); true");
+  await sleep(700);
+  await selectCanvasEl('.fm-floor');
+  await sleep(500);
+  await setInspectorSelect('#inspector [data-path="weight"]', '700');
+  await sleep(700);
+  const bodyWeight = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='f_thread_a';});
+    var n = p.nodes.find(function(x){return x.type==='forumFloor';});
+    var t = document.getElementById('stage').__md.root.querySelector('.fm-floor-text');
+    return { prop: n.props.weight, fw: t ? getComputedStyle(t).fontWeight : '' };
+  })()`);
+  check('帖子页正文字重可改', bodyWeight.prop === '700' && bodyWeight.fw === '700', JSON.stringify(bodyWeight));
+
+  const fSeed = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), activeSection: 'weijie', activePage: 'p1', demoSeed: 2,
+      pages: [{ id: 'p1', section: 'weijie', name: '首页', nodes: [] }] };
+    var n = MD.Store.seedForumPages(fake);
+    var again = MD.Store.seedForumPages(fake);
+    return { added: n, again: again, pages: fake.pages.length, home: fake.pages.some(function(p){return p.id==='f_home';}), notice: fake.pages.some(function(p){return p.id==='f_notice';}) };
+  })()`);
+  check('旧工程自动补齐论坛页且只补一次', fSeed.added === 5 && fSeed.again === 0 && fSeed.home && fSeed.notice, JSON.stringify(fSeed));
+
+  const fExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'f_home')");
+  check('导出含论坛页、门禁与筛选控件', fExport.indexOf('f_latest') >= 0 && fExport.indexOf('forumlogin') >= 0 && fExport.indexOf('"forum"') >= 0 && fExport.indexOf('fm-filter-select') >= 0);
+  check('导出含论坛样式', fExport.indexOf('.fm-header{') >= 0 && fExport.indexOf('.md-forum-gate{') >= 0);
+  const fPath = path.join(__dirname, 'st-forum.html');
+  fs.writeFileSync(fPath, fExport);
+
   const bExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'b_space')");
   const bPath = path.join(__dirname, 'st-bili.html');
   fs.writeFileSync(bPath, bExport);
@@ -1170,6 +1337,17 @@ async function getTarget() {
   await sleep(900);
   check('导出中跨分区到官网', (await evalJS("document.title")) === '南城大学官网', await evalJS("document.title"));
   try { fs.unlinkSync(bPath); } catch (e) {}
+
+  /* ---------- 论坛独立导出：门禁 / 登录 ---------- */
+  await send('Page.navigate', { url: pathToFileURL(fPath).href });
+  await sleep(1600);
+  await evalJS("try{sessionStorage.removeItem('mdforum');}catch(e){}; location.reload(); true");
+  await sleep(1600);
+  check('导出文件未登录显示门禁', await evalJS("!!document.getElementById('md-forum-gate')"));
+  await evalJS("(function(){var u=document.querySelector('.fm-user');var p=document.querySelector('.fm-pass');u.value='20160529';p.value='moyan0529';document.querySelector('.fm-header [data-region=\"login\"]').click();return true;})()");
+  await sleep(900);
+  check('导出文件登录后解锁', await evalJS("!document.getElementById('md-forum-gate') && document.querySelectorAll('.md-node[hidden]').length === 0"));
+  try { fs.unlinkSync(fPath); } catch (e) {}
 
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);

@@ -1779,6 +1779,7 @@
       '<option value="setVar">设置变量</option>' +
       '<option value="search">打开搜索</option>' +
       '<option value="dynsearch">搜索动态</option>' +
+      '<option value="forumlogin">登录校验（论坛）</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -1811,6 +1812,8 @@
                 '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
                 pageOptionsHTML(a.page) +
                 '</select><span class="act-hint">命中后只显示相关动态</span>';
+            } else if (a.type === 'forumlogin') {
+              params = '<span class="act-hint">校验论坛顶栏的账号密码，成功后解锁论坛</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -2008,6 +2011,7 @@
       });
       return { type: 'dynsearch', page: dyn ? dyn.id : (state().pages[0] || {}).id };
     }
+    if (type === 'forumlogin') return { type: 'forumlogin' };
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };

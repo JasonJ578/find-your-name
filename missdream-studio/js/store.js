@@ -755,7 +755,283 @@
       return [space, dynamic, video, collection, school];
     }
 
-    const pages = microPages.concat(biliPages());
+    /* ---------- 论坛分区示例页 ---------- */
+    function forumPages() {
+      const AVF = {
+        chen: MD.avatar('陈', '#d3f9d8', '#69db7c'),
+        jiang: MD.avatar('江', '#d0ebff', '#74c0fc'),
+        man: MD.avatar('满', '#fff3bf', '#ffd43b'),
+        anon: MD.avatar('匿', '#e5dbff', '#b197fc'),
+        admin: MD.avatar('务', '#ffe3e3', '#ff8787'),
+      };
+      const headerActions = {
+        logo: [{ type: 'goto', page: 'f_home' }],
+        login: [{ type: 'forumlogin' }],
+        register: [{ type: 'toast', text: '示例：注册入口' }],
+      };
+      function fHeader() {
+        return makeNode('forumHeader', 0, 0, 1000, { account: '20160529', password: 'moyan0529' }, [], {
+          regionActions: headerActions,
+        });
+      }
+      const threadLinks = {
+        a: { type: 'goto', page: 'f_thread_a' },
+        b: { type: 'goto', page: 'f_thread_b' },
+        notice: { type: 'goto', page: 'f_notice' },
+      };
+      function fSide(school) {
+        return makeNode('forumSide', 760, 80, 220, { modName: '江野', modNote: '版主 · 在线' }, [], {
+          regionActions: {
+            'related.0': [{ type: 'goto', page: 'f_thread_b' }],
+            'related.1': [{ type: 'goto', page: 'f_thread_b' }],
+          },
+        });
+      }
+
+      const home = {
+        id: 'f_home',
+        section: 'forum',
+        name: '论坛首页',
+        url: 'forum/index.html',
+        background: '#eef2f0',
+        nodes: [],
+      };
+      home.nodes.push(fHeader());
+      home.nodes.push(
+        makeNode('forumNotice', 140, 90, 600, {}, [], {
+          regionActions: { notice: [{ type: 'goto', page: 'f_notice' }] },
+        })
+      );
+      home.nodes.push(
+        makeNode('forumBoards', 140, 430, 600, {}, [], {
+          regionActions: {
+            'board.0': [{ type: 'goto', page: 'f_latest' }],
+            'board.1': [{ type: 'toast', text: '示例：校园杂谈' }],
+            'board.2': [{ type: 'toast', text: '示例：二手市场' }],
+            'board.3': [{ type: 'toast', text: '示例：恋爱树洞' }],
+            'board.4': [{ type: 'toast', text: '示例：打听求助' }],
+          },
+        })
+      );
+      home.nodes.push(
+        makeNode('forumTopicLinks', 760, 90, 220, {}, [], {
+          regionActions: {
+            'topic.0': [{ type: 'goto', page: 'f_thread_a' }],
+            'topic.1': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.2': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.3': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.4': [{ type: 'goto', page: 'f_thread_a' }],
+          },
+        })
+      );
+      home.nodes.push(fSide());
+
+      const latest = {
+        id: 'f_latest',
+        section: 'forum',
+        name: '最新发帖',
+        url: 'forum/latest.html',
+        background: '#eef2f0',
+        nodes: [],
+      };
+      latest.nodes.push(fHeader());
+      latest.nodes.push(
+        makeNode('forumCrumbs', 140, 90, 600, {
+          items: [{ text: '论坛首页' }, { text: '最新发帖' }],
+        }, [], {
+          regionActions: { 'crumb.0': [{ type: 'goto', page: 'f_home' }] },
+        })
+      );
+      latest.nodes.push(
+        makeNode('forumTopicList', 140, 140, 600, {
+          filterLabel: '全部主题',
+          sortLatest: '最新发帖',
+          sortHot: '热门',
+          pageCurrent: '1',
+          pageTotal: '2',
+          items: [
+            { title: '打群架时，你冲在第一个，你觉得喊什么口号最屌爆？', weight: '400', tag: '热门', author: '陈屿', replies: '19', views: '5777', lastAuthor: '匿名用户', lastTime: '12-03 21:40', pages: '2 3' },
+            { title: '二手吉他转让，九成新，价格可聊', weight: '400', tag: '二手', author: '江野', replies: '8', views: '1200', lastAuthor: '小满', lastTime: '12-03 21:12', pages: '' },
+            { title: '有没有人觉得食堂二楼的糖醋排骨变味了', weight: '400', tag: '新人贴', author: '小满', replies: '12', views: '860', lastAuthor: '匿名用户', lastTime: '12-03 20:58', pages: '' },
+            { title: '求助：高二（3）班那个戴眼镜的男生叫什么', weight: '400', tag: '打听', author: '匿名用户', replies: '5', views: '430', lastAuthor: '小满', lastTime: '12-03 20:33', pages: '' },
+            { title: '关于晚自习后操场的那件事，我想说几句', weight: '700', tag: '热门', author: '匿名用户', replies: '33', views: '2100', lastAuthor: '江野', lastTime: '12-03 20:10', pages: '2 3 4' },
+            { title: '恋爱求助：要不要在毕业前告白', weight: '400', tag: '恋爱', author: '匿名用户', replies: '21', views: '1500', lastAuthor: '陈屿', lastTime: '12-03 19:47', pages: '2' },
+            { title: '出闲置：高三复习资料一整套，半送半卖', weight: '400', tag: '二手', author: '小满', replies: '6', views: '300', lastAuthor: '匿名用户', lastTime: '12-03 19:22', pages: '' },
+            { title: '新人报到，请多关照', weight: '400', tag: '新人贴', author: '阿遥', replies: '3', views: '120', lastAuthor: '江野', lastTime: '12-03 18:55', pages: '' },
+            { title: '打听：学校门口那家奶茶店搬哪去了', weight: '400', tag: '打听', author: '阿遥', replies: '4', views: '260', lastAuthor: '匿名用户', lastTime: '12-03 18:30', pages: '' },
+            { title: '停站公告：已发布的帖子仍可登录浏览', weight: '700', tag: '热门', author: '站务管理员', replies: '15', views: '980', lastAuthor: '站务管理员', lastTime: '12-03 17:00', pages: '' },
+          ],
+        }, [], {
+          regionActions: {
+            'topic.0': [{ type: 'goto', page: 'f_thread_a' }],
+            'topic.1': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.2': [{ type: 'goto', page: 'f_thread_a' }],
+            'topic.3': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.4': [{ type: 'goto', page: 'f_thread_a' }],
+            'topic.5': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.6': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.7': [{ type: 'goto', page: 'f_thread_a' }],
+            'topic.8': [{ type: 'goto', page: 'f_thread_b' }],
+            'topic.9': [{ type: 'goto', page: 'f_notice' }],
+          },
+        })
+      );
+      latest.nodes.push(fSide());
+
+      function threadPage(id, name, url, title, weight, meta, floors, side) {
+        const page = { id: id, section: 'forum', name: name, url: url, background: '#eef2f0', nodes: [] };
+        page.nodes.push(fHeader());
+        page.nodes.push(
+          makeNode('forumCrumbs', 140, 90, 600, {
+            items: [{ text: '论坛首页' }, { text: '最新发帖' }, { text: name }],
+          }, [], {
+            regionActions: {
+              'crumb.0': [{ type: 'goto', page: 'f_home' }],
+              'crumb.1': [{ type: 'goto', page: 'f_latest' }],
+            },
+          })
+        );
+        page.nodes.push(makeNode('forumThreadTitle', 140, 130, 600, { title: title, weight: weight, meta: meta }));
+        page.nodes.push(
+          makeNode('forumThreadBar', 140, 230, 600, {}, [], {
+            regionActions: {
+              post: [{ type: 'toast', text: '示例：发帖入口' }],
+              back: [{ type: 'goto', page: 'f_latest' }],
+              next: [{ type: 'toast', text: '已经是最后一页' }],
+            },
+          })
+        );
+        floors.forEach(function (f, i) {
+          page.nodes.push(
+            makeNode('forumFloor', 140, 300 + i * 260, 600, f, [], {
+              regionActions: {
+                avatar: [{ type: 'toast', text: '示例：查看个人资料' }],
+                reply: [{ type: 'toast', text: '示例：引用该楼回复' }],
+                quote: [{ type: 'toast', text: '示例：已引用该楼' }],
+              },
+            })
+          );
+        });
+        page.nodes.push(
+          makeNode('forumReplyBox', 140, 300 + floors.length * 260, 600, {}, [], {
+            regionActions: {
+              submit: [{ type: 'toast', text: '示例：已发表回复' }],
+              login: [{ type: 'toast', text: '示例：登录后可回帖' }],
+            },
+          })
+        );
+        page.nodes.push(side);
+        return page;
+      }
+
+      const threadA = threadPage(
+        'f_thread_a', '帖子 · 打群架口号', 'forum/thread-a.html',
+        '打群架时，你冲在第一个，你觉得喊什么口号最屌爆？', '700',
+        '陈屿 发表于 2026-12-03 21:12 · 查看 5777',
+        [
+          { no: '1', host: true, avatar: AVF.chen, author: '陈屿', level: 'Lv.5', time: '2026-12-03 21:12', text: '打群架时，你冲在第一个，你觉的喊什么口号最屌爆。转', weight: '400', signature: '什么，口号', quote: '' },
+          { no: '2', host: false, avatar: AVF.jiang, author: '江野', level: 'Lv.4', time: '2026-12-03 21:18', text: '扎西德勒。', weight: '400', signature: '二手吉他，价格好说', quote: '' },
+          { no: '3', host: false, avatar: AVF.anon, author: '匿名用户', level: 'Lv.2', time: '2026-12-03 21:24', text: '楼上笑死我了，这口号是去打架还是去旅游。', weight: '400', signature: '匿名上网，理性发言', quote: '' },
+        ],
+        fSide()
+      );
+
+      const threadB = threadPage(
+        'f_thread_b', '帖子 · 二手吉他', 'forum/thread-b.html',
+        '二手吉他转让，九成新，价格可聊', '400',
+        '江野 发表于 2026-12-03 20:40 · 查看 1200',
+        [
+          { no: '1', host: true, avatar: AVF.jiang, author: '江野', level: 'Lv.4', time: '2026-12-03 20:40', text: '出一把雅马哈 F310，九成新，琴颈没变形，送琴包和变调夹。\n价格 480，校内面交，可小刀。', weight: '400', signature: '二手吉他，价格好说', quote: '' },
+          { no: '2', host: false, avatar: AVF.man, author: '小满', level: 'Lv.3', time: '2026-12-03 20:52', text: '能便宜点吗，400 我今晚就要。', weight: '400', signature: '爱吃食堂二楼', quote: '' },
+          { no: '3', host: true, avatar: AVF.jiang, author: '江野', level: 'Lv.4', time: '2026-12-03 21:01', text: '400 可以，明天中午食堂门口见。', weight: '400', signature: '二手吉他，价格好说', quote: '小满：能便宜点吗，400 我今晚就要。' },
+        ],
+        fSide()
+      );
+
+      const notice = {
+        id: 'f_notice',
+        section: 'forum',
+        name: '停站公告',
+        url: 'forum/notice.html',
+        background: '#eef2f0',
+        nodes: [],
+      };
+      notice.nodes.push(fHeader());
+      notice.nodes.push(
+        makeNode('forumCrumbs', 140, 90, 600, {
+          items: [{ text: '论坛首页' }, { text: '停站公告' }],
+        }, [], {
+          regionActions: { 'crumb.0': [{ type: 'goto', page: 'f_home' }] },
+        })
+      );
+      notice.nodes.push(
+        makeNode('forumThreadTitle', 140, 130, 600, {
+          title: '因论坛维护成本日益上涨，本站即日起停站',
+          weight: '700',
+          meta: '站务管理员 发表于 2026-12-03 17:00 · 置顶',
+        })
+      );
+      notice.nodes.push(
+        makeNode('forumThreadBar', 140, 230, 600, {}, [], {
+          regionActions: {
+            post: [{ type: 'toast', text: '示例：发帖入口' }],
+            back: [{ type: 'goto', page: 'f_latest' }],
+            next: [{ type: 'toast', text: '已经是最后一页' }],
+          },
+        })
+      );
+      notice.nodes.push(
+        makeNode('forumFloor', 140, 300, 600, {
+          no: '1', host: true, avatar: AVF.admin, author: '站务管理员', level: '站务', time: '2026-12-03 17:00',
+          text: '因论坛维护成本日益上涨，本站即日起停站，已发布的帖子登录账号后可正常浏览。\n\n感谢大家这些年在这里留下的每一句话。',
+          weight: '400', signature: '东方中学论坛站务组', quote: '',
+        }, [], {
+          regionActions: {
+            avatar: [{ type: 'toast', text: '示例：查看站务资料' }],
+            reply: [{ type: 'toast', text: '示例：回复公告' }],
+            quote: [{ type: 'toast', text: '示例：引用公告' }],
+          },
+        })
+      );
+      notice.nodes.push(
+        makeNode('forumFloor', 140, 560, 600, {
+          no: '2', host: false, avatar: AVF.anon, author: '匿名用户', level: 'Lv.2', time: '2026-12-03 17:12',
+          text: '所以以后还能登录看旧帖吗？', weight: '400', signature: '匿名上网，理性发言', quote: '',
+        }, [], {
+          regionActions: {
+            avatar: [{ type: 'toast', text: '示例：查看个人资料' }],
+            reply: [{ type: 'toast', text: '示例：回复该楼' }],
+            quote: [{ type: 'toast', text: '示例：已引用该楼' }],
+          },
+        })
+      );
+      notice.nodes.push(
+        makeNode('forumFloor', 140, 820, 600, {
+          no: '3', host: true, avatar: AVF.admin, author: '站务管理员', level: '站务', time: '2026-12-03 17:15',
+          text: '可以，登录后旧帖都能正常浏览。停站后不再接受新注册。',
+          weight: '400', signature: '东方中学论坛站务组', quote: '匿名用户：所以以后还能登录看旧帖吗？',
+        }, [], {
+          regionActions: {
+            avatar: [{ type: 'toast', text: '示例：查看站务资料' }],
+            reply: [{ type: 'toast', text: '示例：回复该楼' }],
+            quote: [{ type: 'toast', text: '示例：已引用该楼' }],
+          },
+        })
+      );
+      notice.nodes.push(
+        makeNode('forumReplyBox', 140, 1080, 600, {}, [], {
+          regionActions: {
+            submit: [{ type: 'toast', text: '示例：已发表回复' }],
+            login: [{ type: 'toast', text: '示例：登录后可回帖' }],
+          },
+        })
+      );
+      notice.nodes.push(fSide());
+
+      return [home, latest, threadA, threadB, notice];
+    }
+
+    const pages = microPages.concat(biliPages()).concat(forumPages());
 
     return {
       version: 4,
@@ -764,6 +1040,7 @@
       sections: defaultSections(),
       activeSection: 'weijie',
       demoSeed: 2,
+      forumSeed: 1,
       pages: pages,
       activePage: 'p1',
       searchKeywords: [
@@ -867,6 +1144,33 @@
     return added;
   }
 
+  const FORUM_PAGE_IDS = ['f_home', 'f_latest', 'f_thread_a', 'f_thread_b', 'f_notice'];
+
+  /* 旧工程里没有论坛示例页时补齐（幂等，只补一次；不动已有页面）。 */
+  function seedForumPages(s) {
+    if (s.forumSeed) return 0;
+    const need = FORUM_PAGE_IDS.filter(function (id) {
+      return !(s.pages || []).some(function (p) { return p.id === id; });
+    });
+    if (!need.length) {
+      s.forumSeed = 1;
+      return 0;
+    }
+    const def = defaultProject();
+    let added = 0;
+    def.pages.forEach(function (p) {
+      if (need.indexOf(p.id) < 0) return;
+      s.pages.push(JSON.parse(JSON.stringify(p)));
+      added++;
+    });
+    s.forumSeed = 1;
+    if (added && !s.pages.some(function (p) { return p.id === s.activePage; })) {
+      const first = s.pages.find(function (p) { return p.section === s.activeSection; }) || s.pages[0];
+      s.activePage = first ? first.id : '';
+    }
+    return added;
+  }
+
   function load() {
     let raw = null;
     try {
@@ -892,8 +1196,9 @@
           state = migrate(s);
           const cleaned = cleanPlaceholderText(state);
           const seeded = seedDemoPages(state);
+          const forumSeeded = seedForumPages(state);
           const upgraded = upgradeBiliFeatures(state);
-          if (cleaned || seeded || upgraded) {
+          if (cleaned || seeded || forumSeeded || upgraded) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -962,6 +1267,7 @@
     migrate: migrate,
     cleanPlaceholderText: cleanPlaceholderText,
     seedDemoPages: seedDemoPages,
+    seedForumPages: seedForumPages,
     upgradeBiliFeatures: upgradeBiliFeatures,
     saveSoon: saveSoon,
     saveNow: saveNow,
