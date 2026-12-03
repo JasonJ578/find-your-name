@@ -83,9 +83,27 @@
     return root.innerHTML;
   }
 
+  function richTextHTML(content, fmt) {
+    if (fmt === 'html' && content) return sanitizeRichHTML(content);
+    return nl2br(content);
+  }
+
   function postContentHTML(p) {
-    if (p && p.contentFormat === 'html' && p.content) return sanitizeRichHTML(p.content);
-    return nl2br(p ? p.content : '');
+    return richTextHTML(p ? p.content : '', p ? p.contentFormat : 'text');
+  }
+
+  /* 把富文本/纯文本统一转成可搜索的纯文字（动态搜索用）。 */
+  function plainText(value) {
+    const src = String(value == null ? '' : value);
+    if (!src) return '';
+    if (src.indexOf('<') < 0) return src;
+    try {
+      const doc = new DOMParser().parseFromString('<div id="md-plain-root">' + sanitizeRichHTML(src) + '</div>', 'text/html');
+      const root = doc.getElementById('md-plain-root');
+      return root ? root.textContent || '' : '';
+    } catch (_) {
+      return src.replace(/<[^>]*>/g, '');
+    }
   }
 
   function svgURI(svg) {
@@ -267,10 +285,10 @@
     { key: 'avatar', label: '头像', type: 'image' },
     { key: 'name', label: '昵称', type: 'text' },
     { key: 'time', label: '时间', type: 'text' },
-    { key: 'content', label: '内容', type: 'textarea' },
+    { key: 'content', label: '内容', type: 'textarea', rich: true },
     { key: 'likes', label: '赞', type: 'text' },
   ];
-  const POST_ITEM_DEFAULT = { avatar: AV.anon, name: '新用户', time: '刚刚', content: '写点什么……', likes: '0' };
+  const POST_ITEM_DEFAULT = { avatar: AV.anon, name: '新用户', time: '刚刚', content: '写点什么……', contentFormat: 'text', likes: '0' };
 
   function postRows(items, base, mode) {
     return (Array.isArray(items) ? items : [])
@@ -282,7 +300,7 @@
           '<div class="wj-c-body">' +
           '<div class="wj-c-head"><span class="wj-c-name" data-edit="' + k + '.name">' + esc(c.name) + '</span>' +
           '<span class="wj-c-time" data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
-          '<div class="wj-c-text" data-edit="' + k + '.content">' + nl2br(c.content) + '</div>' +
+          '<div class="wj-c-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
           '<div class="wj-c-foot">' + (mode === 'repost' ? '转发 · 赞 ' : '回复 · 赞 ') +
           '<b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div>' +
           '</div></div>'
@@ -944,7 +962,7 @@
           '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" alt="">' +
           '<div class="bl-row-body"><div class="bl-row-head"><b data-edit="' + k + '.name">' + esc(c.name) + '</b>' +
           '<span data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
-          '<div class="bl-row-text" data-edit="' + k + '.content">' + nl2br(c.content) + '</div>' +
+          '<div class="bl-row-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
           '<div class="bl-row-foot">赞 <b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div></div></div>'
         );
       })
@@ -959,6 +977,22 @@
       blRows(list, kind === 'repost' ? 'repostList' : 'commentList') +
       '</section>'
     );
+  }
+
+  /* 楼中楼：新数据是数组；旧数据是「昵称：内容」的文本行，这里统一解析。 */
+  function replyList(value) {
+    if (Array.isArray(value)) return value;
+    return String(value == null ? '' : value)
+      .split('\n')
+      .filter(Boolean)
+      .map(function (line) {
+        const parts = String(line).split('：');
+        return { name: parts[0] || '', content: parts.slice(1).join('：'), contentFormat: 'text' };
+      });
+  }
+
+  function replyCountOf(c) {
+    return replyList(c.replies).length || Number(c.replyCount || 0);
   }
 
   /* ---------- 噼哩顶栏 ---------- */
@@ -1090,6 +1124,7 @@
       { key: 'tab.videos', label: '投稿' },
       { key: 'tab.collections', label: '合集和系列' },
       { key: 'tab.favorites', label: '收藏' },
+      { key: 'search', label: '搜索框（搜本账号动态）' },
     ],
     fields: [
       { key: 'active', label: '当前高亮', type: 'select', options: [
@@ -1102,8 +1137,9 @@
       { key: 'videosCount', label: '投稿数', type: 'text' },
       { key: 'collectionsCount', label: '合集数', type: 'text' },
       { key: 'favoritesCount', label: '收藏数', type: 'text' },
+      { key: 'search', label: '搜索框文案', type: 'text' },
     ],
-    defaults: { active: '主页', videosCount: '419', collectionsCount: '3', favoritesCount: '3' },
+    defaults: { active: '主页', videosCount: '419', collectionsCount: '3', favoritesCount: '3', search: '搜索视频、动态' },
     render(n) {
       const p = n.props || {};
       const tabs = [
@@ -1118,7 +1154,8 @@
           return '<span class="bl-tab' + (p.active === t.label ? ' on' : '') + '" data-region="' + t.key + '">' +
             esc(t.label) + (t.count ? ' <em>' + esc(t.count) + '</em>' : '') + '</span>';
         }).join('') +
-        '<span class="bl-tab-search">' + BICON.search + '搜索视频、动态</span></div>'
+        '<span class="bl-tab-search" data-region="search">' + BICON.search +
+        '<span data-edit="search">' + esc(p.search || '搜索视频、动态') + '</span></span></div>'
       );
     },
   });
@@ -1376,7 +1413,7 @@
       { key: 'avatar', label: '头像', type: 'image' },
       { key: 'name', label: '昵称', type: 'text' },
       { key: 'date', label: '日期', type: 'text' },
-      { key: 'content', label: '正文', type: 'textarea' },
+      { key: 'content', label: '正文', type: 'textarea', rich: true },
       { key: 'image', label: '配图', type: 'image' },
       { key: 'reposts', label: '转发数', type: 'text' },
       { key: 'comments', label: '评论数', type: 'text' },
@@ -1388,6 +1425,7 @@
       name: '林晚',
       date: '12月1日 23:40',
       content: '录音室的灯还亮着。\n《捕梦网》最后一段，今晚一定要把它录完。',
+      contentFormat: 'text',
       image: cover('动态配图 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
       reposts: '57',
       comments: '486',
@@ -1400,7 +1438,7 @@
         '<article class="bl-card bl-dyn">' +
         '<div class="bl-dyn-head"><img class="bl-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
         '<div class="bl-dyn-meta"><b data-edit="name">' + esc(p.name) + '</b><span data-edit="date">' + esc(p.date) + '</span></div></div>' +
-        '<div class="bl-dyn-text" data-edit="content">' + nl2br(p.content) + '</div>' +
+        '<div class="bl-dyn-text' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + richTextHTML(p.content, p.contentFormat) + '</div>' +
         (p.image ? '<div class="bl-dyn-media"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>' : '') +
         '<div class="bl-dyn-actions">' +
         '<span class="bl-act" data-region="repost">转发 <b data-edit="reposts">' + esc(p.reposts) + '</b></span>' +
@@ -1608,7 +1646,7 @@
       items.forEach(function (c, i) {
         out.push({ key: 'avatar.' + i, label: '评论者 ' + (i + 1) + '（进空间）' });
         if (c.image) out.push({ key: 'image.' + i, label: '评论图 ' + (i + 1) + '（放大）' });
-        if (Number(c.replyCount || 0) > 0) out.push({ key: 'replies.' + i, label: '楼中楼 ' + (i + 1) + '（展开/收起）' });
+        if (replyCountOf(c) > 0) out.push({ key: 'replies.' + i, label: '楼中楼 ' + (i + 1) + '（展开/收起）' });
       });
       return out;
     },
@@ -1618,17 +1656,24 @@
       { key: 'placeholder', label: '输入占位', type: 'text' },
       {
         key: 'items', label: '评论列表', type: 'list',
-        itemDefaults: { avatar: AV.anon, name: '用户', level: 'LV3', pinned: false, content: '写点评论……', date: '12月1日', likes: '0', replyCount: '', replies: '', image: '' },
+        itemDefaults: { avatar: AV.anon, name: '用户', level: 'LV3', pinned: false, content: '写点评论……', contentFormat: 'text', date: '12月1日', likes: '0', replyCount: '', replies: [], image: '' },
         itemFields: [
           { key: 'avatar', label: '头像', type: 'image' },
           { key: 'name', label: '昵称', type: 'text' },
           { key: 'level', label: '等级', type: 'text' },
           { key: 'pinned', label: '置顶', type: 'checkbox' },
-          { key: 'content', label: '内容', type: 'textarea' },
+          { key: 'content', label: '内容', type: 'textarea', rich: true },
           { key: 'date', label: '时间', type: 'text' },
           { key: 'likes', label: '赞', type: 'text' },
-          { key: 'replyCount', label: '回复数', type: 'text' },
-          { key: 'replies', label: '楼中楼（每行：昵称：内容）', type: 'textarea' },
+          { key: 'replyCount', label: '回复数（显示用，留空按楼中楼条数）', type: 'text' },
+          {
+            key: 'replies', label: '楼中楼', type: 'list',
+            itemDefaults: { name: '用户', content: '回复内容', contentFormat: 'text' },
+            itemFields: [
+              { key: 'name', label: '昵称', type: 'text' },
+              { key: 'content', label: '内容', type: 'textarea', rich: true },
+            ],
+          },
           { key: 'image', label: '评论图', type: 'image' },
         ],
       },
@@ -1643,22 +1688,23 @@
         '<span class="bl-c-sort" data-edit="sort">' + esc(p.sort) + '</span></div>' +
         '<div class="bl-c-input" data-edit="placeholder">' + esc(p.placeholder) + '</div>' +
         items.map(function (c, i) {
-          const replies = String(c.replies || '').split('\n').filter(Boolean);
+          const replies = replyList(c.replies);
+          const rc = replyCountOf(c);
           return '<div class="bl-comment">' +
             '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="items.' + i + '.avatar" data-region="avatar.' + i + '" alt="">' +
             '<div class="bl-c-body">' +
             '<div class="bl-c-meta"><b data-edit="items.' + i + '.name">' + esc(c.name) + '</b>' +
             '<span class="bl-level sm" data-edit="items.' + i + '.level">' + esc(c.level) + '</span>' +
             (c.pinned ? '<span class="bl-pin-badge">置顶</span>' : '') + '</div>' +
-            '<div class="bl-c-text" data-edit="items.' + i + '.content">' + nl2br(c.content) + '</div>' +
+            '<div class="bl-c-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="items.' + i + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
             (c.image ? '<div class="bl-c-img" data-region="image.' + i + '"><img src="' + esc(c.image) + '" data-img="items.' + i + '.image" alt=""></div>' : '') +
             '<div class="bl-c-foot"><span data-edit="items.' + i + '.date">' + esc(c.date) + '</span>' +
             '<span>赞 <b data-edit="items.' + i + '.likes">' + esc(c.likes) + '</b></span><span>回复</span></div>' +
-            (Number(c.replyCount || 0) > 0
-              ? '<span class="bl-c-more" data-region="replies.' + i + '">共 ' + esc(String(c.replyCount)) + ' 条回复 点击查看</span>' +
-                '<div class="bl-c-replies" data-panel="replies.' + i + '" hidden>' + replies.map(function (r) {
-                  const parts = String(r).split('：');
-                  return '<div class="bl-c-reply"><b>' + esc(parts[0]) + '</b><span>' + esc(parts.slice(1).join('：')) + '</span></div>';
+            (rc > 0
+              ? '<span class="bl-c-more" data-region="replies.' + i + '">共 ' + esc(String(rc)) + ' 条回复 点击查看</span>' +
+                '<div class="bl-c-replies" data-panel="replies.' + i + '" hidden>' + replies.map(function (r, j) {
+                  return '<div class="bl-c-reply"><b data-edit="items.' + i + '.replies.' + j + '.name">' + esc(r.name) + '</b>' +
+                    '<span class="bl-c-reply-text' + (r.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="items.' + i + '.replies.' + j + '.content">' + richTextHTML(r.content, r.contentFormat) + '</span></div>';
                 }).join('') + '</div>'
               : '') +
             '</div></div>';
@@ -1863,6 +1909,8 @@
 
   MD.sanitizeRichHTML = sanitizeRichHTML;
   MD.postContentHTML = postContentHTML;
+  MD.richTextHTML = richTextHTML;
+  MD.plainText = plainText;
 
   MD.renderPage = function (page) {
     return (page.nodes || []).map(MD.renderNode).join('');

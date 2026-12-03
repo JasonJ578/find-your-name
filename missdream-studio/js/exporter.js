@@ -11,6 +11,7 @@
     const pages = {};
     const actions = {};
     const regions = {};
+    const dyn = {};
 
     state.pages.forEach(function (p) {
       pages[p.id] = {
@@ -20,7 +21,11 @@
         html: MD.renderPage(p),
         flow: MD.computeFlow(p, state.width),
       };
+      const dynItems = [];
       (p.nodes || []).forEach(function (n) {
+        if (n.type === 'biliDynamicCard') {
+          dynItems.push({ id: n.id, text: MD.plainText((n.props || {}).content) });
+        }
         if (n.actions && n.actions.length) actions[n.id] = n.actions;
         if (n.regionActions) {
           const out = {};
@@ -31,6 +36,7 @@
           if (Object.keys(out).length) regions[n.id] = out;
         }
       });
+      if (dynItems.length) dyn[p.id] = dynItems;
     });
 
     const start = startId && pages[startId] ? startId : state.pages[0].id;
@@ -39,6 +45,7 @@
       actions: actions,
       regions: regions,
       keywords: state.searchKeywords || [],
+      dyn: dyn,
       start: start,
     }).replace(/</g, '\\u003c');
 
@@ -47,15 +54,16 @@
       'var D=' + payload + ';' +
       'var root=document.getElementById("game");' +
       'var vars={};var current=null;' +
-      'function reflow(){var p=D.pages[current];if(!p)return;var flow=p.flow||[];var fullBottom=0;for(var i=0;i<flow.length;i++){var g=flow[i];if(!g.full)continue;var y=0;for(var j=0;j<g.ids.length;j++){var el=root.querySelector(\'[data-node-id="\'+g.ids[j]+\'"]\');if(!el)continue;el.style.top=y+"px";y+=el.offsetHeight+g.gap;}if(y>fullBottom)fullBottom=y;}for(var i2=0;i2<flow.length;i2++){var g2=flow[i2];if(g2.full)continue;var y2=g2.start<fullBottom?fullBottom:g2.start;for(var j2=0;j2<g2.ids.length;j2++){var el2=root.querySelector(\'[data-node-id="\'+g2.ids[j2]+\'"]\');if(!el2)continue;el2.style.top=y2+"px";y2+=el2.offsetHeight+g2.gap;}}var bottom=0;var ns=root.querySelectorAll(".md-node");for(var k=0;k<ns.length;k++){bottom=Math.max(bottom,ns[k].offsetTop+ns[k].offsetHeight);}root.style.minHeight=Math.max(window.innerHeight,bottom+80)+"px";}' +
+      'function reflow(){var p=D.pages[current];if(!p)return;var flow=p.flow||[];var fullBottom=0;for(var i=0;i<flow.length;i++){var g=flow[i];if(!g.full)continue;var y=0;for(var j=0;j<g.ids.length;j++){var el=root.querySelector(\'[data-node-id="\'+g.ids[j]+\'"]\');if(!el||el.hidden)continue;el.style.top=y+"px";y+=el.offsetHeight+g.gap;}if(y>fullBottom)fullBottom=y;}for(var i2=0;i2<flow.length;i2++){var g2=flow[i2];if(g2.full)continue;var y2=g2.start<fullBottom?fullBottom:g2.start;for(var j2=0;j2<g2.ids.length;j2++){var el2=root.querySelector(\'[data-node-id="\'+g2.ids[j2]+\'"]\');if(!el2||el2.hidden)continue;el2.style.top=y2+"px";y2+=el2.offsetHeight+g2.gap;}}var bottom=0;var ns=root.querySelectorAll(".md-node");for(var k=0;k<ns.length;k++){if(ns[k].hidden)continue;bottom=Math.max(bottom,ns[k].offsetTop+ns[k].offsetHeight);}root.style.minHeight=Math.max(window.innerHeight,bottom+80)+"px";}' +
       'function fit(){reflow();}' +
       'function toast(msg){var host=document.getElementById("md-toast-host");if(!msg)return;var d=document.createElement("div");d.className="md-toast";d.textContent=msg;host.appendChild(d);setTimeout(function(){d.className="md-toast out";setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},280);},2600);}' +
       'function markHot(){var els=root.querySelectorAll("[data-region]");for(var i=0;i<els.length;i++){var el=els[i];var n=el.closest("[data-node-id]");if(!n)continue;var id=n.getAttribute("data-node-id");var key=el.getAttribute("data-region");var acts=D.regions[id]&&D.regions[id][key];if(acts&&acts.length){el.classList.add("md-hot");el.setAttribute("tabindex","0");}}}' +
       'function closeSearch(){var x=document.getElementById("md-search-overlay");if(x&&x.parentNode)x.parentNode.removeChild(x);}' +
       'function openSearch(scope){closeSearch();var ov=document.createElement("div");ov.className="md-search-overlay";ov.id="md-search-overlay";var title=scope==="mine"?"搜索我的微博":"搜索微界";ov.innerHTML=\'<div class="md-search-card"><h3>\'+title+\'</h3><input class="md-search-input" id="md-search-input" placeholder="输入关键词，例如：捕梦网 / 林晚 / 消防通道"><div class="md-search-hint">试试：捕梦网、林晚、消防通道、向日葵</div><div class="md-search-msg" id="md-search-msg"></div><div class="md-search-actions"><button class="md-search-btn" data-cancel>取消</button><button class="md-search-btn primary" data-go>搜索</button></div></div>\';document.body.appendChild(ov);var input=ov.querySelector("#md-search-input");function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);}function go(){var q=(input.value||"").trim().toLowerCase();if(!q){ov.querySelector("#md-search-msg").textContent="请输入关键词";return;}var hit=null;var kws=D.keywords||[];for(var i=0;i<kws.length;i++){var keys=kws[i].keys||[];for(var j=0;j<keys.length;j++){if(q.indexOf(String(keys[j]).toLowerCase())>=0){hit=kws[i];break;}}if(hit)break;}if(hit&&D.pages[hit.page]){close();show(hit.page);}else{ov.querySelector("#md-search-msg").textContent="没有找到相关结果，换个词试试";}}ov.addEventListener("click",function(e){if(e.target===ov){close();return;}if(e.target.closest("[data-cancel]")){close();return;}if(e.target.closest("[data-go]")){go();return;}});input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}if(e.key==="Escape"){close();}});setTimeout(function(){input.focus();},30);}' +
+      'function openDynSearch(action){closeSearch();var pageId=(action&&action.page)||"";if(!D.pages[pageId]){toast("没有配置目标动态页");return;}var ov=document.createElement("div");ov.className="md-search-overlay";ov.id="md-search-overlay";ov.innerHTML=\'<div class="md-search-card"><h3>搜索动态</h3><input class="md-search-input" id="md-search-input" placeholder="输入关键词，只搜索动态正文"><div class="md-search-hint">留空提交 = 显示全部；命中后只显示相关动态</div><div class="md-search-msg" id="md-search-msg"></div><div class="md-search-actions"><button class="md-search-btn" data-cancel>取消</button><button class="md-search-btn" data-all>显示全部</button><button class="md-search-btn primary" data-go>搜索</button></div></div>\';document.body.appendChild(ov);var input=ov.querySelector("#md-search-input");function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);}function restoreAll(){var els=root.querySelectorAll(".md-node");for(var k=0;k<els.length;k++)els[k].hidden=false;reflow();}function apply(q){show(pageId);var list=(D.dyn&&D.dyn[pageId])||[];var hits=0;for(var i=0;i<list.length;i++){var el=root.querySelector(\'[data-node-id="\'+list[i].id+\'"]\');if(!el)continue;var hit=!q||String(list[i].text||"").toLowerCase().indexOf(q)>=0;el.hidden=!hit;if(hit)hits++;}reflow();if(!q)toast("已显示全部动态");else if(hits)toast("找到 "+hits+" 条动态");else{restoreAll();toast("没有找到匹配的动态，已显示全部");}}function go(){var q=(input.value||"").trim().toLowerCase();close();apply(q);}ov.addEventListener("click",function(e){if(e.target===ov){close();return;}if(e.target.closest("[data-cancel]")){close();return;}if(e.target.closest("[data-all]")){close();apply("");return;}if(e.target.closest("[data-go]")){go();return;}});input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}if(e.key==="Escape"){close();}});setTimeout(function(){input.focus();},30);}' +
       'function openLightbox(src){if(!src)return;var ov=document.createElement("div");ov.className="md-lightbox";ov.id="md-lightbox";ov.innerHTML=\'<button class="md-lightbox-close">×</button><img src="\'+String(src).replace(/"/g,"&quot;")+\'" alt="">\';document.body.appendChild(ov);function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);document.removeEventListener("keydown",onKey);}function onKey(e){if(e.key==="Escape")close();}ov.addEventListener("click",function(e){if(e.target===ov||e.target.closest(".md-lightbox-close"))close();});document.addEventListener("keydown",onKey);}' +
       'function togglePanel(regionEl,panelName){var nodeEl=regionEl?regionEl.closest("[data-node-id]"):null;if(!nodeEl)return;var target=nodeEl.querySelector(\'[data-panel="\'+panelName+\'"]\');if(!target)return;var panels=nodeEl.querySelectorAll("[data-panel]");for(var i=0;i<panels.length;i++){if(panels[i]!==target)panels[i].hidden=true;}target.hidden=!target.hidden;reflow();}' +
-      'function run(a,regionEl){if(!a||!a.type)return;if(a.type==="goto"){if(D.pages[a.page])show(a.page);}else if(a.type==="toast"){toast(a.text||"");}else if(a.type==="setVar"){vars[a.name]=a.value;toast(a.text||("已记录："+(a.name||"变量")));}else if(a.type==="search"){openSearch(a.scope||"all");}else if(a.type==="lightbox"){var src=regionEl?regionEl.getAttribute("data-lightbox-src"):"";if(!src&&regionEl){var im=regionEl.querySelector("img");if(im)src=im.src;}openLightbox(src);}else if(a.type==="toggle"){togglePanel(regionEl,a.panel||"comment");}}' +
+      'function run(a,regionEl){if(!a||!a.type)return;if(a.type==="goto"){if(D.pages[a.page])show(a.page);}else if(a.type==="toast"){toast(a.text||"");}else if(a.type==="setVar"){vars[a.name]=a.value;toast(a.text||("已记录："+(a.name||"变量")));}else if(a.type==="search"){openSearch(a.scope||"all");}else if(a.type==="dynsearch"){openDynSearch(a);}else if(a.type==="lightbox"){var src=regionEl?regionEl.getAttribute("data-lightbox-src"):"";if(!src&&regionEl){var im=regionEl.querySelector("img");if(im)src=im.src;}openLightbox(src);}else if(a.type==="toggle"){togglePanel(regionEl,a.panel||"comment");}}' +
       'function show(id){var p=D.pages[id];if(!p)return;closeSearch();root.innerHTML=p.html;root.style.width=p.width+"px";root.style.background=p.bg||"#f2f3f5";document.title=p.name||"微界";current=id;window.scrollTo(0,0);reflow();markHot();setTimeout(reflow,120);root.classList.remove("page-in");void root.offsetWidth;root.classList.add("page-in");}' +
       'root.addEventListener("click",function(e){var regionEl=e.target.closest?e.target.closest("[data-region]"):null;var nodeEl=e.target.closest?e.target.closest("[data-node-id]"):null;if(!nodeEl)return;var id=nodeEl.getAttribute("data-node-id");if(regionEl){var key=regionEl.getAttribute("data-region");var acts=D.regions[id]&&D.regions[id][key];if(!acts||!acts.length)return;e.preventDefault();e.stopPropagation();for(var i=0;i<acts.length;i++)run(acts[i],regionEl);return;}if(nodeEl.getAttribute("data-type")==="hotspot"){var na=D.actions[id];if(na&&na.length){e.preventDefault();for(var j=0;j<na.length;j++)run(na[j],nodeEl);}}},false);' +
       'root.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.target&&e.target.getAttribute&&e.target.getAttribute("data-region")){e.preventDefault();e.target.click();}});' +

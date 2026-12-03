@@ -402,6 +402,7 @@
         'tab.videos': [{ type: 'toast', text: '示例：投稿列表' }],
         'tab.collections': [{ type: 'goto', page: 'b_collection' }],
         'tab.favorites': [{ type: 'toast', text: '示例：收藏夹' }],
+        search: [{ type: 'dynsearch', page: 'b_dynamic' }],
       };
       function bHeader() {
         return makeNode('biliHeader', 0, 0, 1000, { avatar: AV.lin }, [], { regionActions: headerActions });
@@ -616,20 +617,25 @@
               avatar: AV.zhou, name: '周叙', level: 'LV6', pinned: true,
               content: '谢谢参与制作的老师以及来支持的大家！《捕梦网》承载着我高中时期那份或许稚嫩却始终清澈的感情，是雏鸟会长大翱翔于天际后的回首。',
               date: '2026-12-02 11:21', likes: '73', replyCount: '2',
-              replies: '夜航星：老师可以投网易云吗！太神了\n瓜田速报：蹲一个原版 +1',
+              replies: [
+                { name: '夜航星', content: '老师可以投网易云吗！太神了', contentFormat: 'text' },
+                { name: '瓜田速报', content: '蹲一个原版 +1', contentFormat: 'text' },
+              ],
               image: '',
             },
             {
               avatar: AV.anon, name: '匿名用户', level: 'LV3', pinned: false,
               content: '上周日推而来，真的很喜欢的一首歌。',
-              date: '2026-12-02 09:40', likes: '21', replyCount: '', replies: '',
+              date: '2026-12-02 09:40', likes: '21', replyCount: '', replies: [],
               image: b('评论配图 · 歌单截图', '#eef0f3', '#c3c9d4'),
             },
             {
               avatar: AV.night, name: '夜航星', level: 'LV5', pinned: false,
               content: '循环了一整晚。消防通道那段和声太顶了。',
               date: '2026-12-02 08:15', likes: '12', replyCount: '1',
-              replies: '匿名用户：同感，23:04 的灯那段也是',
+              replies: [
+                { name: '匿名用户', content: '同感，23:04 的灯那段也是', contentFormat: 'text' },
+              ],
               image: '',
             },
           ],
@@ -786,6 +792,55 @@
     return changed;
   }
 
+  /* 旧工程升级到“标签栏搜索动态 + 楼中楼结构化”：
+     - 噼哩空间标签栏没有 search 动作时补上（指向含动态卡的页面）；
+     - biliComments 的楼中楼从「昵称：内容」文本行升级为数组。
+     幂等，只补不改用户现有配置。 */
+  function upgradeBiliFeatures(s) {
+    let changed = 0;
+    const dynPage = (s.pages || []).find(function (p) {
+      return (p.nodes || []).some(function (n) { return n.type === 'biliDynamicCard'; });
+    });
+    (s.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'biliSpaceTabs') {
+          n.regionActions = n.regionActions || {};
+          if (!n.regionActions.search) {
+            n.regionActions.search = [{ type: 'dynsearch', page: dynPage ? dynPage.id : 'b_dynamic' }];
+            changed++;
+          }
+          n.props = n.props || {};
+          if (n.props.search == null) {
+            n.props.search = '搜索视频、动态';
+            changed++;
+          }
+        }
+        if (n.type === 'biliComments' && n.props && Array.isArray(n.props.items)) {
+          n.props.items.forEach(function (c) {
+            if (typeof c.replies === 'string') {
+              c.replies = c.replies
+                .split('\n')
+                .filter(Boolean)
+                .map(function (line) {
+                  const parts = String(line).split('：');
+                  return { name: parts[0] || '', content: parts.slice(1).join('：'), contentFormat: 'text' };
+                });
+              changed++;
+            } else if (Array.isArray(c.replies)) {
+              c.replies.forEach(function (r) {
+                if (r && r.contentFormat == null) {
+                  r.contentFormat = 'text';
+                  changed++;
+                }
+              });
+            }
+          });
+        }
+      });
+    });
+    return changed;
+  }
+
   /* 旧工程里没有噼哩示例页时补齐（按 id 幂等，已有页面不重复加）。
      只补一次：demoSeed 标记后不再回填，避免用户删掉示例页又被加回来。 */
   function seedDemoPages(s) {
@@ -837,7 +892,8 @@
           state = migrate(s);
           const cleaned = cleanPlaceholderText(state);
           const seeded = seedDemoPages(state);
-          if (cleaned || seeded) {
+          const upgraded = upgradeBiliFeatures(state);
+          if (cleaned || seeded || upgraded) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -906,6 +962,7 @@
     migrate: migrate,
     cleanPlaceholderText: cleanPlaceholderText,
     seedDemoPages: seedDemoPages,
+    upgradeBiliFeatures: upgradeBiliFeatures,
     saveSoon: saveSoon,
     saveNow: saveNow,
     canPersist: function () {

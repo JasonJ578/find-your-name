@@ -114,6 +114,49 @@ async function getTarget() {
     })()`);
   }
 
+  async function setRichHTML(html) {
+    await evalJS(`(function(){
+      var a = document.getElementById('rtArea');
+      a.innerHTML = ${JSON.stringify(html)};
+      var first = a.children[0] && a.children[0].firstChild;
+      if (first && first.nodeType === 3) {
+        var r = document.createRange();
+        r.setStart(first, 0);
+        r.setEnd(first, first.nodeValue.length);
+        var s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        document.dispatchEvent(new Event('selectionchange'));
+      }
+      return true;
+    })()`);
+    await sleep(150);
+  }
+
+  async function applyRichWeight(v) {
+    await evalJS(`(function(){var s=document.getElementById('rtWeight');s.value=${JSON.stringify(String(v))};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+    await sleep(140);
+  }
+
+  async function saveRich() {
+    await evalJS("document.getElementById('rtSave').click(); true");
+    await sleep(750);
+  }
+
+  async function selectCanvasEl(selector) {
+    return evalJS(`(function(){
+      var root = document.getElementById('stage').__md.root;
+      var el = root.querySelector(${JSON.stringify(selector)});
+      if (!el) return false;
+      var r = el.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, cancelable: true, button: 0, pointerId: 41, pointerType: 'mouse',
+        clientX: r.left + 8, clientY: r.top + 8, screenX: r.left + 8, screenY: r.top + 8
+      }));
+      return true;
+    })()`);
+  }
+
   await send('Page.enable');
   await send('Runtime.enable');
 
@@ -910,10 +953,217 @@ async function getTarget() {
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
+  /* ---------- 合集三列：与视频网格同宽 ---------- */
+  await evalJS("document.querySelector('[data-tab=\"b_space\"]').click(); true");
+  await sleep(800);
+  const colGrid = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var col = root.querySelector('.bl-col-grid');
+    var grid = root.querySelector('.bl-grid');
+    if (!col || !grid) return null;
+    var c0 = col.querySelector('.bl-vcard'), g0 = grid.querySelector('.bl-vcard');
+    return {
+      colCols: getComputedStyle(col).gridTemplateColumns.split(' ').length,
+      gridCols: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      colW: c0 ? Math.round(c0.getBoundingClientRect().width) : 0,
+      gridW: g0 ? Math.round(g0.getBoundingClientRect().width) : 0
+    };
+  })()`);
+  check('合集一排三个', colGrid && colGrid.colCols === 3, JSON.stringify(colGrid));
+  check('合集卡片与视频网格对齐', colGrid && Math.abs(colGrid.colW - colGrid.gridW) <= 2, JSON.stringify(colGrid));
+
+  /* ---------- 动态富文本：正文 / 评论 / 转发 ---------- */
+  await evalJS("document.querySelector('[data-tab=\"b_dynamic\"]').click(); true");
+  await sleep(800);
+  await selectCanvasEl('.md-node[data-type="biliDynamicCard"] .bl-dyn-text');
+  await sleep(500);
+  await evalJS("document.querySelector('#inspector [data-rich-edit][data-rich-field=\"content\"]:not([data-rich-target])').click(); true");
+  await sleep(450);
+  check('动态正文打开富文本弹窗', await evalJS("!document.getElementById('rtOverlay').hidden"));
+  check('富文本弹窗标题区分内容类型', (await evalJS("document.getElementById('rtTitle').textContent")) === '编辑正文');
+  await setRichHTML('<div>录音室的灯还亮着。</div><div>《捕梦网》最后一段，今晚一定要把它录完。</div>');
+  await applyRichWeight(700);
+  await saveRich();
+  const dynRich = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_dynamic';});
+    var n = p.nodes.filter(function(x){return x.type==='biliDynamicCard';})[0];
+    var root = document.getElementById('stage').__md.root;
+    var body = root.querySelector('.md-node[data-node-id="' + n.id + '"] .bl-dyn-text');
+    return { fmt: n.props.contentFormat, html: String(n.props.content || ''), cls: body ? body.className : '' };
+  })()`);
+  check('动态正文保存为富文本', dynRich.fmt === 'html' && /font-weight:\s*700/.test(dynRich.html), dynRich.html.slice(0, 120));
+  check('画布按富文本渲染动态正文', dynRich.cls.indexOf('is-rich') >= 0);
+
+  await evalJS("document.querySelector('#inspector [data-rich-target=\"commentList.0\"]').click(); true");
+  await sleep(400);
+  check('动态评论打开富文本弹窗', (await evalJS("document.getElementById('rtTitle').textContent")) === '编辑内容');
+  await setRichHTML('<div>评论也支持富文本。</div>');
+  await applyRichWeight(700);
+  await saveRich();
+  const dynCmt = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_dynamic';});
+    var n = p.nodes.filter(function(x){return x.type==='biliDynamicCard';})[0];
+    return { fmt: n.props.commentList[0].contentFormat, html: String(n.props.commentList[0].content || '') };
+  })()`);
+  check('动态评论条目保存富文本', dynCmt.fmt === 'html' && /font-weight:\s*700/.test(dynCmt.html), dynCmt.html.slice(0, 120));
+
+  await selectCanvasEl('.md-node[data-type="biliDynamicCard"] [data-region="comment"]');
+  await sleep(500);
+  const dynPanel = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var panel = root.querySelector('.bl-panel[data-panel="comment"]');
+    var txt = panel && panel.querySelector('.bl-row-text');
+    return { hidden: panel ? panel.hidden : null, cls: txt ? txt.className : '' };
+  })()`);
+  check('动态评论面板按富文本渲染', dynPanel && dynPanel.hidden === false && dynPanel.cls.indexOf('is-rich') >= 0, JSON.stringify(dynPanel));
+
+  await evalJS("document.querySelector('#inspector [data-rich-target=\"repostList.0\"]').click(); true");
+  await sleep(400);
+  await setRichHTML('<div>转发条目也支持富文本。</div>');
+  await applyRichWeight(700);
+  await saveRich();
+  const dynRepost = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_dynamic';});
+    var n = p.nodes.filter(function(x){return x.type==='biliDynamicCard';})[0];
+    return { fmt: n.props.repostList[0].contentFormat, html: String(n.props.repostList[0].content || '') };
+  })()`);
+  check('动态转发条目保存富文本', dynRepost.fmt === 'html' && /font-weight:\s*700/.test(dynRepost.html), dynRepost.html.slice(0, 120));
+
+  /* ---------- 视频评论区：主评论 + 楼中楼 ---------- */
+  await evalJS("document.querySelector('[data-tab=\"b_video\"]').click(); true");
+  await sleep(800);
+  await selectCanvasEl('.bl-comments .bl-c-text');
+  await sleep(500);
+  await evalJS("document.querySelector('#inspector [data-rich-target=\"items.0\"]').click(); true");
+  await sleep(400);
+  check('视频评论打开富文本弹窗', (await evalJS("document.getElementById('rtTitle').textContent")) === '编辑内容');
+  await setRichHTML('<div>视频评论也支持富文本。</div>');
+  await applyRichWeight(700);
+  await saveRich();
+  const vCmt = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_video';});
+    var c = p.nodes.filter(function(x){return x.type==='biliComments';})[0];
+    return { fmt: c.props.items[0].contentFormat, html: String(c.props.items[0].content || '') };
+  })()`);
+  check('视频评论条目保存富文本', vCmt.fmt === 'html' && /font-weight:\s*700/.test(vCmt.html), vCmt.html.slice(0, 120));
+
+  await evalJS("document.querySelector('#inspector [data-rich-target=\"items.0.replies.0\"]').click(); true");
+  await sleep(400);
+  await setRichHTML('<div>楼中楼也支持富文本。</div>');
+  await applyRichWeight(700);
+  await saveRich();
+  const vReply = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='b_video';});
+    var c = p.nodes.filter(function(x){return x.type==='biliComments';})[0];
+    var r = c.props.items[0].replies[0];
+    return { isArr: Array.isArray(c.props.items[0].replies), fmt: r && r.contentFormat, html: r ? String(r.content || '') : '' };
+  })()`);
+  check('楼中楼升级为结构化数组', vReply.isArr, JSON.stringify(vReply).slice(0, 120));
+  check('楼中楼条目保存富文本', vReply.fmt === 'html' && /font-weight:\s*700/.test(vReply.html), vReply.html.slice(0, 120));
+
+  await selectCanvasEl('.bl-comments [data-region="replies.0"]');
+  await sleep(500);
+  const vReplyPanel = await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var panel = root.querySelector('.bl-c-replies[data-panel="replies.0"]');
+    var txt = panel && panel.querySelector('.bl-c-reply-text');
+    return { hidden: panel ? panel.hidden : null, cls: txt ? txt.className : '' };
+  })()`);
+  check('楼中楼按富文本渲染', vReplyPanel && vReplyPanel.hidden === false && vReplyPanel.cls.indexOf('is-rich') >= 0, JSON.stringify(vReplyPanel));
+
+  /* ---------- 标签栏搜索动作与旧工程升级 ---------- */
+  const tabActs = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var out = {};
+    ['b_space', 'b_dynamic'].forEach(function(id){
+      var p = s.pages.find(function(x){return x.id===id;});
+      var t = p && p.nodes.filter(function(n){return n.type==='biliSpaceTabs';})[0];
+      out[id] = t && t.regionActions.search ? t.regionActions.search[0] : null;
+    });
+    return out;
+  })()`);
+  check('两个页面的标签栏都配好动态搜索', tabActs.b_space && tabActs.b_space.type === 'dynsearch' && tabActs.b_space.page === 'b_dynamic' && tabActs.b_dynamic && tabActs.b_dynamic.type === 'dynsearch', JSON.stringify(tabActs));
+
+  const upgraded = await evalJS(`(function(){
+    var s = JSON.parse(JSON.stringify(MD.Store.get()));
+    var tabs = null, cmts = null;
+    s.pages.forEach(function(p){
+      p.nodes.forEach(function(n){
+        if (!tabs && n.type === 'biliSpaceTabs') tabs = n;
+        if (!cmts && n.type === 'biliComments') cmts = n;
+      });
+    });
+    delete tabs.regionActions.search;
+    delete tabs.props.search;
+    cmts.props.items[0].replies = '甲：旧回复一\\n乙：旧回复二';
+    var changed = MD.Store.upgradeBiliFeatures(s);
+    return {
+      changed: changed,
+      act: tabs.regionActions.search && tabs.regionActions.search[0],
+      label: tabs.props.search,
+      replies: cmts.props.items[0].replies
+    };
+  })()`);
+  check('旧工程升级：补标签栏搜索动作', upgraded.changed > 0 && upgraded.act && upgraded.act.type === 'dynsearch' && upgraded.act.page === 'b_dynamic', JSON.stringify(upgraded.act));
+  check('旧工程升级：楼中楼文本升级为数组', Array.isArray(upgraded.replies) && upgraded.replies.length === 2 && upgraded.replies[0].name === '甲', JSON.stringify(upgraded.replies));
+
+  /* ---------- 试玩：标签栏搜索动态（过滤 + 清空 + 无命中） ---------- */
+  await evalJS("document.querySelector('[data-tab=\"b_dynamic\"]').click(); true");
+  await sleep(700);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1400);
+  await pvClick('.bl-tab-search');
+  await sleep(500);
+  check('标签栏搜索框打开动态搜索', await pvHas('#md-search-overlay'));
+  await evalJS(`(function(){var d=document.getElementById('pvFrame').contentDocument;var i=d.getElementById('md-search-input');i.value='录音室';d.querySelector('[data-go]').click();return true;})()`);
+  await sleep(900);
+  const searchHit = await evalJS(`(function(){
+    var d = document.getElementById('pvFrame').contentDocument;
+    var els = d.querySelectorAll('.md-node[data-type="biliDynamicCard"]');
+    var ts = d.querySelectorAll('.md-toast');
+    return { cards: els.length, hidden: Array.prototype.map.call(els, function(e){return e.hidden;}), toast: ts.length ? ts[ts.length-1].textContent : '' };
+  })()`);
+  check('动态搜索只显示命中的动态', searchHit.cards === 2 && searchHit.hidden[0] === false && searchHit.hidden[1] === true, JSON.stringify(searchHit));
+  check('动态搜索提示命中条数', searchHit.toast.indexOf('找到 1 条动态') >= 0, searchHit.toast);
+
+  await pvClick('.bl-tab-search');
+  await sleep(500);
+  await evalJS(`(function(){var d=document.getElementById('pvFrame').contentDocument;d.querySelector('[data-all]').click();return true;})()`);
+  await sleep(800);
+  const searchAll = await evalJS(`(function(){
+    var d = document.getElementById('pvFrame').contentDocument;
+    var els = d.querySelectorAll('.md-node[data-type="biliDynamicCard"]');
+    var ts = d.querySelectorAll('.md-toast');
+    return { hidden: Array.prototype.map.call(els, function(e){return e.hidden;}), toast: ts.length ? ts[ts.length-1].textContent : '' };
+  })()`);
+  check('动态搜索清空后恢复全部', searchAll.hidden.every(function(h){return h === false;}), JSON.stringify(searchAll.hidden));
+
+  await pvClick('.bl-tab-search');
+  await sleep(500);
+  await evalJS(`(function(){var d=document.getElementById('pvFrame').contentDocument;var i=d.getElementById('md-search-input');i.value='不存在的词';d.querySelector('[data-go]').click();return true;})()`);
+  await sleep(800);
+  const searchNone = await evalJS(`(function(){
+    var d = document.getElementById('pvFrame').contentDocument;
+    var els = d.querySelectorAll('.md-node[data-type="biliDynamicCard"]');
+    var ts = d.querySelectorAll('.md-toast');
+    return { hidden: Array.prototype.map.call(els, function(e){return e.hidden;}), toast: ts.length ? ts[ts.length-1].textContent : '' };
+  })()`);
+  check('动态搜索无命中时恢复全部并提示', searchNone.hidden.every(function(h){return h === false;}) && searchNone.toast.indexOf('没有找到匹配的动态') >= 0, JSON.stringify(searchNone));
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
   const bExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'b_space')");
   const bPath = path.join(__dirname, 'st-bili.html');
   fs.writeFileSync(bPath, bExport);
   check('导出包含噼哩页面与官网占位', bExport.indexOf('b_video') >= 0 && bExport.indexOf('南城大学') >= 0);
+  check('导出含动态搜索动作与动态索引', bExport.indexOf('dynsearch') >= 0 && bExport.indexOf('"dyn"') >= 0);
+  check('导出保留动态/视频评论富文本', bExport.indexOf('bl-dyn-text is-rich') >= 0 && bExport.indexOf('bl-c-text is-rich') >= 0, '');
+  check('导出合集网格为三列', bExport.indexOf('.bl-col-grid{display:grid;grid-template-columns:repeat(3,1fr)') >= 0);
   await send('Page.navigate', { url: pathToFileURL(bPath).href });
   await sleep(1600);
   await evalJS("(function(){var el=document.querySelector('[data-region=\"school\"]');if(el)el.click();return true;})()");

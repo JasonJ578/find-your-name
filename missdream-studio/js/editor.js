@@ -650,11 +650,18 @@
     const panel = t.closest('[data-panel]');
     selectNode(node.id, panel ? panel.getAttribute('data-panel') : null);
     const path = ed.getAttribute('data-edit');
-    if (node.type === 'post' && path === 'content') {
-      openRichEditor(findSourceNode(node));
+    const contentNode = findSourceNode(node);
+    if (!contentNode) return;
+    const field = MD.fieldFor(node.type, path);
+    if (field && field.rich) {
+      const dot = path.lastIndexOf('.');
+      const objPath = dot >= 0 ? path.slice(0, dot) : '';
+      const key = dot >= 0 ? path.slice(dot + 1) : path;
+      const target = objPath ? MD.getPath(contentNode.props, objPath) : contentNode.props;
+      openRichEditor(target, key, field.label || '正文');
       return;
     }
-    startInlineEdit(ed, findSourceNode(node), path);
+    startInlineEdit(ed, contentNode, path);
   }
 
   function onCanvasDrop(e) {
@@ -747,9 +754,12 @@
     el.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
   }
 
-  /* ============ 正文富文本 ============ */
+  /* ============ 正文富文本（帖子 / 动态 / 评论 / 转发 / 楼中楼通用） ============ */
 
-  let rtNode = null;
+  let rtTarget = null;
+  let rtField = 'content';
+  let rtFmtKey = 'contentFormat';
+  let rtLabel = '正文';
   let rtSnap = null;
   let rtRange = null;
 
@@ -790,18 +800,26 @@
     }
   }
 
-  function openRichEditor(node) {
-    if (!node || node.type !== 'post') return;
+  /* target = 存放字段的对象（node.props 或 列表条目）；field 默认 content，
+     格式存到同名 + Format（content → contentFormat）。 */
+  function openRichEditor(target, field, label) {
+    if (!target) return;
     const area = $('#rtArea');
     if (!area) return;
-    const p = node.props || {};
-    rtNode = node;
+    const key = field || 'content';
+    const fmtKey = key + 'Format';
+    rtTarget = target;
+    rtField = key;
+    rtFmtKey = fmtKey;
+    rtLabel = label || '正文';
     rtSnap = JSON.stringify(state());
-    area.innerHTML = p.contentFormat === 'html' ? MD.sanitizeRichHTML(p.content) : textToParagraphs(p.content);
+    area.innerHTML = target[fmtKey] === 'html' ? MD.sanitizeRichHTML(target[key]) : textToParagraphs(target[key]);
     normalizeRichArea(area);
     rtRange = null;
     const err = $('#rtError');
     if (err) err.textContent = '';
+    const title = $('#rtTitle');
+    if (title) title.textContent = '编辑' + rtLabel;
     $('#rtOverlay').hidden = false;
     setTimeout(function () {
       area.focus();
@@ -822,26 +840,25 @@
     if (ov) ov.hidden = true;
     const area = $('#rtArea');
     if (area) area.innerHTML = '';
-    rtNode = null;
+    rtTarget = null;
     rtSnap = null;
     rtRange = null;
   }
 
   function saveRichEditor() {
-    if (!rtNode) {
+    if (!rtTarget) {
       closeRichEditor();
       return;
     }
     const area = $('#rtArea');
     normalizeRichArea(area);
     const html = MD.sanitizeRichHTML(area.innerHTML);
-    const props = rtNode.props;
-    const nextFmt = 'html';
-    const changed = props.content !== html || (props.contentFormat || 'text') !== nextFmt;
+    const label = rtLabel;
+    const changed = rtTarget[rtField] !== html || rtTarget[rtFmtKey] !== 'html';
     if (changed) {
       pushUndo(rtSnap);
-      props.content = html;
-      props.contentFormat = nextFmt;
+      rtTarget[rtField] = html;
+      rtTarget[rtFmtKey] = 'html';
       MD.Store.saveSoon();
     }
     closeRichEditor();
@@ -849,7 +866,7 @@
       renderCanvas();
       renderInspector();
       updateStatus();
-      toast('正文已更新');
+      toast(label + '已更新');
     }
   }
 
@@ -1586,7 +1603,7 @@
   function nodeInspectorHTML(view, content) {
     const def = MD.COMPONENTS[content.type];
     if (!def) return '<div class="insp-section">未知组件</div>';
-    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props)).join('');
+    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props, '')).join('');
     const regions = getRegions(content);
     const interaction = regions.length
       ? regionsHTML(content, regions)
@@ -1639,7 +1656,7 @@
     );
   }
 
-  function controlHTML(field, value, path, props) {
+  function controlHTML(field, value, path, props, objPath) {
     const label = MD.esc(field.label || field.key);
     if (field.rich) {
       const fmt = props && props.contentFormat === 'html' ? 'html' : 'text';
@@ -1648,9 +1665,11 @@
         fmt === 'html'
           ? '<div class="rich-preview">' + preview + '</div>'
           : '<textarea data-path="' + path + '" rows="3">' + MD.esc(value || '') + '</textarea>';
+      const targetAttr = objPath ? ' data-rich-target="' + MD.esc(objPath) + '"' : '';
       return (
         '<div class="fld rich-fld"><span>' + label + '</span>' + body +
-        '<div class="row-btns"><button type="button" class="mini" data-rich-edit>编辑正文（字重 / 字号 / 颜色 / 对齐 / 行高）</button></div>' +
+        '<div class="row-btns"><button type="button" class="mini" data-rich-edit data-rich-field="' + MD.esc(field.key) + '"' + targetAttr + '>编辑' +
+        label + '（字重 / 字号 / 颜色 / 对齐 / 行高）</button></div>' +
         '<p class="hint">双击正文也可以打开；选中文字后改格式只影响选中部分。</p>' +
         '</div>'
       );
@@ -1726,7 +1745,7 @@
           '<button class="mini" data-list-down="' + base + '">↓</button>' +
           '<button class="mini danger" data-list-del="' + base + '">删除</button>' +
           '</span></div>' +
-          (field.itemFields || []).map((f) => controlHTML(f, item[f.key], base + '.' + f.key, item)).join('') +
+          (field.itemFields || []).map((f) => controlHTML(f, item[f.key], base + '.' + f.key, item, base)).join('') +
           '</div>'
         );
       })
@@ -1759,6 +1778,7 @@
       '<option value="toast">弹出提示</option>' +
       '<option value="setVar">设置变量</option>' +
       '<option value="search">打开搜索</option>' +
+      '<option value="dynsearch">搜索动态</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -1786,6 +1806,11 @@
                 '<option value="all"' + (a.scope !== 'mine' ? ' selected' : '') + '>全站搜索</option>' +
                 '<option value="mine"' + (a.scope === 'mine' ? ' selected' : '') + '>搜索我的微博</option>' +
                 '</select>';
+            } else if (a.type === 'dynsearch') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                pageOptionsHTML(a.page) +
+                '</select><span class="act-hint">命中后只显示相关动态</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -1977,6 +2002,12 @@
     if (type === 'goto') return { type: 'goto', page: state().pages[0].id };
     if (type === 'toast') return { type: 'toast', text: '你发现了什么……' };
     if (type === 'search') return { type: 'search', scope: 'all' };
+    if (type === 'dynsearch') {
+      const dyn = state().pages.find(function (p) {
+        return (p.nodes || []).some(function (n) { return n.type === 'biliDynamicCard'; });
+      });
+      return { type: 'dynsearch', page: dyn ? dyn.id : (state().pages[0] || {}).id };
+    }
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };
@@ -1988,7 +2019,15 @@
     );
     if (!t) return;
     if (t.id === 'focusNode') return scrollToNode();
-    if (t.hasAttribute('data-rich-edit')) return openRichEditor(selectedContentNode());
+    if (t.hasAttribute('data-rich-edit')) {
+      const node = selectedContentNode();
+      if (!node) return;
+      const targetPath = t.getAttribute('data-rich-target') || '';
+      const fieldName = t.getAttribute('data-rich-field') || 'content';
+      const target = targetPath ? MD.getPath(node.props, targetPath) : node.props;
+      const field = MD.fieldFor(node.type, targetPath ? targetPath + '.' + fieldName : fieldName);
+      return openRichEditor(target, fieldName, (field && field.label) || '正文');
+    }
     if (t.hasAttribute('data-region-locate')) return locateRegion(t.getAttribute('data-region-locate'));
     if (t.hasAttribute('data-region-toggle')) return toggleRegion(t.getAttribute('data-region-toggle'));
     if (t.hasAttribute('data-kw-add')) return addKeyword();
@@ -2093,49 +2132,53 @@
     MD.Store.saveSoon();
   }
 
-  function addListItem(path) {
+  /* 列表字段可能嵌套（例如 评论.楼中楼），统一按路径解析到数组。 */
+  function resolveListTarget(path) {
     const node = selectedContentNode();
-    if (!node) return;
-    const def = MD.COMPONENTS[node.type];
-    const field = (def.fields || []).find((f) => f.key === path);
-    if (!field) return;
+    if (!node) return null;
+    const field = MD.fieldFor(node.type, path);
+    if (!field || field.type !== 'list') return null;
+    const parts = String(path).split('.');
+    const key = parts.pop();
+    const parent = parts.length ? MD.getPath(node.props, parts.join('.')) : node.props;
+    if (!parent) return null;
+    if (!Array.isArray(parent[key])) parent[key] = [];
+    return { node: node, field: field, list: parent[key] };
+  }
+
+  function addListItem(path) {
+    const t = resolveListTarget(path);
+    if (!t) return;
     pushUndo(JSON.stringify(state()));
-    const list = node.props[path] || (node.props[path] = []);
-    list.push(JSON.parse(JSON.stringify(field.itemDefaults || {})));
+    t.list.push(JSON.parse(JSON.stringify(t.field.itemDefaults || {})));
     MD.Store.saveSoon();
     renderInspector();
     renderCanvas();
   }
 
   function delListItem(path) {
-    const node = selectedContentNode();
-    if (!node) return;
-    const parts = path.split('.');
-    const key = parts[0];
-    const idx = Number(parts[1]);
-    const list = node.props[key];
-    if (!Array.isArray(list)) return;
+    const parts = String(path).split('.');
+    const idx = Number(parts.pop());
+    const t = resolveListTarget(parts.join('.'));
+    if (!t || !t.list[idx]) return;
     pushUndo(JSON.stringify(state()));
-    list.splice(idx, 1);
+    t.list.splice(idx, 1);
     MD.Store.saveSoon();
     renderInspector();
     renderCanvas();
   }
 
   function moveListItem(path, dir) {
-    const node = selectedContentNode();
-    if (!node) return;
-    const parts = path.split('.');
-    const key = parts[0];
-    const idx = Number(parts[1]);
-    const list = node.props[key];
-    if (!Array.isArray(list)) return;
+    const parts = String(path).split('.');
+    const idx = Number(parts.pop());
+    const t = resolveListTarget(parts.join('.'));
+    if (!t) return;
     const j = idx + dir;
-    if (j < 0 || j >= list.length) return;
+    if (j < 0 || j >= t.list.length || !t.list[idx]) return;
     pushUndo(JSON.stringify(state()));
-    const tmp = list[idx];
-    list[idx] = list[j];
-    list[j] = tmp;
+    const tmp = t.list[idx];
+    t.list[idx] = t.list[j];
+    t.list[j] = tmp;
     MD.Store.saveSoon();
     renderInspector();
     renderCanvas();
@@ -2415,6 +2458,7 @@
           const s = JSON.parse(reader.result);
           if (!s || !Array.isArray(s.pages) || !s.pages.length || !s.width) throw new Error('不是有效的工程文件');
           MD.Store.migrate(s);
+          if (MD.Store.upgradeBiliFeatures) MD.Store.upgradeBiliFeatures(s);
           if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
           MD.Store.replace(s);
           undoStack.length = 0;
