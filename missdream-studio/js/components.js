@@ -2405,6 +2405,7 @@
     icon: ICON.header,
     regions: [
       { key: 'avatar', label: '当前用户' },
+      { key: 'groups', label: '群聊入口' },
       { key: 'logout', label: '退出登录' },
       { key: 'win.min', label: '最小化' },
       { key: 'win.max', label: '最大化' },
@@ -2415,9 +2416,10 @@
       { key: 'title', label: '标题', type: 'text' },
       { key: 'user', label: '当前用户', type: 'text' },
       { key: 'status', label: '状态', type: 'text' },
+      { key: 'groupsText', label: '群聊按钮文案', type: 'text' },
       { key: 'logoutText', label: '退出文案', type: 'text' },
     ],
-    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线', logoutText: '退出' },
+    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线', groupsText: '群聊', logoutText: '退出' },
     render(n) {
       const p = n.props || {};
       return (
@@ -2426,6 +2428,7 @@
         '<b data-edit="title">' + esc(p.title) + '</b></div>' +
         '<div class="oo-tb-right"><span class="oo-tb-user" data-region="avatar"><i></i><span data-edit="user">' + esc(p.user) + '</span>' +
         '<em data-edit="status">' + esc(p.status) + '</em></span>' +
+        '<span class="oo-tb-groups" data-region="groups"><span data-edit="groupsText">' + esc(p.groupsText) + '</span></span>' +
         '<span class="oo-tb-logout" data-region="logout"><span data-edit="logoutText">' + esc(p.logoutText) + '</span></span>' +
         '<span class="oo-win-btns"><span data-region="win.min">—</span><span data-region="win.max">□</span><span class="close" data-region="win.close">×</span></span></div>' +
         '</header>'
@@ -2590,10 +2593,13 @@
     x: 620,
     y: 48,
     icon: ICON.people,
-    regions: [
-      { key: 'me', label: '我的资料' },
-      { key: 'search', label: '搜索' },
-    ],
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return [
+        { key: 'me', label: '我的资料' },
+        { key: 'search', label: '搜索' },
+      ].concat(items.map(function (x, i) { return { key: 'conv.' + i, label: '会话：' + (x.name || '会话 ' + (i + 1)) }; }));
+    },
     fields: [
       { key: 'meName', label: '我的昵称', type: 'text' },
       { key: 'meSign', label: '我的签名', type: 'text' },
@@ -2622,6 +2628,7 @@
         { avatar: AV.gua, name: '心九·Sp.新春-除夜有怀…', preview: '【曲】Dizzy_TC3：[动画表情]', time: '2025/11/24', badge: '' },
         { avatar: AV.anon, name: '奇美拉堂堂来袭！', preview: '【调混】白糖：@幻 是这样的', time: '2025/09/20', badge: '' },
         { avatar: AV.night, name: '挖土坐企划锐意制作中！', preview: '本群2226：好！', time: '2025/02/10', badge: '' },
+        { avatar: avatar('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', preview: '牧星者：分轨 v3 传群文件了', time: '昨天', badge: '12' },
       ],
     },
     render(n) {
@@ -2648,9 +2655,326 @@
     },
   });
 
+  /* ---------- OO 群列表 ---------- */
+  def({
+    type: 'ooGroupList',
+    sections: ['oo'],
+    name: 'OO 群列表',
+    group: 'OO',
+    width: 620,
+    x: 0,
+    y: 48,
+    icon: ICON.people,
+    regions: function (node) {
+      const items = (node && node.props && node.props.items) || [];
+      return [{ key: 'search', label: '搜索群聊' }, { key: 'create', label: '发起群聊' }].concat(
+        items.map(function (x, i) { return { key: 'group.' + i, label: '群：' + (x.name || '群 ' + (i + 1)) }; })
+      );
+    },
+    fields: [
+      { key: 'title', label: '标题', type: 'text' },
+      { key: 'sub', label: '副标题', type: 'text' },
+      { key: 'searchPlaceholder', label: '搜索占位', type: 'text' },
+      { key: 'createText', label: '发起群聊文案', type: 'text' },
+      { key: 'footText', label: '底部提示', type: 'text' },
+      {
+        key: 'items', label: '群列表', type: 'list',
+        itemDefaults: { avatar: avatar('群', '#e7f1fd', '#3d9df0'), name: '新群', count: '3', preview: '暂无消息', time: '刚刚', badge: '', targetPage: '' },
+        itemFields: [
+          { key: 'avatar', label: '群头像', type: 'image' },
+          { key: 'name', label: '群名称', type: 'text' },
+          { key: 'count', label: '成员数', type: 'text' },
+          { key: 'preview', label: '最后一条', type: 'text' },
+          { key: 'time', label: '时间', type: 'text' },
+          { key: 'badge', label: '未读角标', type: 'text' },
+          { key: 'targetPage', label: '跳转到（群聊页）', type: 'page' },
+        ],
+      },
+    ],
+    defaults: {
+      title: '群聊',
+      sub: '3 个群',
+      searchPlaceholder: '搜索群名称 / 群号',
+      createText: '+ 发起群聊',
+      footText: '单击群进入群聊；群公告与群成员在右侧',
+      items: [
+        { avatar: avatar('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', count: '37', preview: '牧星者：[文件] 捕梦网_分轨_v3.zip', time: '昨天', badge: '12', targetPage: '' },
+        { avatar: avatar('三', '#fff3bf', '#c08a1e'), name: '高三（3）班 · 毕业前夜', count: '28', preview: '班长：周六晚七点，老地方', time: '11/30', badge: '3', targetPage: '' },
+        { avatar: avatar('动', '#e5dbff', '#7a5cc4'), name: '南城大学 · 动画社', count: '56', preview: '社长：招新短片还差一组手部镜头', time: '11/28', badge: '', targetPage: '' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      return (
+        '<section class="oo-glist">' +
+        '<div class="oo-gl-head"><b data-edit="title">' + esc(p.title) + '</b>' +
+        '<em data-edit="sub">' + esc(p.sub) + '</em>' +
+        '<span class="oo-gl-create" data-region="create"><span data-edit="createText">' + esc(p.createText) + '</span></span></div>' +
+        '<div class="oo-search" data-region="search">🔍 <span data-edit="searchPlaceholder">' + esc(p.searchPlaceholder) + '</span></div>' +
+        '<div class="oo-gl-rows">' + items.map(function (g, i) {
+          const k = 'items.' + i;
+          return '<div class="oo-grow" data-region="group.' + i + '">' +
+            '<img class="oo-grow-ava" src="' + esc(g.avatar) + '" data-img="' + k + '.avatar" alt="">' +
+            '<div class="oo-grow-body"><b data-edit="' + k + '.name">' + esc(g.name) + '</b>' +
+            '<span data-edit="' + k + '.preview">' + esc(g.preview) + '</span></div>' +
+            '<div class="oo-grow-meta"><em data-edit="' + k + '.time">' + esc(g.time) + '</em>' +
+            (g.badge ? '<i data-edit="' + k + '.badge">' + esc(g.badge) + '</i>' : '') +
+            '<span class="oo-grow-num" data-edit="' + k + '.count">' + esc(g.count) + ' 人</span></div></div>';
+        }).join('') + '</div>' +
+        '<div class="oo-gl-foot" data-edit="footText">' + esc(p.footText) + '</div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- OO 群聊窗（含群公告与历史消息） ---------- */
+  def({
+    type: 'ooGroupChat',
+    sections: ['oo'],
+    name: 'OO 群聊',
+    group: 'OO',
+    width: 620,
+    x: 0,
+    y: 48,
+    icon: ICON.comments,
+    regions: [
+      { key: 'announce', label: '群公告（展开/收起）' },
+      { key: 'history', label: '历史消息（展开/收起）' },
+      { key: 'historyClose', label: '关闭历史消息' },
+      { key: 'more', label: '更多' },
+      { key: 'send', label: '发送' },
+      { key: 'close', label: '关闭群聊' },
+    ],
+    fields: [
+      { key: 'title', label: '群名称', type: 'text' },
+      { key: 'groupNo', label: '群号', type: 'text' },
+      { key: 'memberCount', label: '成员数', type: 'text' },
+      { key: 'announce', label: '群公告', type: 'textarea' },
+      { key: 'myAvatar', label: '我的头像', type: 'image' },
+      { key: 'inputPlaceholder', label: '输入区提示', type: 'text' },
+      { key: 'sendText', label: '发送按钮', type: 'text' },
+      { key: 'closeText', label: '关闭按钮', type: 'text' },
+      { key: 'historyTitle', label: '历史面板标题', type: 'text' },
+      { key: 'historySearch', label: '历史搜索占位', type: 'text' },
+      { key: 'dateLabel', label: '日期筛选标签', type: 'text' },
+      {
+        key: 'items', label: '群消息', type: 'list',
+        itemDefaults: { kind: 'text', side: 'other', name: '群成员', role: '', time: '16:33', text: '写点什么……', image: '', fileName: '', fileMeta: '' },
+        itemFields: [
+          { key: 'kind', label: '类型', type: 'select', options: [
+            { value: 'time', label: '时间分隔' },
+            { value: 'text', label: '文字' },
+            { value: 'image', label: '图片' },
+            { value: 'file', label: '文件' },
+          ] },
+          { key: 'side', label: '方向', type: 'select', options: [
+            { value: 'other', label: '他人' },
+            { value: 'me', label: '我' },
+          ] },
+          { key: 'name', label: '发言人', type: 'text' },
+          { key: 'role', label: '身份标签（群主/管理员）', type: 'text' },
+          { key: 'time', label: '时间', type: 'text' },
+          { key: 'text', label: '文字', type: 'textarea' },
+          { key: 'image', label: '图片', type: 'image' },
+          { key: 'fileName', label: '文件名', type: 'text' },
+          { key: 'fileMeta', label: '文件信息', type: 'text' },
+        ],
+      },
+      {
+        key: 'history', label: '历史消息（按日期）', type: 'list',
+        itemDefaults: { date: '2026/11/16', items: [] },
+        itemFields: [
+          { key: 'date', label: '日期', type: 'text' },
+          {
+            key: 'items', label: '当天消息', type: 'list',
+            itemDefaults: { time: '16:33', name: '群成员', text: '历史消息' },
+            itemFields: [
+              { key: 'time', label: '时间', type: 'text' },
+              { key: 'name', label: '昵称', type: 'text' },
+              { key: 'text', label: '内容', type: 'textarea' },
+            ],
+          },
+        ],
+      },
+    ],
+    defaults: {
+      title: '捕梦网筹备组',
+      groupNo: '810293741',
+      memberCount: '37',
+      announce: '明晚 20:00 排练《捕梦网》副歌，带谱子和水；迟到罚唱一首。',
+      myAvatar: AV.night,
+      inputPlaceholder: '发送消息，@群成员',
+      sendText: '发送',
+      closeText: '关闭',
+      historyTitle: '捕梦网筹备组 · 消息记录',
+      historySearch: '搜索群消息',
+      dateLabel: '发送日期',
+      items: [
+        { kind: 'time', side: 'other', name: '', role: '', time: '2026/11/16 15:40', text: '', image: '', fileName: '', fileMeta: '' },
+        { kind: 'file', side: 'other', name: '牧星者', role: '群主', time: '15:41', text: '', image: '', fileName: '捕梦网_分轨_v3.zip', fileMeta: '82.4 MB · 已上传群文件' },
+        { kind: 'text', side: 'other', name: '林晚', role: '', time: '15:43', text: '副歌第二遍的人声我重录了，气口改短了一点。', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'other', name: '咖啡不加糖', role: '管理员', time: '15:45', text: '收到，键盘那条我今晚补。', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'me', name: '枯鹃野鹤。', role: '', time: '15:47', text: '我明晚带监听过去，顺便把鼓的返送调一下。', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'other', name: '阿梧', role: '', time: '15:52', text: '海报初稿要不要先看一眼？明天就要定稿了。', image: '', fileName: '', fileMeta: '' },
+        { kind: 'image', side: 'other', name: '阿梧', role: '', time: '15:52', text: '', image: cover('群图片 · 海报初稿', '#2b2f45', '#6b4f8a'), fileName: '海报初稿_v2.jpg', fileMeta: '1.8 MB' },
+        { kind: 'time', side: 'other', name: '', role: '', time: '2026/11/15 23:10', text: '', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'other', name: '牧星者', role: '群主', time: '23:10', text: '今天先到这。明天 20:00，老地方，别迟到。', image: '', fileName: '', fileMeta: '' },
+        { kind: 'text', side: 'me', name: '枯鹃野鹤。', role: '', time: '23:12', text: '晚安。', image: '', fileName: '', fileMeta: '' },
+      ],
+      history: [
+        { date: '2026/11/16', items: [
+          { time: '15:52', name: '阿梧', text: '海报初稿要不要先看一眼？' },
+          { time: '15:47', name: '枯鹃野鹤。', text: '我明晚带监听过去。' },
+          { time: '15:41', name: '牧星者', text: '分轨 v3 传群文件了。' },
+        ] },
+        { date: '2026/11/15', items: [
+          { time: '23:10', name: '牧星者', text: '明天 20:00，老地方。' },
+        ] },
+        { date: '2026/11/14', items: [
+          { time: '21:05', name: '林晚', text: '主歌的弦乐先按这版走。' },
+          { time: '21:02', name: '咖啡不加糖', text: '好，我记一下 BPM。' },
+        ] },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const items = Array.isArray(p.items) ? p.items : [];
+      const history = Array.isArray(p.history) ? p.history : [];
+      const dates = history.map(function (g) { return g.date; }).filter(Boolean);
+      return (
+        '<section class="oo-chat oo-gchat">' +
+        '<div class="oo-chat-head"><div class="oo-gchat-title"><b data-edit="title">' + esc(p.title) + '</b>' +
+        '<em data-edit="memberCount">' + esc(p.memberCount) + ' 人</em>' +
+        '<span class="oo-gchat-no">群号 <span data-edit="groupNo">' + esc(p.groupNo) + '</span></span></div>' +
+        '<div class="oo-chat-tools"><span data-region="announce" title="群公告">📢</span>' +
+        '<span class="oo-clock" data-region="history" title="消息记录">🕘</span><span data-region="more">⋯</span></div></div>' +
+        '<div class="oo-gannounce" data-panel="announce" hidden><b>群公告</b><p data-edit="announce">' + nl2br(p.announce) + '</p></div>' +
+        '<div class="oo-msg-area">' + items.map(function (m, i) {
+          const k = 'items.' + i;
+          if (m.kind === 'time') return '<div class="oo-time" data-edit="' + k + '.time">' + esc(m.time) + '</div>';
+          const ava = m.side === 'me' ? p.myAvatar : avatar(String(m.name || '群').slice(0, 1), '#e7f1fd', '#2f80d8');
+          const nameLine = '<span class="oo-gname"><span data-edit="' + k + '.name">' + esc(m.name) + '</span>' +
+            (m.role ? '<em class="oo-grole" data-edit="' + k + '.role">' + esc(m.role) + '</em>' : '') + '</span>';
+          const body = m.kind === 'image'
+            ? '<div class="oo-file"><img class="oo-file-img" src="' + esc(m.image) + '" data-img="' + k + '.image" alt="">' +
+              '<b data-edit="' + k + '.fileName">' + esc(m.fileName) + '</b><em data-edit="' + k + '.fileMeta">' + esc(m.fileMeta) + '</em></div>'
+            : m.kind === 'file'
+              ? '<div class="oo-file plain"><span class="oo-file-ico">📄</span><b data-edit="' + k + '.fileName">' + esc(m.fileName) + '</b>' +
+                '<em data-edit="' + k + '.fileMeta">' + esc(m.fileMeta) + '</em></div>'
+              : '<div class="oo-bubble" data-edit="' + k + '.text">' + nl2br(m.text) + '</div>';
+          return '<div class="oo-msg' + (m.side === 'me' ? ' me' : '') + '">' +
+            '<img class="oo-ava" src="' + esc(ava) + '" alt="">' +
+            '<div class="oo-msg-body">' + nameLine + body + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="oo-editor"><div class="oo-editor-bar"><span>😊</span><span>✂</span><span>📁</span><span>🖼</span><span>📷</span><span>🎤</span>' +
+        '<span class="oo-clock" data-region="history" title="消息记录">🕘</span></div>' +
+        '<div class="oo-input" data-edit="inputPlaceholder">' + esc(p.inputPlaceholder) + '</div>' +
+        '<div class="oo-send-row"><span class="oo-btn ghost" data-region="close"><span data-edit="closeText">' + esc(p.closeText) + '</span></span>' +
+        '<span class="oo-btn primary" data-region="send"><span data-edit="sendText">' + esc(p.sendText) + '</span></span></div></div>' +
+        '<div class="oo-history" data-panel="history" hidden>' +
+        '<div class="oo-h-head"><b data-edit="historyTitle">' + esc(p.historyTitle) + '</b><span class="oo-h-close" data-region="historyClose">×</span></div>' +
+        '<div class="oo-h-tabs"><span class="on">全部</span><span>图片视频</span><span>表情</span><span>文件</span><span>链接</span></div>' +
+        '<div class="oo-h-search">🔍 <span data-edit="historySearch">' + esc(p.historySearch) + '</span></div>' +
+        '<div class="oo-h-filter"><span data-edit="dateLabel">' + esc(p.dateLabel) + '</span>' +
+        '<select class="oo-date-select"><option value="">全部日期</option>' +
+        dates.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="oo-h-days">' + history.map(function (g, gi) {
+          return '<div class="oo-day" data-date="' + esc(g.date) + '"><b data-edit="history.' + gi + '.date">' + esc(g.date) + '</b>' +
+            (Array.isArray(g.items) ? g.items : []).map(function (h, hi) {
+              return '<div class="oo-h-msg"><span class="oo-h-ava">' + esc(String(h.name || '群').slice(0, 1)) + '</span>' +
+                '<div><span data-edit="history.' + gi + '.items.' + hi + '.name">' + esc(h.name) + '</span>' +
+                '<em data-edit="history.' + gi + '.items.' + hi + '.time">' + esc(h.time) + '</em>' +
+                '<p data-edit="history.' + gi + '.items.' + hi + '.text">' + esc(h.text) + '</p></div></div>';
+            }).join('') + '</div>';
+        }).join('') + '</div></div>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------- OO 群成员栏 ---------- */
+  def({
+    type: 'ooGroupMembers',
+    sections: ['oo'],
+    name: 'OO 群成员栏',
+    group: 'OO',
+    width: 380,
+    x: 620,
+    y: 48,
+    icon: ICON.people,
+    regions: function (node) {
+      const list = (node && node.props && node.props.members) || [];
+      return [{ key: 'all', label: '查看全部成员' }, { key: 'announce', label: '群公告' }].concat(
+        list.map(function (m, i) { return { key: 'member.' + i, label: '成员：' + (m.name || '成员 ' + (i + 1)) }; })
+      );
+    },
+    fields: [
+      { key: 'groupAvatar', label: '群头像', type: 'image' },
+      { key: 'groupName', label: '群名称', type: 'text' },
+      { key: 'groupNo', label: '群号', type: 'text' },
+      { key: 'count', label: '成员数', type: 'text' },
+      { key: 'intro', label: '群简介', type: 'textarea' },
+      { key: 'announce', label: '群公告', type: 'textarea' },
+      { key: 'allText', label: '全部成员文案', type: 'text' },
+      {
+        key: 'members', label: '成员列表', type: 'list',
+        itemDefaults: { avatar: avatar('员', '#e7f1fd', '#2f80d8'), name: '新成员', role: '', sign: '' },
+        itemFields: [
+          { key: 'avatar', label: '头像', type: 'image' },
+          { key: 'name', label: '昵称', type: 'text' },
+          { key: 'role', label: '身份（群主/管理员）', type: 'text' },
+          { key: 'sign', label: '签名', type: 'text' },
+        ],
+      },
+    ],
+    defaults: {
+      groupAvatar: avatar('捕', '#e7f1fd', '#2f80d8'),
+      groupName: '捕梦网筹备组',
+      groupNo: '810293741',
+      count: '37',
+      intro: '《捕梦网》制作组内部群：排练、分轨、海报与物料都在这里。',
+      announce: '明晚 20:00 排练《捕梦网》副歌，带谱子和水；迟到罚唱一首。',
+      allText: '查看全部 37 人',
+      members: [
+        { avatar: avatar('星', '#d3f9d8', '#4ea35f'), name: '牧星者', role: '群主', sign: '把梦做完再醒' },
+        { avatar: AV.lin, name: '林晚', role: '', sign: '谱子还在改' },
+        { avatar: avatar('咖', '#fff3bf', '#c08a1e'), name: '咖啡不加糖', role: '管理员', sign: '今天也在补键盘' },
+        { avatar: AV.night, name: '枯鹃野鹤。', role: '', sign: '无病呻吟是苦口良药' },
+        { avatar: avatar('梧', '#e5dbff', '#7a5cc4'), name: '阿梧', role: '', sign: '海报第一稿' },
+        { avatar: avatar('半', '#ffe3e3', '#c0392b'), name: '半夏', role: '', sign: '贝斯手，勿扰' },
+        { avatar: avatar('迟', '#e7f1fd', '#2f80d8'), name: '迟到的风', role: '', sign: '鼓组调音中' },
+        { avatar: avatar('N', '#edf2f7', '#5c6b7a'), name: '键盘手N', role: '', sign: '弦乐铺底' },
+      ],
+    },
+    render(n) {
+      const p = n.props || {};
+      const list = Array.isArray(p.members) ? p.members : [];
+      return (
+        '<aside class="oo-group-members">' +
+        '<div class="oo-gm-card"><img class="oo-gm-ava" src="' + esc(p.groupAvatar) + '" data-img="groupAvatar" alt="">' +
+        '<b data-edit="groupName">' + esc(p.groupName) + '</b>' +
+        '<span>群号 <span data-edit="groupNo">' + esc(p.groupNo) + '</span> · <span data-edit="count">' + esc(p.count) + '</span> 人</span>' +
+        '<p data-edit="intro">' + nl2br(p.intro) + '</p></div>' +
+        '<div class="oo-gm-sec"><div class="oo-gm-title"><b>群公告</b><span data-region="announce">查看</span></div>' +
+        '<p class="oo-gm-announce" data-edit="announce">' + nl2br(p.announce) + '</p></div>' +
+        '<div class="oo-gm-sec"><div class="oo-gm-title"><b>群成员</b><span data-region="all"><span data-edit="allText">' + esc(p.allText) + '</span></span></div>' +
+        '<div class="oo-gm-rows">' + list.map(function (m, i) {
+          return '<div class="oo-gm-row" data-region="member.' + i + '">' +
+            '<img src="' + esc(m.avatar) + '" data-img="members.' + i + '.avatar" alt="">' +
+            '<div><b data-edit="members.' + i + '.name">' + esc(m.name) + '</b>' +
+            '<span data-edit="members.' + i + '.sign">' + esc(m.sign) + '</span></div>' +
+            (m.role ? '<em data-edit="members.' + i + '.role">' + esc(m.role) + '</em>' : '') + '</div>';
+        }).join('') + '</div></div>' +
+        '</aside>'
+      );
+    },
+  });
+
   /* ================= 学校官网（official 分区） ================= */
 
   const MC_NAV = { 首页: 'home', 学校概况: 'about', 机构设置: 'org', 艺术实践: 'practice' };
+
 
   /* ---------- 官网顶栏 ---------- */
   def({
@@ -2946,7 +3270,7 @@
     },
     {
       name: 'OO',
-      types: ['ooLogin', 'ooTitlebar', 'ooChat', 'ooContacts'],
+      types: ['ooLogin', 'ooTitlebar', 'ooChat', 'ooContacts', 'ooGroupList', 'ooGroupChat', 'ooGroupMembers'],
     },
     {
       name: '官网',

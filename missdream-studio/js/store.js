@@ -1000,6 +1000,71 @@
 
     /* ---------- OO 分区示例页 ---------- */
     function ooPages() {
+      function ooTitlebarNode(groupsPage) {
+        return makeNode('ooTitlebar', 0, 0, 1000, {}, [], {
+          regionActions: {
+            avatar: [{ type: 'toast', text: '示例：个人资料' }],
+            groups: [{ type: 'goto', page: groupsPage || 'o_groups' }],
+            logout: [{ type: 'oologout' }],
+            'win.min': [{ type: 'toast', text: '示例：最小化' }],
+            'win.max': [{ type: 'toast', text: '示例：最大化' }],
+            'win.close': [{ type: 'toast', text: '示例：关闭窗口' }],
+          },
+        });
+      }
+      function ooContactsNode() {
+        return makeNode('ooContacts', 620, 48, 380, {}, [], {
+          regionActions: {
+            me: [{ type: 'toast', text: '示例：个人资料' }],
+            search: [{ type: 'toast', text: '示例：搜索' }],
+            'conv.0': [{ type: 'toast', text: '示例：牧星者' }],
+            'conv.1': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.2': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.3': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.5': [{ type: 'goto', page: 'o_group' }],
+          },
+        });
+      }
+      function groupMembersNode(cfg) {
+        const base = (MD.COMPONENTS.ooGroupMembers || {}).defaults || {};
+        const merged = Object.assign({}, base, cfg || {});
+        const acts = {
+          all: [{ type: 'toast', text: '群成员共 ' + merged.count + ' 人' }],
+          announce: [{ type: 'toast', text: '群公告：' + String(merged.announce || '暂无公告').slice(0, 40) }],
+        };
+        (merged.members || []).forEach(function (m, i) {
+          acts['member.' + i] = [{ type: 'toast', text: '已在输入框 @' + m.name }];
+        });
+        return makeNode('ooGroupMembers', 620, 48, 380, cfg, [], { regionActions: acts });
+      }
+      function groupChatNode(cfg) {
+        return makeNode('ooGroupChat', 0, 48, 620, {
+          title: cfg.title,
+          groupNo: cfg.groupNo,
+          memberCount: cfg.memberCount,
+          announce: cfg.announce,
+          items: cfg.items,
+          history: cfg.history,
+        }, [], {
+          regionActions: {
+            announce: [{ type: 'toggle', panel: 'announce' }],
+            history: [{ type: 'toggle', panel: 'history' }],
+            historyClose: [{ type: 'toggle', panel: 'history' }],
+            more: [{ type: 'toast', text: '示例：群设置' }],
+            send: [{ type: 'toast', text: '示例：消息已发送' }],
+            close: [{ type: 'toast', text: '示例：关闭群聊' }],
+          },
+        });
+      }
+      function groupPage(id, name, url, chat, members) {
+        return {
+          id: id, section: 'oo', name: name, url: url, background: '#eef3fa',
+          nodes: [ooTitlebarNode('o_groups'), groupChatNode(chat), groupMembersNode(members)],
+        };
+      }
+      function gAva(letter, c1, c2) { return MD.avatar(letter, c1, c2); }
+
       const login = {
         id: 'o_login',
         section: 'oo',
@@ -1032,17 +1097,7 @@
         background: '#eef3fa',
         nodes: [],
       };
-      main.nodes.push(
-        makeNode('ooTitlebar', 0, 0, 1000, {}, [], {
-          regionActions: {
-            avatar: [{ type: 'toast', text: '示例：个人资料' }],
-            logout: [{ type: 'oologout' }],
-            'win.min': [{ type: 'toast', text: '示例：最小化' }],
-            'win.max': [{ type: 'toast', text: '示例：最大化' }],
-            'win.close': [{ type: 'toast', text: '示例：关闭窗口' }],
-          },
-        })
-      );
+      main.nodes.push(ooTitlebarNode('o_groups'));
       main.nodes.push(
         makeNode('ooChat', 0, 48, 620, {}, [], {
           regionActions: {
@@ -1056,21 +1111,135 @@
           },
         })
       );
-      main.nodes.push(
-        makeNode('ooContacts', 620, 48, 380, {}, [], {
+      main.nodes.push(ooContactsNode());
+
+      /* 群列表页：左侧群列表 + 右侧会话栏 */
+      const groupsPage = {
+        id: 'o_groups',
+        section: 'oo',
+        name: 'OO 群消息',
+        url: 'oo/groups.html',
+        background: '#eef3fa',
+        nodes: [],
+      };
+      groupsPage.nodes.push(ooTitlebarNode('o_groups'));
+      groupsPage.nodes.push(
+        makeNode('ooGroupList', 0, 48, 620, {
+          items: [
+            { avatar: gAva('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', count: '37', preview: '牧星者：[文件] 捕梦网_分轨_v3.zip', time: '昨天', badge: '12', targetPage: 'o_group' },
+            { avatar: gAva('三', '#fff3bf', '#c08a1e'), name: '高三（3）班 · 毕业前夜', count: '28', preview: '班长 陈遇：周六晚七点，老地方', time: '11/30', badge: '3', targetPage: 'o_group_class' },
+            { avatar: gAva('动', '#e5dbff', '#7a5cc4'), name: '南城大学 · 动画社', count: '56', preview: '社长 沈砚：招新短片还差一组手部镜头', time: '11/28', badge: '', targetPage: 'o_group_club' },
+          ],
+        }, [], {
           regionActions: {
-            me: [{ type: 'toast', text: '示例：个人资料' }],
-            search: [{ type: 'toast', text: '示例：搜索' }],
-            'conv.0': [{ type: 'toast', text: '示例：牧星者' }],
-            'conv.1': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.2': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.3': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
+            search: [{ type: 'toast', text: '示例：搜索群聊' }],
+            create: [{ type: 'toast', text: '示例：发起群聊' }],
+            'group.0': [{ type: 'goto', page: 'o_group' }],
+            'group.1': [{ type: 'goto', page: 'o_group_class' }],
+            'group.2': [{ type: 'goto', page: 'o_group_club' }],
           },
         })
       );
+      groupsPage.nodes.push(ooContactsNode());
 
-      return [login, main];
+      const g1 = groupPage('o_group', '群聊 · 捕梦网筹备组', 'oo/group-main.html', {
+        title: '捕梦网筹备组',
+        groupNo: '810293741',
+        memberCount: '37',
+        announce: '明晚 20:00 排练《捕梦网》副歌，带谱子和水；迟到罚唱一首。',
+      }, {
+        count: '37',
+      });
+
+      const g2 = groupPage('o_group_class', '群聊 · 高三（3）班', 'oo/group-class.html', {
+        title: '高三（3）班 · 毕业前夜',
+        groupNo: '445120087',
+        memberCount: '28',
+        announce: '毕业相册素材 12/10 截止；周六晚七点，老地方聚。',
+        items: [
+          { kind: 'time', side: 'other', name: '', role: '', time: '2026/11/30 19:20', text: '', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '班长 陈遇', role: '群主', time: '19:21', text: '周六晚七点，老地方。能来的扣 1。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '林晚', role: '', time: '19:22', text: '1', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '周叙', role: '', time: '19:23', text: '1，我带相机。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'me', name: '枯鹃野鹤。', role: '', time: '19:25', text: '1', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '学委 顾小满', role: '', time: '19:30', text: '毕业相册还差大家的单人照，12/10 前发我，别拖。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '后排 阿梧', role: '', time: '19:33', text: '能不能别放我上课睡觉那张', image: '', fileName: '', fileMeta: '' },
+          { kind: 'time', side: 'other', name: '', role: '', time: '2026/11/29 22:10', text: '', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'me', name: '枯鹃野鹤。', role: '', time: '22:11', text: '照片我挑好了，明天发群里。', image: '', fileName: '', fileMeta: '' },
+        ],
+        history: [
+          { date: '2026/11/30', items: [
+            { time: '19:30', name: '学委 顾小满', text: '单人照 12/10 前发我。' },
+            { time: '19:21', name: '班长 陈遇', text: '周六晚七点，老地方。' },
+          ] },
+          { date: '2026/11/29', items: [
+            { time: '22:11', name: '枯鹃野鹤。', text: '照片我挑好了。' },
+          ] },
+        ],
+      }, {
+        groupAvatar: gAva('三', '#fff3bf', '#c08a1e'),
+        groupName: '高三（3）班 · 毕业前夜',
+        groupNo: '445120087',
+        count: '28',
+        intro: '东方中学 2016 届（3）班：毕业前夜、相册与散伙饭。',
+        announce: '毕业相册素材 12/10 截止；周六晚七点，老地方聚。',
+        allText: '查看全部 28 人',
+        members: [
+          { avatar: gAva('陈', '#d3f9d8', '#4ea35f'), name: '班长 陈遇', role: '群主', sign: '最后一个月也别迟到' },
+          { avatar: AV.lin, name: '林晚', role: '', sign: '拍照站最后一排' },
+          { avatar: AV.zhou, name: '周叙', role: '', sign: '相机已充电' },
+          { avatar: AV.night, name: '枯鹃野鹤。', role: '', sign: '无病呻吟是苦口良药' },
+          { avatar: gAva('满', '#ffe3e3', '#c0392b'), name: '学委 顾小满', role: '管理员', sign: '相册进度 62%' },
+          { avatar: AV.gua, name: '后排 阿梧', role: '', sign: '别拍我睡觉' },
+          { avatar: gAva('K', '#edf2f7', '#5c6b7a'), name: '体育委员 老K', role: '', sign: '散伙饭我订位' },
+        ],
+      });
+
+      const g3 = groupPage('o_group_club', '群聊 · 动画社', 'oo/group-club.html', {
+        title: '南城大学 · 动画社',
+        groupNo: '602318875',
+        memberCount: '56',
+        announce: '招新短片 12/15 交片，还缺一组手部镜头；有空的同学在群里接龙。',
+        items: [
+          { kind: 'time', side: 'other', name: '', role: '', time: '2026/11/28 14:05', text: '', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '社长 沈砚', role: '群主', time: '14:06', text: '招新短片 12/15 交片，现在缺一组手部特写。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '分镜 阿梧', role: '管理员', time: '14:08', text: '我今晚把分镜补齐，明早发群文件。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '原画 鲤鱼', role: '', time: '14:12', text: '手部我来画，参考放群里了。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'image', side: 'other', name: '原画 鲤鱼', role: '', time: '14:13', text: '', image: MD.cover('群图片 · 手部参考', '#1f2a37', '#3d9df0'), fileName: '手部参考_01.png', fileMeta: '642 KB' },
+          { kind: 'text', side: 'me', name: '枯鹃野鹤。', role: '', time: '14:20', text: '后期我可以接，但要在 12/10 前拿到成片。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '音乐 林晚', role: '', time: '14:22', text: '配乐我先出一版 demo，明天给你们听。', image: '', fileName: '', fileMeta: '' },
+          { kind: 'time', side: 'other', name: '', role: '', time: '2026/11/27 21:40', text: '', image: '', fileName: '', fileMeta: '' },
+          { kind: 'text', side: 'other', name: '社长 沈砚', role: '群主', time: '21:41', text: '这周先对一次粗剪，时间我另约。', image: '', fileName: '', fileMeta: '' },
+        ],
+        history: [
+          { date: '2026/11/28', items: [
+            { time: '14:22', name: '音乐 林晚', text: '配乐先出一版 demo。' },
+            { time: '14:06', name: '社长 沈砚', text: '缺一组手部特写。' },
+          ] },
+          { date: '2026/11/27', items: [
+            { time: '21:41', name: '社长 沈砚', text: '这周先对一次粗剪。' },
+          ] },
+        ],
+      }, {
+        groupAvatar: gAva('动', '#e5dbff', '#7a5cc4'),
+        groupName: '南城大学 · 动画社',
+        groupNo: '602318875',
+        count: '56',
+        intro: '南城大学动画社：招新短片、原创动画与放映活动。',
+        announce: '招新短片 12/15 交片，还缺一组手部镜头；有空的同学在群里接龙。',
+        allText: '查看全部 56 人',
+        members: [
+          { avatar: gAva('沈', '#d3f9d8', '#4ea35f'), name: '社长 沈砚', role: '群主', sign: '交片日就是起床日' },
+          { avatar: AV.gua, name: '分镜 阿梧', role: '管理员', sign: '分镜补到第 42 格' },
+          { avatar: gAva('鲤', '#e7f1fd', '#2f80d8'), name: '原画 鲤鱼', role: '', sign: '手部练习中' },
+          { avatar: AV.night, name: '枯鹃野鹤。', role: '', sign: '后期可以接' },
+          { avatar: gAva('半', '#ffe3e3', '#c0392b'), name: '后期 半夏', role: '', sign: '调色先放一放' },
+          { avatar: AV.lin, name: '音乐 林晚', role: '', sign: '配乐 demo 在路上' },
+          { avatar: gAva('满', '#fff3bf', '#c08a1e'), name: '新人 小满', role: '', sign: '刚进社，请多关照' },
+        ],
+      });
+
+      return [login, main, groupsPage, g1, g2, g3];
     }
 
     /* ---------- 学校官网分区示例页 ---------- */
@@ -1229,6 +1398,7 @@
       demoSeed: 2,
       forumSeed: 1,
       ooSeed: 1,
+      ooGroupSeed: 1,
       officialSeed: 1,
       pages: pages,
       activePage: 'p1',
@@ -1428,6 +1598,55 @@
     return added;
   }
 
+  const OO_GROUP_PAGE_IDS = ['o_groups', 'o_group', 'o_group_class', 'o_group_club'];
+
+  /* 旧工程补齐 OO 群消息页（幂等，只补一次）：
+     加 4 个群页面；给已有 OO 标题栏补「群聊」入口；给会话栏补一个群会话。 */
+  function seedOOGroupPages(s) {
+    if (s.ooGroupSeed) return 0;
+    const def = defaultProject();
+    let changed = 0;
+    OO_GROUP_PAGE_IDS.forEach(function (id) {
+      if ((s.pages || []).some(function (p) { return p.id === id; })) return;
+      const p = def.pages.find(function (x) { return x.id === id; });
+      if (p) {
+        s.pages.push(JSON.parse(JSON.stringify(p)));
+        changed++;
+      }
+    });
+    (s.pages || []).forEach(function (p) {
+      if (p.section !== 'oo') return;
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'ooTitlebar') {
+          n.regionActions = n.regionActions || {};
+          if (!n.regionActions.groups || !n.regionActions.groups.length) {
+            n.regionActions.groups = [{ type: 'goto', page: 'o_groups' }];
+            changed++;
+          }
+        }
+        if (n.type === 'ooContacts' && Array.isArray((n.props || {}).items)) {
+          const hasGroup = n.props.items.some(function (it) {
+            return it && (it.name || '').indexOf('捕梦网筹备组') >= 0;
+          });
+          if (!hasGroup) {
+            n.props.items.push({
+              avatar: MD.avatar('捕', '#e7f1fd', '#2f80d8'),
+              name: '捕梦网筹备组',
+              preview: '牧星者：分轨 v3 传群文件了',
+              time: '昨天',
+              badge: '12',
+            });
+            n.regionActions = n.regionActions || {};
+            n.regionActions['conv.' + (n.props.items.length - 1)] = [{ type: 'goto', page: 'o_group' }];
+            changed++;
+          }
+        }
+      });
+    });
+    s.ooGroupSeed = 1;
+    return changed;
+  }
+
   const OFFICIAL_PAGE_IDS = [
     'o_school', 'm_about', 'm_org', 'm_practice',
     'm_contest_2026', 'm_contest_2025', 'm_contest_2024', 'm_contest_2023', 'm_404',
@@ -1494,11 +1713,12 @@
           const seeded = seedDemoPages(state);
           const forumSeeded = seedForumPages(state);
           const ooSeeded = seedOOPages(state);
+          const ooGroupSeeded = seedOOGroupPages(state);
           const officialSeeded = seedOfficialPages(state);
           const upgraded = upgradeBiliFeatures(state);
           const repaired = repairFullWidthBlocks(state);
           const topicLinked = upgradeForumTopicLinks(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || officialSeeded || upgraded || repaired || topicLinked) {
+          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -1569,6 +1789,7 @@
     seedDemoPages: seedDemoPages,
     seedForumPages: seedForumPages,
     seedOOPages: seedOOPages,
+    seedOOGroupPages: seedOOGroupPages,
     seedOfficialPages: seedOfficialPages,
     upgradeBiliFeatures: upgradeBiliFeatures,
     upgradeForumTopicLinks: upgradeForumTopicLinks,

@@ -2576,11 +2576,9 @@
     });
   }
 
+  /* 试玩从当前页开始；OO 主界面默认已登录初始账号，不再强制回登录页。 */
   function previewStartId(s) {
-    let id = s.activePage || (s.pages[0] && s.pages[0].id);
-    const p = s.pages.find(function (x) { return x.id === id; });
-    if (p && p.section === 'oo' && p.id === 'o_main') return 'o_login';
-    return id;
+    return s.activePage || (s.pages[0] && s.pages[0].id);
   }
 
   function openPreview() {
