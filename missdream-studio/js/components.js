@@ -213,6 +213,7 @@
     regions: [
       { key: 'logo', label: '微博 Logo（返回主界面）' },
       { key: 'search', label: '搜索框（输入关键词）' },
+      { key: 'login', label: '登录 / 当前账号' },
       { key: 'avatar', label: '当前用户头像（个人主页）' },
     ],
     fields: [
@@ -220,6 +221,7 @@
       { key: 'nav', label: '导航（空格分隔）', type: 'text' },
       { key: 'active', label: '当前高亮项', type: 'text' },
       { key: 'search', label: '搜索框文案', type: 'text' },
+      { key: 'loginText', label: '登录按钮文案', type: 'text' },
       { key: 'avatar', label: '右侧头像', type: 'image' },
     ],
     defaults: {
@@ -227,6 +229,7 @@
       nav: '首页 发现 消息 我',
       active: '首页',
       search: '搜索微界内容',
+      loginText: '登录',
       avatar: AV.lin,
     },
     render(n) {
@@ -241,8 +244,113 @@
         '<div class="wj-logo" data-region="logo"><span class="wj-logo-mark">微</span><span data-edit="logo">' + esc(p.logo) + '</span></div>' +
         '<nav class="wj-nav">' + nav + '</nav>' +
         '<div class="wj-search" data-region="search">' + I.search + '<span data-edit="search">' + esc(p.search) + '</span></div>' +
+        '<span class="wj-login" data-region="login" data-weibo-entry><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
         '<img class="wj-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
         '</div></header>'
+      );
+    },
+  });
+
+  /* ---------------- 微界 · 登录 ---------------- */
+  def({
+    type: 'weiboLogin',
+    sections: ['weijie'],
+    name: '微界登录',
+    group: '微界',
+    width: 460,
+    x: 270,
+    y: 110,
+    icon: ICON.profile,
+    regions: [
+      { key: 'login', label: '登录' },
+      { key: 'phoneTab', label: '验证码登录（屏蔽）' },
+      { key: 'forgot', label: '忘记密码（占位）' },
+      { key: 'terms', label: '用户协议' },
+      { key: 'privacy', label: '隐私条款' },
+      { key: 'back', label: '先逛逛（返回首页）' },
+    ],
+    fields: [
+      { key: 'brand', label: '标识', type: 'text' },
+      { key: 'accountTab', label: '账号登录文案', type: 'text' },
+      { key: 'phoneTab', label: '验证码登录文案', type: 'text' },
+      { key: 'account', label: '账号', type: 'text' },
+      { key: 'password', label: '密码', type: 'text' },
+      { key: 'userName', label: '登录后显示的昵称', type: 'text' },
+      { key: 'accountLabel', label: '账号字段名', type: 'text' },
+      { key: 'passwordLabel', label: '密码字段名', type: 'text' },
+      { key: 'forgotText', label: '忘记密码文案', type: 'text' },
+      { key: 'loginText', label: '登录按钮', type: 'text' },
+      { key: 'agreeText', label: '协议说明', type: 'text' },
+      { key: 'termsText', label: '用户协议文案', type: 'text' },
+      { key: 'privacyText', label: '隐私条款文案', type: 'text' },
+      { key: 'backText', label: '先逛逛文案', type: 'text' },
+    ],
+    defaults: {
+      brand: '微界',
+      accountTab: '账号登录',
+      phoneTab: '验证码登录',
+      account: 'linwan',
+      password: 'linwan0523',
+      userName: '林晚',
+      accountLabel: '手机号或邮箱',
+      passwordLabel: '密码',
+      forgotText: '忘记密码',
+      loginText: '登录',
+      agreeText: '未注册手机验证后自动登录，注册即代表同意',
+      termsText: '《用户协议》',
+      privacyText: '《隐私条款》',
+      backText: '先逛逛',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="wj-loginpage">' +
+        '<div class="wj-login-brandrow"><span class="wj-login-logo">◉</span><b data-edit="brand">' + esc(p.brand) + '</b></div>' +
+        '<div class="wj-login-tabs"><span class="on" data-edit="accountTab">' + esc(p.accountTab) + '</span>' +
+        '<span class="off" data-region="phoneTab" data-edit="phoneTab">' + esc(p.phoneTab) + '</span></div>' +
+        '<label class="wj-login-field"><span data-edit="accountLabel">' + esc(p.accountLabel) + '</span>' +
+        '<input class="wj-user" type="text" autocomplete="off"></label>' +
+        '<label class="wj-login-field"><span data-edit="passwordLabel">' + esc(p.passwordLabel) + '</span>' +
+        '<input class="wj-pass" type="password" autocomplete="off">' +
+        '<em class="wj-login-forgot" data-region="forgot" data-edit="forgotText">' + esc(p.forgotText) + '</em></label>' +
+        '<div class="wj-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></div>' +
+        '<p class="wj-login-agree"><span data-edit="agreeText">' + esc(p.agreeText) + '</span> ' +
+        '<b data-region="terms" data-edit="termsText">' + esc(p.termsText) + '</b>' +
+        '<b data-region="privacy" data-edit="privacyText">' + esc(p.privacyText) + '</b></p>' +
+        '<span class="wj-login-back" data-region="back"><span data-edit="backText">' + esc(p.backText) + '</span></span>' +
+        '</section>'
+      );
+    },
+  });
+
+  /* ---------------- 微界 · 登录提示 ---------------- */
+  def({
+    type: 'weiboLoginTip',
+    sections: ['weijie'],
+    name: '微界登录提示',
+    group: '微界',
+    width: 600,
+    x: 140,
+    y: 80,
+    icon: ICON.profile,
+    regions: [{ key: 'login', label: '去登录' }],
+    fields: [
+      { key: 'text', label: '提示文案', type: 'text' },
+      { key: 'note', label: '辅助说明', type: 'text' },
+      { key: 'buttonText', label: '按钮文案', type: 'text' },
+    ],
+    defaults: {
+      text: '登录后可查看仅好友 / 粉丝可见的微博',
+      note: '未登录时只显示公开微博',
+      buttonText: '立即登录',
+    },
+    render(n) {
+      const p = n.props || {};
+      return (
+        '<section class="wj-login-tip">' +
+        '<div class="wj-lt-text"><b data-edit="text">' + esc(p.text) + '</b><span data-edit="note">' + esc(p.note) + '</span></div>' +
+        '<span class="wj-lt-btn" data-region="login"><span data-edit="buttonText">' + esc(p.buttonText) + '</span></span>' +
+        '</section>'
       );
     },
   });
@@ -289,6 +397,22 @@
     { key: 'likes', label: '赞', type: 'text' },
   ];
   const POST_ITEM_DEFAULT = { avatar: AV.anon, name: '新用户', time: '刚刚', content: '写点什么……', contentFormat: 'text', likes: '0' };
+
+  /* 微界帖子的可见范围标注（参考微博：仅粉丝可见 / 好友圈 / 仅自己可见） */
+  const POST_VIS = {
+    fans: { label: '仅粉丝可见', cls: 'fans', icon: '' },
+    friends: { label: '好友圈', cls: 'friends', icon: '<span class="wj-vis-ico">◉</span>' },
+    self: { label: '仅自己可见', cls: 'self', icon: '' },
+  };
+  function postVisibilityHTML(p) {
+    const v = POST_VIS[(p || {}).visibility];
+    if (!v) return '';
+    return (
+      '<div class="wj-vis wj-vis-' + v.cls + '"><span class="wj-vis-text">' + v.icon + esc(v.label) + '</span>' +
+      '<span class="wj-vis-fold">⌄</span></div>'
+    );
+  }
+
 
   function postRows(items, base, mode) {
     return (Array.isArray(items) ? items : [])
@@ -341,6 +465,14 @@
       { key: 'avatar', label: '头像', type: 'image' },
       { key: 'name', label: '昵称', type: 'text' },
       { key: 'time', label: '时间', type: 'text' },
+      {
+        key: 'visibility', label: '可见范围', type: 'select', options: [
+          { value: 'public', label: '公开（不登录也可见）' },
+          { value: 'fans', label: '仅粉丝可见' },
+          { value: 'friends', label: '仅好友可见（好友圈）' },
+          { value: 'self', label: '仅自己可见' },
+        ],
+      },
       { key: 'supertopic', label: '超话名（留空 = 不挂超话）', type: 'text' },
       { key: 'supertopicPage', label: '超话页面（点击跳转）', type: 'page' },
       { key: 'content', label: '正文', type: 'textarea', rich: true },
@@ -356,6 +488,7 @@
       avatar: AV.lin,
       name: '林晚',
       time: '3 小时前 · 来自 微界网页版',
+      visibility: 'public',
       supertopic: '',
       supertopicPage: '',
       contentFormat: 'text',
@@ -376,6 +509,7 @@
         : '';
       return (
         '<article class="wj-card wj-post">' +
+        postVisibilityHTML(p) +
         '<div class="wj-post-head">' +
         '<img class="wj-avatar" src="' + esc(p.avatar) + '" data-img="avatar" alt="">' +
         '<div class="wj-post-meta">' +
@@ -2405,7 +2539,7 @@
     icon: ICON.header,
     regions: [
       { key: 'avatar', label: '当前用户' },
-      { key: 'groups', label: '群聊入口' },
+      { key: 'home', label: '回消息（群聊页用）' },
       { key: 'logout', label: '退出登录' },
       { key: 'win.min', label: '最小化' },
       { key: 'win.max', label: '最大化' },
@@ -2416,10 +2550,10 @@
       { key: 'title', label: '标题', type: 'text' },
       { key: 'user', label: '当前用户', type: 'text' },
       { key: 'status', label: '状态', type: 'text' },
-      { key: 'groupsText', label: '群聊按钮文案', type: 'text' },
+      { key: 'homeText', label: '消息按钮文案（留空隐藏）', type: 'text' },
       { key: 'logoutText', label: '退出文案', type: 'text' },
     ],
-    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线', groupsText: '群聊', logoutText: '退出' },
+    defaults: { brand: 'OO', title: '桌面版', user: '枯鹃野鹤。', status: '在线', homeText: '', logoutText: '退出' },
     render(n) {
       const p = n.props || {};
       return (
@@ -2428,7 +2562,9 @@
         '<b data-edit="title">' + esc(p.title) + '</b></div>' +
         '<div class="oo-tb-right"><span class="oo-tb-user" data-region="avatar"><i></i><span data-edit="user">' + esc(p.user) + '</span>' +
         '<em data-edit="status">' + esc(p.status) + '</em></span>' +
-        '<span class="oo-tb-groups" data-region="groups"><span data-edit="groupsText">' + esc(p.groupsText) + '</span></span>' +
+        (String(p.homeText || '').trim()
+          ? '<span class="oo-tb-nav" data-region="home"><span data-edit="homeText">' + esc(p.homeText) + '</span></span>'
+          : '') +
         '<span class="oo-tb-logout" data-region="logout"><span data-edit="logoutText">' + esc(p.logoutText) + '</span></span>' +
         '<span class="oo-win-btns"><span data-region="win.min">—</span><span data-region="win.max">□</span><span class="close" data-region="win.close">×</span></span></div>' +
         '</header>'
@@ -2624,11 +2760,11 @@
       searchPlaceholder: '搜索',
       items: [
         { avatar: AV.zhou, name: '牧星者', preview: '测试', time: '11/16', badge: '51' },
+        { avatar: avatar('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', preview: '牧星者：分轨 v3 传群文件了', time: '昨天', badge: '12' },
+        { avatar: avatar('三', '#fff3bf', '#c08a1e'), name: '高三（3）班 · 毕业前夜', preview: '班长 陈遇：周六晚七点，老地方', time: '11/30', badge: '3' },
+        { avatar: avatar('动', '#e5dbff', '#7a5cc4'), name: '南城大学 · 动画社', preview: '社长 沈砚：招新短片还差一组手部镜头', time: '11/28', badge: '' },
         { avatar: AV.lin, name: 'I AM-调-4.1可以做到吗', preview: '枯鹃野鹤。：[动画表情]', time: '01/29', badge: '' },
         { avatar: AV.gua, name: '心九·Sp.新春-除夜有怀…', preview: '【曲】Dizzy_TC3：[动画表情]', time: '2025/11/24', badge: '' },
-        { avatar: AV.anon, name: '奇美拉堂堂来袭！', preview: '【调混】白糖：@幻 是这样的', time: '2025/09/20', badge: '' },
-        { avatar: AV.night, name: '挖土坐企划锐意制作中！', preview: '本群2226：好！', time: '2025/02/10', badge: '' },
-        { avatar: avatar('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', preview: '牧星者：分轨 v3 传群文件了', time: '昨天', badge: '12' },
       ],
     },
     render(n) {
@@ -2651,79 +2787,6 @@
         }).join('') + '</div>' +
         '<div class="oo-cfoot"><span>☰</span></div>' +
         '</aside>'
-      );
-    },
-  });
-
-  /* ---------- OO 群列表 ---------- */
-  def({
-    type: 'ooGroupList',
-    sections: ['oo'],
-    name: 'OO 群列表',
-    group: 'OO',
-    width: 620,
-    x: 0,
-    y: 48,
-    icon: ICON.people,
-    regions: function (node) {
-      const items = (node && node.props && node.props.items) || [];
-      return [{ key: 'search', label: '搜索群聊' }, { key: 'create', label: '发起群聊' }].concat(
-        items.map(function (x, i) { return { key: 'group.' + i, label: '群：' + (x.name || '群 ' + (i + 1)) }; })
-      );
-    },
-    fields: [
-      { key: 'title', label: '标题', type: 'text' },
-      { key: 'sub', label: '副标题', type: 'text' },
-      { key: 'searchPlaceholder', label: '搜索占位', type: 'text' },
-      { key: 'createText', label: '发起群聊文案', type: 'text' },
-      { key: 'footText', label: '底部提示', type: 'text' },
-      {
-        key: 'items', label: '群列表', type: 'list',
-        itemDefaults: { avatar: avatar('群', '#e7f1fd', '#3d9df0'), name: '新群', count: '3', preview: '暂无消息', time: '刚刚', badge: '', targetPage: '' },
-        itemFields: [
-          { key: 'avatar', label: '群头像', type: 'image' },
-          { key: 'name', label: '群名称', type: 'text' },
-          { key: 'count', label: '成员数', type: 'text' },
-          { key: 'preview', label: '最后一条', type: 'text' },
-          { key: 'time', label: '时间', type: 'text' },
-          { key: 'badge', label: '未读角标', type: 'text' },
-          { key: 'targetPage', label: '跳转到（群聊页）', type: 'page' },
-        ],
-      },
-    ],
-    defaults: {
-      title: '群聊',
-      sub: '3 个群',
-      searchPlaceholder: '搜索群名称 / 群号',
-      createText: '+ 发起群聊',
-      footText: '单击群进入群聊；群公告与群成员在右侧',
-      items: [
-        { avatar: avatar('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', count: '37', preview: '牧星者：[文件] 捕梦网_分轨_v3.zip', time: '昨天', badge: '12', targetPage: '' },
-        { avatar: avatar('三', '#fff3bf', '#c08a1e'), name: '高三（3）班 · 毕业前夜', count: '28', preview: '班长：周六晚七点，老地方', time: '11/30', badge: '3', targetPage: '' },
-        { avatar: avatar('动', '#e5dbff', '#7a5cc4'), name: '南城大学 · 动画社', count: '56', preview: '社长：招新短片还差一组手部镜头', time: '11/28', badge: '', targetPage: '' },
-      ],
-    },
-    render(n) {
-      const p = n.props || {};
-      const items = Array.isArray(p.items) ? p.items : [];
-      return (
-        '<section class="oo-glist">' +
-        '<div class="oo-gl-head"><b data-edit="title">' + esc(p.title) + '</b>' +
-        '<em data-edit="sub">' + esc(p.sub) + '</em>' +
-        '<span class="oo-gl-create" data-region="create"><span data-edit="createText">' + esc(p.createText) + '</span></span></div>' +
-        '<div class="oo-search" data-region="search">🔍 <span data-edit="searchPlaceholder">' + esc(p.searchPlaceholder) + '</span></div>' +
-        '<div class="oo-gl-rows">' + items.map(function (g, i) {
-          const k = 'items.' + i;
-          return '<div class="oo-grow" data-region="group.' + i + '">' +
-            '<img class="oo-grow-ava" src="' + esc(g.avatar) + '" data-img="' + k + '.avatar" alt="">' +
-            '<div class="oo-grow-body"><b data-edit="' + k + '.name">' + esc(g.name) + '</b>' +
-            '<span data-edit="' + k + '.preview">' + esc(g.preview) + '</span></div>' +
-            '<div class="oo-grow-meta"><em data-edit="' + k + '.time">' + esc(g.time) + '</em>' +
-            (g.badge ? '<i data-edit="' + k + '.badge">' + esc(g.badge) + '</i>' : '') +
-            '<span class="oo-grow-num" data-edit="' + k + '.count">' + esc(g.count) + ' 人</span></div></div>';
-        }).join('') + '</div>' +
-        '<div class="oo-gl-foot" data-edit="footText">' + esc(p.footText) + '</div>' +
-        '</section>'
       );
     },
   });
@@ -3251,7 +3314,7 @@
   MD.GROUPS = [
     {
       name: '微界',
-      types: ['header', 'sideNav', 'composer', 'feedTabs', 'post', 'comments', 'trending', 'profileHeader', 'peopleCard', 'topicHeader', 'supertopicHeader'],
+      types: ['header', 'sideNav', 'composer', 'feedTabs', 'post', 'comments', 'trending', 'profileHeader', 'peopleCard', 'topicHeader', 'supertopicHeader', 'weiboLogin', 'weiboLoginTip'],
     },
     {
       name: '噼哩噼哩',
@@ -3270,7 +3333,7 @@
     },
     {
       name: 'OO',
-      types: ['ooLogin', 'ooTitlebar', 'ooChat', 'ooContacts', 'ooGroupList', 'ooGroupChat', 'ooGroupMembers'],
+      types: ['ooLogin', 'ooTitlebar', 'ooChat', 'ooContacts', 'ooGroupChat', 'ooGroupMembers'],
     },
     {
       name: '官网',
@@ -3331,8 +3394,13 @@
     if (!d) return '';
     const label = node.type === 'hotspot' ? ' data-label="' + esc((node.props || {}).label || '热点') + '"' : '';
     const h = node.h ? 'height:' + num(node.h, 0) + 'px;' : '';
+    let extra = '';
+    if (node.type === 'post' && (node.props || {}).visibility && node.props.visibility !== 'public') {
+      extra += ' data-visibility="' + esc(node.props.visibility) + '"';
+    }
+    if (node.type === 'weiboLoginTip') extra += ' data-weibo-guest';
     return (
-      '<div class="md-node" data-node-id="' + esc(node.id) + '" data-type="' + esc(node.type) + '"' + label +
+      '<div class="md-node" data-node-id="' + esc(node.id) + '" data-type="' + esc(node.type) + '"' + label + extra +
       ' style="left:' + num(node.x, 0) + 'px;top:' + num(node.y, 0) + 'px;width:' + num(node.w, 200) + 'px;' + h + '">' +
       d.render(node) +
       '</div>'

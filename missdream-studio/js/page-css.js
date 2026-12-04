@@ -53,6 +53,29 @@ button{cursor:pointer}
 .wj-nav span.on::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:18px;height:2px;border-radius:2px;background:var(--brand)}
 .wj-search{flex:1;max-width:320px;height:34px;border:1px solid var(--line);border-radius:17px;background:var(--surface-2);display:flex;align-items:center;gap:7px;padding:0 14px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden}
 .wj-search svg{width:14px;height:14px;flex:0 0 auto}
+.wj-login{font-size:12px;color:#eb7350;white-space:nowrap;cursor:default}
+﻿.wj-loginpage{background:#fff;border-radius:8px;padding:24px 30px 18px;box-shadow:0 10px 34px rgba(30,30,50,.08);color:#333}
+.wj-login-brandrow{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.wj-login-logo{width:22px;height:22px;border-radius:50%;background:#ff8200;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;line-height:1}
+.wj-login-brandrow b{font-size:15px;color:#333}
+.wj-login-tabs{display:flex;gap:26px;border-bottom:1px solid #eee;margin-bottom:16px}
+.wj-login-tabs span{padding:8px 0;font-size:14px;color:#999;position:relative}
+.wj-login-tabs .on{color:#333;font-weight:600}
+.wj-login-tabs .on::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#ff8200}
+.wj-login-tabs .off{color:#c3c3c3}
+.wj-login-field{position:relative;display:block;border-bottom:1px solid #eee;padding:8px 0;margin-bottom:6px}
+.wj-login-field>span{display:block;font-size:10px;color:#bbb;margin-bottom:2px}
+.wj-login-field input{width:100%;box-sizing:border-box;border:0;outline:0;background:transparent;font-size:14px;color:#333;padding:3px 0;font-family:inherit}
+.wj-login-forgot{position:absolute;right:0;bottom:12px;font-style:normal;font-size:11px;color:#4c8fe0}
+.wj-login-btn{margin-top:18px;background:#ff8200;color:#fff;text-align:center;padding:10px;border-radius:22px;font-size:15px;font-weight:600}
+.wj-login-agree{font-size:10px;color:#9b9b9b;line-height:1.7;margin:10px 0 0}
+.wj-login-agree b{color:#4c8fe0;font-weight:400}
+.wj-login-back{display:block;text-align:center;margin-top:12px;font-size:11px;color:#9b9b9b}
+.wj-login-tip{display:flex;align-items:center;gap:12px;background:#fff7f3;border:1px solid #ffd9c9;border-radius:10px;padding:12px 16px}
+.wj-lt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wj-lt-text b{font-size:13px;color:#b34b28}
+.wj-lt-text span{font-size:11px;color:#b9806c}
+.wj-lt-btn{background:#eb7350;color:#fff;font-size:12px;padding:7px 16px;border-radius:16px;white-space:nowrap}
 .wj-header .wj-avatar{margin-left:auto}
 
 /* 卡片 */
@@ -68,6 +91,11 @@ button{cursor:pointer}
 
 /* 帖子 */
 .wj-post{padding:16px}
+.wj-vis{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 10px;font-size:11px;color:#9096a3;line-height:1.6}
+.wj-vis-text{display:inline-flex;align-items:center;gap:4px}
+.wj-vis.friends .wj-vis-text{color:#eb7350}
+.wj-vis-ico{font-style:normal;font-size:11px}
+.wj-vis-fold{color:#c2c7d0;font-size:13px;line-height:1}
 .wj-post-head{display:flex;gap:12px;align-items:flex-start}
 .wj-post-meta{flex:1;min-width:0}
 .wj-user{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;line-height:1.4}
@@ -541,11 +569,11 @@ button{cursor:pointer}
 .oo-win-btns{display:flex;gap:10px;font-size:13px}
 .oo-win-btns .close{font-size:16px}
 
-.oo-chat{position:relative;background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;min-height:660px;overflow:hidden}
-.oo-chat-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eef3f8}
+.oo-chat{position:relative;background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;height:660px;overflow:hidden}
+.oo-chat-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eef3f8}
 .oo-chat-head b{font-size:14px;color:#1f2a37}
 .oo-chat-tools{display:flex;gap:14px;color:#6b7887;font-size:14px}
-.oo-msg-area{flex:1;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:12px}
+.oo-msg-area{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:12px}
 .oo-time{text-align:center;color:#a3adba;font-size:10.5px;margin:4px 0}
 .oo-msg{display:flex;gap:8px;align-items:flex-start}
 .oo-msg.me{flex-direction:row-reverse}
@@ -561,7 +589,7 @@ button{cursor:pointer}
 .oo-flash{display:inline-block;margin-top:5px;font-size:10px;color:#3d9df0}
 .oo-file.plain{display:flex;align-items:center;gap:8px;width:210px}
 .oo-file-ico{font-size:20px}
-.oo-editor{border-top:1px solid #eef3f8}
+.oo-editor{flex:0 0 auto;border-top:1px solid #eef3f8}
 .oo-editor-bar{display:flex;gap:12px;padding:7px 14px;color:#6b7887;font-size:13px}
 .oo-editor-bar .oo-clock{margin-left:auto}
 .oo-input{min-height:84px;padding:6px 16px 12px;color:#a3adba;font-size:11.5px}
@@ -587,7 +615,7 @@ button{cursor:pointer}
 .oo-h-msg em{font-style:normal;color:#a3adba;margin-left:6px;font-size:10px}
 .oo-h-msg p{margin:2px 0 0;color:#6b7887;font-size:10.5px}
 
-.oo-contacts{background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;min-height:660px}
+.oo-contacts{background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;height:660px}
 .oo-me{display:flex;align-items:center;gap:10px;padding:16px 14px 12px;background:linear-gradient(135deg,#eaf4ff,#f7fbff)}
 .oo-me-ava{width:46px;height:46px;border-radius:50%;object-fit:cover}
 .oo-me-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -608,33 +636,14 @@ button{cursor:pointer}
 .oo-conv-meta em{font-style:normal;font-size:9.5px;color:#a3adba}
 .oo-conv-meta i{font-style:normal;background:#f04b4b;color:#fff;font-size:9px;border-radius:8px;padding:0 5px;line-height:14px}
 .oo-cfoot{border-top:1px solid #eef3f8;padding:6px 12px;color:#8a94a2;font-size:13px}
-.oo-tb-groups{font-size:10.5px;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:8px;color:#fff}
+.oo-tb-nav{font-size:10.5px;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:8px;color:#fff}
 
 /* ---- OO 群消息 ---- */
-.oo-glist{background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;min-height:660px}
-.oo-gl-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #eef3f8}
-.oo-gl-head b{font-size:14px;color:#1f2a37}
-.oo-gl-head>em{font-style:normal;font-size:10.5px;color:#98a3b1}
-.oo-gl-create{margin-left:auto;font-size:11px;color:#3d9df0;background:#f2f7fd;border-radius:12px;padding:3px 10px}
-.oo-glist .oo-search{margin:10px 14px}
-.oo-gl-rows{flex:1;overflow:auto}
-.oo-grow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f2f6fa}
-.oo-grow:hover{background:#f7fbff}
-.oo-grow-ava{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:0 0 auto}
-.oo-grow-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.oo-grow-body b{font-size:12.5px;color:#26313d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oo-grow-body span{font-size:10.5px;color:#98a3b1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oo-grow-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:0 0 auto}
-.oo-grow-meta em{font-style:normal;font-size:9.5px;color:#a3adba}
-.oo-grow-meta i{font-style:normal;background:#f04b4b;color:#fff;font-size:9px;border-radius:8px;padding:0 5px;line-height:14px}
-.oo-grow-num{font-size:9.5px;color:#a3adba}
-.oo-gl-foot{border-top:1px solid #eef3f8;padding:8px 14px;font-size:10.5px;color:#98a3b1}
-
 .oo-gchat-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
 .oo-gchat-title b{font-size:14px;color:#1f2a37;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
 .oo-gchat-title em{font-style:normal;font-size:10.5px;color:#98a3b1}
 .oo-gchat-no{font-size:10px;color:#b3bcc8}
-.oo-gannounce{margin:10px 14px 0;background:#f5f9ff;border:1px solid #dbeafc;border-radius:8px;padding:8px 12px;font-size:11px;color:#41505f;line-height:1.7}
+.oo-gannounce{flex:0 0 auto;margin:10px 14px 0;background:#f5f9ff;border:1px solid #dbeafc;border-radius:8px;padding:8px 12px;font-size:11px;color:#41505f;line-height:1.7}
 .oo-gannounce[hidden]{display:none}
 .oo-gannounce b{display:block;color:#3d9df0;font-size:10.5px;margin-bottom:3px}
 .oo-gannounce p{margin:0}
@@ -643,7 +652,7 @@ button{cursor:pointer}
 .oo-msg.me .oo-gname{justify-content:flex-end;margin-right:2px}
 .oo-h-ava{width:22px;height:22px;border-radius:50%;background:#e7f1fd;color:#1a6fb5;font-size:10px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 
-.oo-group-members{background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;min-height:660px;overflow:auto}
+.oo-group-members{background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;height:660px;overflow-y:auto}
 .oo-gm-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 14px 14px;background:linear-gradient(135deg,#eaf4ff,#f7fbff);text-align:center}
 .oo-gm-ava{width:52px;height:52px;border-radius:14px;object-fit:cover;margin-bottom:4px}
 .oo-gm-card b{font-size:13.5px;color:#1f2a37}

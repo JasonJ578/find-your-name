@@ -1801,6 +1801,7 @@
       '<option value="ooenter">OO 初始账号进入</option>' +
       '<option value="ooselect">OO 选择目标账号</option>' +
       '<option value="oologout">OO 退出登录</option>' +
+      '<option value="weibologin">微界登录校验</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -1849,6 +1850,11 @@
               params = '<span class="act-hint">把目标账号填进账号框，等待输入密码</span>';
             } else if (a.type === 'oologout') {
               params = '<span class="act-hint">退出当前账号并回到 OO 登录页</span>';
+            } else if (a.type === 'weibologin') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                pageOptionsHTML(a.page) +
+                '</select><span class="act-hint">校验微界登录页的账号密码，成功后进入目标页</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -2090,6 +2096,10 @@
     }
     if (type === 'ooselect') return { type: 'ooselect' };
     if (type === 'oologout') return { type: 'oologout' };
+    if (type === 'weibologin') {
+      const profile = state().pages.find(function (p) { return p.id === 'p3'; }) || state().pages[0];
+      return { type: 'weibologin', page: profile ? profile.id : '' };
+    }
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };

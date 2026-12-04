@@ -117,6 +117,7 @@
       return {
         logo: [{ type: 'goto', page: 'p1' }],
         search: [{ type: 'search', scope: 'all' }],
+        login: [{ type: 'goto', page: 'w_login' }],
         avatar: [{ type: 'goto', page: 'p3' }],
       };
     }
@@ -255,6 +256,9 @@
         active: '微博',
         searchPlaceholder: '搜索我的微博',
       }, [], { regionActions: { searchMine: [{ type: 'search', scope: 'mine' }] } }),
+      makeNode('weiboLoginTip', 140, 80, 600, {}, [], {
+        regionActions: { login: [{ type: 'goto', page: 'w_login' }] },
+      }),
       makeNode(
         'post',
         140,
@@ -275,6 +279,72 @@
         },
         [],
         { regionActions: postActions(true) }
+      ),
+      makeNode(
+        'post',
+        140,
+        900,
+        600,
+        {
+          avatar: AV.lin,
+          name: '林晚',
+          time: '昨天 22:40 · 来自 微界轻享版',
+          visibility: 'fans',
+          content: '排练室的灯换成了暖色。\n这段 demo 先给你们听，别外传。',
+          image: MD.cover('仅粉丝 · 排练室', '#3b2f4f', '#e0a15c'),
+          reposts: '4',
+          comments: '18',
+          likes: '126',
+          verified: true,
+          commentList: [],
+          repostList: [],
+        },
+        [],
+        { regionActions: postActions(true) }
+      ),
+      makeNode(
+        'post',
+        140,
+        1300,
+        600,
+        {
+          avatar: AV.lin,
+          name: '林晚',
+          time: '2 天前 · 来自 微界网页版',
+          visibility: 'friends',
+          content: '周叙，你要的谱子打印好了，放你桌上了。\n周五别迟到。',
+          image: '',
+          reposts: '2',
+          comments: '9',
+          likes: '38',
+          verified: true,
+          commentList: [],
+          repostList: [],
+        },
+        [],
+        { regionActions: postActions(false) }
+      ),
+      makeNode(
+        'post',
+        140,
+        1700,
+        600,
+        {
+          avatar: AV.lin,
+          name: '林晚',
+          time: '3 天前 · 来自 微界网页版',
+          visibility: 'self',
+          content: '凌晨四点，还在改最后一段。\n明天要是还改不出来，就当没写过。',
+          image: '',
+          reposts: '0',
+          comments: '0',
+          likes: '1',
+          verified: true,
+          commentList: [],
+          repostList: [],
+        },
+        [],
+        { regionActions: postActions(false) }
       ),
       makeNode('peopleCard', 760, 80, 220, {
         title: '你可能感兴趣的人',
@@ -358,14 +428,18 @@
         if (n.type === 'post' && !n.refId) sources.push(n);
       });
     });
-    sources.forEach(function (src, i) {
+    let detailIndex = 0;
+    sources.forEach(function (src) {
+      const vis = (src.props || {}).visibility || 'public';
+      if (vis !== 'public') return; // 私密帖不建详情页，避免绕过可见性
+      detailIndex++;
       const pageId = 'd_' + src.id;
       src.regionActions = src.regionActions || {};
       src.regionActions.detail = [{ type: 'goto', page: pageId }];
       const dpage = {
         id: pageId,
-        name: '详情 · ' + (src.props.name || '帖子') + ' ' + (i + 1),
-        url: 'weijie/post-' + (i + 1) + '.html',
+        name: '详情 · ' + (src.props.name || '帖子') + ' ' + detailIndex,
+        url: 'weijie/post-' + detailIndex + '.html',
         background: '#f2f3f5',
         nodes: [],
       };
@@ -382,7 +456,27 @@
       detailPages.push(dpage);
     });
 
-    const microPages = [p1, p3, p4].concat(detailPages);
+    const loginPage = {
+      id: 'w_login',
+      name: '微界登录',
+      url: 'weijie/login.html',
+      background: '#f2f3f5',
+      nodes: [],
+    };
+    loginPage.nodes.push(
+      makeNode('weiboLogin', 270, 110, 460, {}, [], {
+        regionActions: {
+          login: [{ type: 'weibologin', page: 'p3' }],
+          phoneTab: [{ type: 'toast', text: '验证码登录已屏蔽' }],
+          forgot: [{ type: 'toast', text: '示例：请联系管理员' }],
+          terms: [{ type: 'toast', text: '示例：用户协议' }],
+          privacy: [{ type: 'toast', text: '示例：隐私条款' }],
+          back: [{ type: 'goto', page: 'p1' }],
+        },
+      })
+    );
+
+    const microPages = [p1, p3, p4, loginPage].concat(detailPages);
     microPages.forEach(function (p) {
       p.section = 'weijie';
     });
@@ -1000,17 +1094,18 @@
 
     /* ---------- OO 分区示例页 ---------- */
     function ooPages() {
-      function ooTitlebarNode(groupsPage) {
-        return makeNode('ooTitlebar', 0, 0, 1000, {}, [], {
-          regionActions: {
-            avatar: [{ type: 'toast', text: '示例：个人资料' }],
-            groups: [{ type: 'goto', page: groupsPage || 'o_groups' }],
-            logout: [{ type: 'oologout' }],
-            'win.min': [{ type: 'toast', text: '示例：最小化' }],
-            'win.max': [{ type: 'toast', text: '示例：最大化' }],
-            'win.close': [{ type: 'toast', text: '示例：关闭窗口' }],
-          },
-        });
+      function ooTitlebarNode(opts) {
+        const home = opts && opts.home;
+        const props = home ? { homeText: (opts.homeText || '消息') } : {};
+        const acts = {
+          avatar: [{ type: 'toast', text: '示例：个人资料' }],
+          logout: [{ type: 'oologout' }],
+          'win.min': [{ type: 'toast', text: '示例：最小化' }],
+          'win.max': [{ type: 'toast', text: '示例：最大化' }],
+          'win.close': [{ type: 'toast', text: '示例：关闭窗口' }],
+        };
+        if (home) acts.home = [{ type: 'goto', page: home }];
+        return makeNode('ooTitlebar', 0, 0, 1000, props, [], { regionActions: acts });
       }
       function ooContactsNode() {
         return makeNode('ooContacts', 620, 48, 380, {}, [], {
@@ -1018,11 +1113,11 @@
             me: [{ type: 'toast', text: '示例：个人资料' }],
             search: [{ type: 'toast', text: '示例：搜索' }],
             'conv.0': [{ type: 'toast', text: '示例：牧星者' }],
-            'conv.1': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.2': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.3': [{ type: 'toast', text: '示例：切换会话' }],
+            'conv.1': [{ type: 'goto', page: 'o_group' }],
+            'conv.2': [{ type: 'goto', page: 'o_group_class' }],
+            'conv.3': [{ type: 'goto', page: 'o_group_club' }],
             'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.5': [{ type: 'goto', page: 'o_group' }],
+            'conv.5': [{ type: 'toast', text: '示例：切换会话' }],
           },
         });
       }
@@ -1060,7 +1155,7 @@
       function groupPage(id, name, url, chat, members) {
         return {
           id: id, section: 'oo', name: name, url: url, background: '#eef3fa',
-          nodes: [ooTitlebarNode('o_groups'), groupChatNode(chat), groupMembersNode(members)],
+          nodes: [ooTitlebarNode({ home: 'o_main', homeText: '消息' }), groupChatNode(chat), groupMembersNode(members)],
         };
       }
       function gAva(letter, c1, c2) { return MD.avatar(letter, c1, c2); }
@@ -1097,7 +1192,7 @@
         background: '#eef3fa',
         nodes: [],
       };
-      main.nodes.push(ooTitlebarNode('o_groups'));
+      main.nodes.push(ooTitlebarNode());
       main.nodes.push(
         makeNode('ooChat', 0, 48, 620, {}, [], {
           regionActions: {
@@ -1112,35 +1207,6 @@
         })
       );
       main.nodes.push(ooContactsNode());
-
-      /* 群列表页：左侧群列表 + 右侧会话栏 */
-      const groupsPage = {
-        id: 'o_groups',
-        section: 'oo',
-        name: 'OO 群消息',
-        url: 'oo/groups.html',
-        background: '#eef3fa',
-        nodes: [],
-      };
-      groupsPage.nodes.push(ooTitlebarNode('o_groups'));
-      groupsPage.nodes.push(
-        makeNode('ooGroupList', 0, 48, 620, {
-          items: [
-            { avatar: gAva('捕', '#e7f1fd', '#2f80d8'), name: '捕梦网筹备组', count: '37', preview: '牧星者：[文件] 捕梦网_分轨_v3.zip', time: '昨天', badge: '12', targetPage: 'o_group' },
-            { avatar: gAva('三', '#fff3bf', '#c08a1e'), name: '高三（3）班 · 毕业前夜', count: '28', preview: '班长 陈遇：周六晚七点，老地方', time: '11/30', badge: '3', targetPage: 'o_group_class' },
-            { avatar: gAva('动', '#e5dbff', '#7a5cc4'), name: '南城大学 · 动画社', count: '56', preview: '社长 沈砚：招新短片还差一组手部镜头', time: '11/28', badge: '', targetPage: 'o_group_club' },
-          ],
-        }, [], {
-          regionActions: {
-            search: [{ type: 'toast', text: '示例：搜索群聊' }],
-            create: [{ type: 'toast', text: '示例：发起群聊' }],
-            'group.0': [{ type: 'goto', page: 'o_group' }],
-            'group.1': [{ type: 'goto', page: 'o_group_class' }],
-            'group.2': [{ type: 'goto', page: 'o_group_club' }],
-          },
-        })
-      );
-      groupsPage.nodes.push(ooContactsNode());
 
       const g1 = groupPage('o_group', '群聊 · 捕梦网筹备组', 'oo/group-main.html', {
         title: '捕梦网筹备组',
@@ -1239,7 +1305,7 @@
         ],
       });
 
-      return [login, main, groupsPage, g1, g2, g3];
+      return [login, main, g1, g2, g3];
     }
 
     /* ---------- 学校官网分区示例页 ---------- */
@@ -1398,7 +1464,7 @@
       demoSeed: 2,
       forumSeed: 1,
       ooSeed: 1,
-      ooGroupSeed: 1,
+      ooGroupSeed: 2,
       officialSeed: 1,
       pages: pages,
       activePage: 'p1',
@@ -1598,14 +1664,33 @@
     return added;
   }
 
-  const OO_GROUP_PAGE_IDS = ['o_groups', 'o_group', 'o_group_class', 'o_group_club'];
+  const OO_GROUP_PAGE_IDS = ['o_group', 'o_group_class', 'o_group_club'];
 
-  /* 旧工程补齐 OO 群消息页（幂等，只补一次）：
-     加 4 个群页面；给已有 OO 标题栏补「群聊」入口；给会话栏补一个群会话。 */
+  /* 旧工程 OO 群消息升级（幂等，只补一次）：
+     v2：群不再单独列成页面 —— 群会话并进联系人栏，标题栏「群聊」改为群聊页的「消息」。
+     - 补 3 个群聊页（没有才补）
+     - 删除自动生成的「OO 群消息」页（只有仍是默认结构时才删）
+     - 群聊页标题栏补「消息」回主界面；其他 OO 页去掉旧的「群聊」入口
+     - 联系人栏保证 3 个群会话存在，并按顺序重建 conv 动作 */
   function seedOOGroupPages(s) {
-    if (s.ooGroupSeed) return 0;
+    if (s.ooGroupSeed === 2) return 0;
     const def = defaultProject();
     let changed = 0;
+    const pages = s.pages || [];
+
+    const oldGroups = pages.find(function (p) { return p.id === 'o_groups'; });
+    if (oldGroups) {
+      const types = (oldGroups.nodes || []).map(function (n) { return n.type; }).join(',');
+      if (types === 'ooTitlebar,ooGroupList,ooContacts') {
+        s.pages = pages.filter(function (p) { return p.id !== 'o_groups'; });
+        changed++;
+        if (s.activePage === 'o_groups') {
+          const first = s.pages.find(function (p) { return p.section === 'oo'; }) || s.pages[0];
+          s.activePage = first ? first.id : '';
+        }
+      }
+    }
+
     OO_GROUP_PAGE_IDS.forEach(function (id) {
       if ((s.pages || []).some(function (p) { return p.id === id; })) return;
       const p = def.pages.find(function (x) { return x.id === id; });
@@ -1614,36 +1699,72 @@
         changed++;
       }
     });
+
+    const groups = [
+      { name: '捕梦网筹备组', page: 'o_group', avatar: MD.avatar('捕', '#e7f1fd', '#2f80d8'), preview: '牧星者：分轨 v3 传群文件了', time: '昨天', badge: '12' },
+      { name: '高三（3）班 · 毕业前夜', page: 'o_group_class', avatar: MD.avatar('三', '#fff3bf', '#c08a1e'), preview: '班长 陈遇：周六晚七点，老地方', time: '11/30', badge: '3' },
+      { name: '南城大学 · 动画社', page: 'o_group_club', avatar: MD.avatar('动', '#e5dbff', '#7a5cc4'), preview: '社长 沈砚：招新短片还差一组手部镜头', time: '11/28', badge: '' },
+    ];
+    const junk = ['奇美拉堂堂来袭！', '挖土坐企划锐意制作中！'];
+
     (s.pages || []).forEach(function (p) {
       if (p.section !== 'oo') return;
+      const isGroupPage = p.id.indexOf('o_group') === 0;
       (p.nodes || []).forEach(function (n) {
         if (n.type === 'ooTitlebar') {
           n.regionActions = n.regionActions || {};
-          if (!n.regionActions.groups || !n.regionActions.groups.length) {
-            n.regionActions.groups = [{ type: 'goto', page: 'o_groups' }];
+          n.props = n.props || {};
+          if (n.regionActions.groups) {
+            delete n.regionActions.groups;
             changed++;
+          }
+          if (isGroupPage) {
+            if (n.props.homeText !== '消息') { n.props.homeText = '消息'; changed++; }
+            if (!n.regionActions.home || !n.regionActions.home.length || n.regionActions.home[0].page !== 'o_main') {
+              n.regionActions.home = [{ type: 'goto', page: 'o_main' }];
+              changed++;
+            }
+          } else {
+            if (n.props.homeText) { n.props.homeText = ''; changed++; }
+            if (n.regionActions.home) { delete n.regionActions.home; changed++; }
           }
         }
         if (n.type === 'ooContacts' && Array.isArray((n.props || {}).items)) {
-          const hasGroup = n.props.items.some(function (it) {
-            return it && (it.name || '').indexOf('捕梦网筹备组') >= 0;
-          });
-          if (!hasGroup) {
-            n.props.items.push({
-              avatar: MD.avatar('捕', '#e7f1fd', '#2f80d8'),
-              name: '捕梦网筹备组',
-              preview: '牧星者：分轨 v3 传群文件了',
-              time: '昨天',
-              badge: '12',
-            });
-            n.regionActions = n.regionActions || {};
-            n.regionActions['conv.' + (n.props.items.length - 1)] = [{ type: 'goto', page: 'o_group' }];
+          const names = n.props.items.map(function (it) { return (it && it.name) || ''; });
+          let list = n.props.items;
+          if (junk.some(function (j) { return names.indexOf(j) >= 0; })) {
+            list = list.filter(function (it) { return junk.indexOf((it && it.name) || '') < 0; });
             changed++;
           }
+          groups.forEach(function (g) {
+            if (!list.some(function (it) { return (it && it.name) === g.name; })) {
+              list.push({ avatar: g.avatar, name: g.name, preview: g.preview, time: g.time, badge: g.badge });
+              changed++;
+            }
+          });
+          const seen = {};
+          list = list.filter(function (it) {
+            const k = (it && it.name) || '';
+            if (seen[k]) { changed++; return false; }
+            seen[k] = true;
+            return true;
+          });
+          n.props.items = list;
+          n.regionActions = n.regionActions || {};
+          Object.keys(n.regionActions).forEach(function (k) {
+            if (k.indexOf('conv.') === 0) delete n.regionActions[k];
+          });
+          list.forEach(function (it, i) {
+            const g = groups.find(function (x) { return x.name === ((it && it.name) || ''); });
+            n.regionActions['conv.' + i] = g
+              ? [{ type: 'goto', page: g.page }]
+              : [{ type: 'toast', text: '示例：切换会话' }];
+          });
+          changed++;
         }
       });
     });
-    s.ooGroupSeed = 1;
+    s.ooGroupSeed = 2;
     return changed;
   }
 

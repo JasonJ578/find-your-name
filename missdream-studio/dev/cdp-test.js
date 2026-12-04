@@ -186,9 +186,9 @@ async function getTarget() {
   /* ---------- 初始结构 ---------- */
   check('初始渲染', true);
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
-  check('9 个页面标签（3 主 + 6 详情）', tabs === 9, 'tabs=' + tabs);
+  check('10 个页面标签（3 主 + 6 详情 + 微界登录）', tabs === 10, 'tabs=' + tabs);
   const pages = await evalJS("MD.Store.get().pages.length");
-  check('工程共 33 页（微界 9 + OO 6 + 噼哩 4 + 论坛 5 + 官网 9）', pages === 33, 'pages=' + pages);
+  check('工程共 33 页（微界 10 + OO 5 + 噼哩 4 + 论坛 5 + 官网 9）', pages === 33, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
   check('首页 9 个组件', /9 个组件/.test(status0), status0);
   const bootErr = await evalJS("window.__bootErrors ? window.__bootErrors.join(' | ') : ''");
@@ -685,10 +685,70 @@ async function getTarget() {
   check('独立导出详情页评论默认展开', (await evalJS("(function(){var p=document.querySelector('[data-panel=\"comment\"]');return p?!p.hidden:false;})()")));
   await shot(path.join(__dirname, 'shot-standalone.png'));
 
+  /* ---------- 微界独立导出：未登录 → 登录 ---------- */
+  await send('Page.navigate', { url: sampleUrl });
+  await sleep(1400);
+  await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; location.reload(); true");
+  await sleep(1500);
+  await evalJS("(function(){var a=document.querySelector('.wj-header [data-region=\"avatar\"]');if(a)a.click();return true;})()");
+  await sleep(900);
+  const wxExpGuest = await evalJS("(function(){var ns=document.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}return { title: document.title, vis: ns.length, hidden: hidden, entry: (document.querySelector('[data-weibo-entry]')||{}).textContent };})()");
+  check('微界导出未登录时隐藏私密帖', wxExpGuest.title === '个人主页' && wxExpGuest.vis === 3 && wxExpGuest.hidden === 3 && wxExpGuest.entry === '登录', JSON.stringify(wxExpGuest));
+  await evalJS("(function(){var el=document.querySelector('.wj-header [data-region=\"login\"]');if(el)el.click();return true;})()");
+  await sleep(800);
+  await evalJS("(function(){document.querySelector('.wj-user').value='linwan';document.querySelector('.wj-pass').value='linwan0523';document.querySelector('[data-region=\"login\"]').click();return true;})()");
+  await sleep(900);
+  const wxExpAuthed = await evalJS("(function(){var ns=document.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}return { title: document.title, hidden: hidden, entry: (document.querySelector('[data-weibo-entry]')||{}).textContent, bars: document.querySelectorAll('.wj-vis').length };})()");
+  check('微界导出登录后显示私密帖与标注', wxExpAuthed.title === '个人主页' && wxExpAuthed.hidden === 0 && wxExpAuthed.entry === '林晚' && wxExpAuthed.bars === 3, JSON.stringify(wxExpAuthed));
+  await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; true");
+
   /* ---------- 分区：默认归属、空分区、组件隔离、跨分区跳转 ---------- */
   await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href });
   await sleep(1800);
   await waitFor("document.querySelectorAll('[data-section]').length === 5", 10000);
+
+  /* ---------- 微界账号与可见性 ---------- */
+  const weiboInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var login = s.pages.find(function(p){return p.id==='w_login';});
+    var p3 = s.pages.find(function(p){return p.id==='p3';});
+    var posts = p3.nodes.filter(function(n){return n.type==='post';});
+    var header = s.pages.find(function(p){return p.id==='p1';}).nodes.find(function(n){return n.type==='header';});
+    return {
+      login: !!login,
+      loginNode: login && login.nodes[0].type,
+      account: login && login.nodes[0].props.account,
+      vis: posts.map(function(n){return (n.props.visibility||'public');}).join(','),
+      detailActions: posts.filter(function(n){return n.regionActions && n.regionActions.detail;}).length,
+      headerAct: header.regionActions.login && header.regionActions.login[0].page
+    };
+  })()`);
+  check('微界登录页存在、账号已配置', weiboInfo.login && weiboInfo.loginNode === 'weiboLogin' && weiboInfo.account === 'linwan', JSON.stringify(weiboInfo));
+  check('个人主页 3 条私密帖、只有公开帖有详情入口', weiboInfo.vis === 'public,fans,friends,self' && weiboInfo.detailActions === 1, JSON.stringify(weiboInfo));
+  check('顶栏登录入口指向微界登录页', weiboInfo.headerAct === 'w_login', weiboInfo.headerAct);
+
+  await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; document.querySelector('[data-tab=\"p3\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1400);
+  const wxGuest = await pvEval("var ns=d.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}var posts=d.querySelectorAll('.md-node[data-type=\"post\"]');var visible=0;for(var j=0;j<posts.length;j++){if(!posts[j].hidden)visible++;}var tip=d.querySelector('[data-weibo-guest]');return { title: d.title, vis: ns.length, hidden: hidden, visiblePosts: visible, tip: tip ? tip.hidden : null, entry: (d.querySelector('[data-weibo-entry]')||{}).textContent };");
+  check('未登录：个人主页隐藏 3 条私密帖、公开帖可见', wxGuest.vis === 3 && wxGuest.hidden === 3 && wxGuest.visiblePosts === 1 && wxGuest.tip === false && wxGuest.entry === '登录', JSON.stringify(wxGuest));
+
+  await pvClick('.wj-header [data-region="login"]');
+  await sleep(800);
+  check('顶栏登录入口进入微界登录页', (await pvTitle()) === '微界登录');
+  await pvEval("d.querySelector('.wj-user').value='bad'; d.querySelector('.wj-pass').value='bad'; d.querySelector('[data-region=\"login\"]').click(); return true;");
+  await sleep(400);
+  const wxBad = await pvEval("var ts=d.querySelectorAll('.md-toast'); return { toast: ts.length?ts[ts.length-1].textContent:'', title: d.title };");
+  check('微界错误密码提示且停留登录页', wxBad.toast.indexOf('不正确') >= 0 && wxBad.title === '微界登录', JSON.stringify(wxBad));
+  await pvEval("d.querySelector('.wj-user').value='linwan'; d.querySelector('.wj-pass').value='linwan0523'; d.querySelector('[data-region=\"login\"]').click(); return true;");
+  await sleep(900);
+  const wxAuthed = await pvEval("var ns=d.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}var tip=d.querySelector('[data-weibo-guest]');var bars=[];var bs=d.querySelectorAll('.wj-vis-text');for(var j=0;j<bs.length;j++)bars.push(bs[j].textContent);return { title: d.title, hidden: hidden, tip: tip ? tip.hidden : null, entry: (d.querySelector('[data-weibo-entry]')||{}).textContent, bars: bars.join('|') };");
+  check('微界登录后进入个人主页并显示私密帖', wxAuthed.title === '个人主页' && wxAuthed.hidden === 0 && wxAuthed.tip === true && wxAuthed.entry === '林晚', JSON.stringify(wxAuthed));
+  check('私密帖顶部显示可见范围标注', wxAuthed.bars.indexOf('仅粉丝可见') >= 0 && wxAuthed.bars.indexOf('好友圈') >= 0 && wxAuthed.bars.indexOf('仅自己可见') >= 0, wxAuthed.bars);
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+  await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; true");
 
   const secInfo = await evalJS(`(function(){
     var s = MD.Store.get();
@@ -716,7 +776,7 @@ async function getTarget() {
       palText: !!document.querySelector('[data-pal="text"]')
     };
   })()`);
-  check('OO 分区默认 6 页、不再显示空分区引导', emptySec.hint === false && emptySec.tabs === 6, JSON.stringify(emptySec));
+  check('OO 分区默认 5 页、不再显示空分区引导', emptySec.hint === false && emptySec.tabs === 5, JSON.stringify(emptySec));
   check('非微界分区不显示微界专属组件', emptySec.palPost === false && emptySec.palText === true, JSON.stringify(emptySec));
 
   await evalJS("document.querySelector('[data-tab-add]').click(); true");
@@ -726,7 +786,7 @@ async function getTarget() {
     var p = s.pages[s.pages.length - 1];
     return { id: p.id, section: p.section, name: p.name, tabs: document.querySelectorAll('[data-tab]').length };
   })()`);
-  check('在 OO 分区新建页面', biliPage.section === 'oo' && biliPage.tabs === 7, JSON.stringify(biliPage));
+  check('在 OO 分区新建页面', biliPage.section === 'oo' && biliPage.tabs === 6, JSON.stringify(biliPage));
   const shortHint = await evalJS(`(function(){
     var s = MD.Store.get();
     var p = s.pages[s.pages.length - 1];
@@ -1430,8 +1490,8 @@ async function getTarget() {
              groupList: keys.indexOf('ooGroupList') >= 0, groupChat: keys.indexOf('ooGroupChat') >= 0, groupMembers: keys.indexOf('ooGroupMembers') >= 0 }
     };
   })()`);
-  check('OO 分区含登录、主界面与 4 个群页面', ooInfo.ids.indexOf('o_login') >= 0 && ooInfo.ids.indexOf('o_main') >= 0 && ooInfo.ids.indexOf('o_groups') >= 0 && ooInfo.ids.indexOf('o_group_club') >= 0, JSON.stringify(ooInfo.ids));
-  check('OO 7 个专属组件进入组件库', ooInfo.pal.login && ooInfo.pal.chat && ooInfo.pal.bar && ooInfo.pal.contacts && ooInfo.pal.groupList && ooInfo.pal.groupChat && ooInfo.pal.groupMembers, JSON.stringify(ooInfo.pal));
+  check('OO 分区含登录、主界面与 3 个群聊页', ooInfo.ids.indexOf('o_login') >= 0 && ooInfo.ids.indexOf('o_main') >= 0 && ooInfo.ids.indexOf('o_group') >= 0 && ooInfo.ids.indexOf('o_group_club') >= 0 && ooInfo.ids.indexOf('o_groups') < 0, JSON.stringify(ooInfo.ids));
+  check('OO 6 个专属组件进入组件库', ooInfo.pal.login && ooInfo.pal.chat && ooInfo.pal.bar && ooInfo.pal.contacts && ooInfo.pal.groupChat && ooInfo.pal.groupMembers && !ooInfo.pal.groupList, JSON.stringify(ooInfo.pal));
 
   const ooLogin = await evalJS(`(function(){
     var s = MD.Store.get(); var p = s.pages.find(function(x){return x.id==='o_login';});
@@ -1505,34 +1565,45 @@ async function getTarget() {
 
   const ooExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'o_main')");
   check('导出含 OO 登录与账号切换', ooExport.indexOf('oologin') >= 0 && ooExport.indexOf('oo-accounts') >= 0 && ooExport.indexOf('oo-date-select') >= 0);
-  check('导出含 OO 群列表与群聊', ooExport.indexOf('oo-glist') >= 0 && ooExport.indexOf('oo-gchat') >= 0 && ooExport.indexOf('o_group_class') >= 0 && ooExport.indexOf('o_group_club') >= 0);
+  check('导出含 OO 群聊页与群成员', ooExport.indexOf('oo-gchat') >= 0 && ooExport.indexOf('o_group_class') >= 0 && ooExport.indexOf('o_group_club') >= 0 && ooExport.indexOf('oo-glist') < 0);
   const oPath = path.join(__dirname, 'st-oo.html');
   fs.writeFileSync(oPath, ooExport);
 
-  /* ---------- OO 群消息空间 ---------- */
-  await evalJS("document.querySelector('[data-tab=\"o_groups\"]').click(); true");
+﻿  /* ---------- OO 群聊：群在联系人栏 ---------- */
+  await evalJS("document.querySelector('[data-tab=\"o_main\"]').click(); true");
   await sleep(700);
   const gList = await evalJS(`(function(){
-    var s = MD.Store.get(); var p = s.pages.find(function(x){return x.id==='o_groups';});
-    var list = p.nodes.find(function(x){return x.type==='ooGroupList';});
-    return { nodes: p.nodes.length, types: p.nodes.map(function(n){return n.type;}).join(','),
-      count: list.props.items.length,
-      targets: list.props.items.map(function(g){return g.targetPage;}).join(',') };
+    var s = MD.Store.get();
+    var p = s.pages.find(function(x){return x.id==='o_main';});
+    var c = p.nodes.find(function(x){return x.type==='ooContacts';});
+    var names = c.props.items.map(function(it){return it.name;});
+    var acts = c.regionActions || {};
+    return {
+      pages: s.pages.filter(function(x){return x.section==='oo';}).map(function(x){return x.id;}).join(','),
+      names: names.join('|'),
+      conv1: acts['conv.1'] && acts['conv.1'][0].page,
+      conv2: acts['conv.2'] && acts['conv.2'][0].page,
+      conv3: acts['conv.3'] && acts['conv.3'][0].page,
+      groupPage: !!s.pages.find(function(x){return x.id==='o_groups';}),
+      pal: !!document.querySelector('[data-pal="ooGroupList"]')
+    };
   })()`);
-  check('OO 群消息页：群列表 + 会话栏', gList.nodes === 3 && gList.types.indexOf('ooGroupList') >= 0 && gList.count === 3, JSON.stringify(gList));
-  check('群列表 3 个群各自指向群聊页', gList.targets === 'o_group,o_group_class,o_group_club', gList.targets);
+  check('OO 群不再单独列页面、群列表组件已移除', gList.pages.indexOf('o_groups') < 0 && gList.pages.indexOf('o_group') >= 0 && gList.pages.indexOf('o_group_club') >= 0 && !gList.groupPage && !gList.pal, JSON.stringify(gList));
+  check('联系人栏含 3 个群会话并各自指向群聊页', ['捕梦网筹备组', '高三（3）班 · 毕业前夜', '南城大学 · 动画社'].every(function (n) { return gList.names.indexOf(n) >= 0; }) && gList.conv1 === 'o_group' && gList.conv2 === 'o_group_class' && gList.conv3 === 'o_group_club', JSON.stringify(gList));
 
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1400);
-  check('OO 群消息页可预览', (await pvTitle()) === 'OO 群消息');
-  const gRows = await pvEval("return { rows: d.querySelectorAll('.oo-grow').length, first: d.querySelector('.oo-grow b').textContent };");
-  check('群列表 3 行、第一组为捕梦网筹备组', gRows.rows === 3 && gRows.first === '捕梦网筹备组', JSON.stringify(gRows));
+  check('OO 主界面可预览', (await pvTitle()) === 'OO 主界面');
+  const align = await pvEval("var chat=d.querySelector('.oo-chat');var ct=d.querySelector('.oo-contacts');var area=d.querySelector('.oo-msg-area');var cs=getComputedStyle(area);return { chat: chat.offsetHeight, contacts: ct.offsetHeight, overflow: cs.overflowY, scroll: area.scrollHeight > area.clientHeight };");
+  check('单聊高度与右侧联系人栏对齐', align.chat === align.contacts && align.chat === 660 && align.overflow === 'auto', JSON.stringify(align));
 
-  await pvClick('[data-region="group.0"]');
+  await pvClick('[data-region="conv.1"]');
   await sleep(900);
-  check('点群进入群聊页', (await pvTitle()) === '群聊 · 捕梦网筹备组');
+  check('联系人栏点群进入群聊页', (await pvTitle()) === '群聊 · 捕梦网筹备组');
   const gChat = await pvEval("return { name: d.querySelector('.oo-gchat-title b').textContent, members: d.querySelectorAll('.oo-gm-row').length, announceHidden: d.querySelector('.oo-gannounce').hidden, msgs: d.querySelectorAll('.oo-msg-area .oo-msg').length };");
   check('群聊页：群名 / 成员栏 / 公告默认收起', gChat.name === '捕梦网筹备组' && gChat.members === 8 && gChat.announceHidden === true && gChat.msgs === 8, JSON.stringify(gChat));
+  const gAlign = await pvEval("var chat=d.querySelector('.oo-chat');var mem=d.querySelector('.oo-group-members');var area=d.querySelector('.oo-msg-area');var cs=getComputedStyle(area);return { chat: chat.offsetHeight, members: mem.offsetHeight, overflow: cs.overflowY, scroll: area.scrollHeight > area.clientHeight };");
+  check('群聊高度与群成员栏对齐、消息区内部滚动', gAlign.chat === gAlign.members && gAlign.chat === 660 && gAlign.overflow === 'auto' && gAlign.scroll === true, JSON.stringify(gAlign));
 
   await pvClick('[data-region="announce"]');
   await sleep(400);
@@ -1556,10 +1627,10 @@ async function getTarget() {
   const gSend = await pvEval("var ts=d.querySelectorAll('.md-toast'); return ts.length ? ts[ts.length-1].textContent : '';");
   check('群聊发送提示', gSend.indexOf('已发送') >= 0, gSend);
 
-  await pvClick('[data-region="groups"]');
+  await pvClick('[data-region="home"]');
   await sleep(800);
-  check('标题栏「群聊」回到群列表', (await pvTitle()) === 'OO 群消息');
-  await pvClick('[data-region="group.2"]');
+  check('标题栏「消息」回到主界面', (await pvTitle()) === 'OO 主界面');
+  await pvClick('[data-region="conv.3"]');
   await sleep(800);
   const g3 = await pvEval("return { title: d.title, name: d.querySelector('.oo-gchat-title b').textContent, members: d.querySelectorAll('.oo-gm-row').length };");
   check('动画社群聊页可进入', g3.title === '群聊 · 动画社' && g3.name === '南城大学 · 动画社' && g3.members === 7, JSON.stringify(g3));
@@ -1567,10 +1638,15 @@ async function getTarget() {
   await sleep(300);
 
   const ooGroupSeed = await evalJS(`(function(){
-    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), demoSeed: 2, forumSeed: 1, ooSeed: 1, pages: [
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), demoSeed: 2, forumSeed: 1, ooSeed: 1, ooGroupSeed: 1, pages: [
+      { id: 'o_groups', section: 'oo', name: 'OO 群消息', nodes: [
+        { id: 'g1', type: 'ooTitlebar', props: {}, regionActions: {} },
+        { id: 'g2', type: 'ooGroupList', props: { items: [] }, regionActions: {} },
+        { id: 'g3', type: 'ooContacts', props: { items: [] }, regionActions: {} }
+      ] },
       { id: 'o_main', section: 'oo', name: 'OO 主界面', nodes: [
-        { id: 't1', type: 'ooTitlebar', props: {}, regionActions: { logout: [{ type: 'oologout' }] } },
-        { id: 'c1', type: 'ooContacts', props: { items: [{ name: '牧星者' }] }, regionActions: {} }
+        { id: 't1', type: 'ooTitlebar', props: {}, regionActions: { groups: [{ type: 'goto', page: 'o_groups' }] } },
+        { id: 'c1', type: 'ooContacts', props: { items: [{ name: '牧星者' }] }, regionActions: { 'conv.0': [{ type: 'toast', text: 'x' }] } }
       ] }
     ] };
     var n = MD.Store.seedOOGroupPages(fake);
@@ -1578,10 +1654,15 @@ async function getTarget() {
     var main = fake.pages.find(function(p){return p.id==='o_main';});
     var bar = main.nodes.find(function(x){return x.type==='ooTitlebar';});
     var contacts = main.nodes.find(function(x){return x.type==='ooContacts';});
-    return { pages: fake.pages.length, again: again, groups: fake.pages.some(function(p){return p.id==='o_group_club';}),
-      action: bar.regionActions.groups[0].page, conv: contacts.props.items.length, convAct: contacts.regionActions['conv.1'] && contacts.regionActions['conv.1'][0].page };
+    var group = fake.pages.find(function(p){return p.id==='o_group';});
+    var gbar = group && group.nodes.find(function(x){return x.type==='ooTitlebar';});
+    return { pages: fake.pages.length, again: again, removedGroups: !fake.pages.some(function(p){return p.id==='o_groups';}),
+      groupHome: gbar && gbar.regionActions.home && gbar.regionActions.home[0].page,
+      oldAction: bar.regionActions.groups ? 'yes' : 'no',
+      conv: contacts.props.items.length,
+      conv1: contacts.regionActions['conv.1'] && contacts.regionActions['conv.1'][0].page };
   })()`);
-  check('旧工程自动补齐 OO 群页面且只补一次', ooGroupSeed.pages === 5 && ooGroupSeed.again === 0 && ooGroupSeed.groups && ooGroupSeed.action === 'o_groups' && ooGroupSeed.conv === 2 && ooGroupSeed.convAct === 'o_group', JSON.stringify(ooGroupSeed));
+  check('旧工程群升级：删群消息页 / 群聊页加消息 / 联系人栏补群', ooGroupSeed.pages === 4 && ooGroupSeed.again === 0 && ooGroupSeed.removedGroups && ooGroupSeed.groupHome === 'o_main' && ooGroupSeed.oldAction === 'no' && ooGroupSeed.conv === 4 && ooGroupSeed.conv1 === 'o_group', JSON.stringify(ooGroupSeed));
 
   /* ---------- 学校官网分区 ---------- */
   await evalJS("document.querySelector('[data-section=\"official\"]').click(); true");
@@ -1713,16 +1794,16 @@ async function getTarget() {
   const ooBack = await evalJS("(function(){var u=document.querySelector('.oo-tb-user span');return { title: document.title, user: u ? u.textContent : '' };})()");
   check('OO 切换回初始账号无需密码', ooBack.title === 'OO 主界面' && ooBack.user === '枯鹃野鹤。', JSON.stringify(ooBack));
 
-  await evalJS("document.querySelector('[data-region=\"groups\"]').click(); true");
-  await sleep(800);
-  check('OO 导出里标题栏进群消息列表', (await evalJS("document.title")) === 'OO 群消息');
-  await evalJS("document.querySelector('[data-region=\"group.1\"]').click(); true");
+  await evalJS("document.querySelector('[data-region=\"conv.2\"]').click(); true");
   await sleep(900);
   const ooGroupExport = await evalJS("(function(){var n=document.querySelector('.oo-gchat-title b');var h=document.querySelector('.oo-gannounce');return { title: document.title, name: n ? n.textContent : '', announceHidden: h ? h.hidden : null };})()");
-  check('OO 导出里可进群聊并展开公告', ooGroupExport.title === '群聊 · 高三（3）班' && ooGroupExport.name === '高三（3）班 · 毕业前夜' && ooGroupExport.announceHidden === true, JSON.stringify(ooGroupExport));
+  check('OO 导出里联系人栏点群进群聊', ooGroupExport.title === '群聊 · 高三（3）班' && ooGroupExport.name === '高三（3）班 · 毕业前夜' && ooGroupExport.announceHidden === true, JSON.stringify(ooGroupExport));
   await evalJS("document.querySelector('.oo-gchat [data-region=\"announce\"]').click(); true");
   await sleep(500);
   check('OO 导出里群公告可展开', (await evalJS("document.querySelector('.oo-gannounce').hidden")) === false);
+  await evalJS("document.querySelector('[data-region=\"home\"]').click(); true");
+  await sleep(800);
+  check('OO 导出里「消息」回主界面', (await evalJS("document.title")) === 'OO 主界面');
   try { fs.unlinkSync(oPath); } catch (e) {}
 
   const failed = results.filter((r) => !r.ok);
