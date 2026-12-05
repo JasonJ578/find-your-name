@@ -504,6 +504,7 @@
     },
     render(n) {
       const p = n.props || {};
+      const locked = !!(p.visibility && p.visibility !== 'public');
       const media = p.image
         ? '<div class="wj-post-media" data-region="image" data-lightbox-src="' + esc(p.image) + '"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>'
         : '';
@@ -528,7 +529,7 @@
         '</div>' +
         media +
         '<div class="wj-post-actions">' +
-        '<span class="wj-act" data-region="repost">' + I.repost + '<span data-edit="reposts">' + esc(p.reposts) + '</span></span>' +
+        '<span class="wj-act' + (locked ? ' wj-act-locked' : '') + '" data-region="repost"' + (locked ? ' title="非公开内容不能转发"' : '') + '>' + I.repost + '<span data-edit="reposts">' + esc(p.reposts) + '</span></span>' +
         '<span class="wj-act" data-region="comment">' + I.comment + '<span data-edit="comments">' + esc(p.comments) + '</span></span>' +
         '<span class="wj-act">' + I.like + '<span data-edit="likes">' + esc(p.likes) + '</span></span>' +
         '</div>' +
@@ -891,7 +892,7 @@
     group: '微界',
     width: 600,
     icon: ICON.profile,
-    regions: [{ key: 'searchMine', label: '搜索我的微博' }],
+    regions: [{ key: 'searchMine', label: '搜索我的微博' }, { key: 'logout', label: '退出登录（登录后显示）' }],
     fields: [
       { key: 'cover', label: '封面图', type: 'image' },
       { key: 'avatar', label: '头像', type: 'image' },
@@ -905,6 +906,7 @@
       { key: 'tabs', label: '标签（用 | 分隔）', type: 'text' },
       { key: 'active', label: '高亮标签', type: 'text' },
       { key: 'searchPlaceholder', label: '搜索框文案', type: 'text' },
+      { key: 'logoutText', label: '退出登录按钮文案', type: 'text' },
     ],
     defaults: {
       cover: cover('封面 · 海边', '#8fd3f4', '#f6d7b0'),
@@ -933,6 +935,7 @@
         '<section class="wj-card wj-profile">' +
         '<div class="wj-profile-cover" style="background-image:url(\'' + esc(p.cover) + '\')"></div>' +
         '<div class="wj-profile-main">' +
+        '<div class="wj-profile-tools"><span class="wj-profile-logout" data-region="logout" data-weibo-authed-only><span data-edit="logoutText">' + esc(p.logoutText || '退出登录') + '</span></span></div>' +
         '<img class="wj-avatar wj-profile-avatar" src="' + esc(p.avatar) + '" data-img="avatar" alt="">' +
         '<div class="wj-profile-name"><span data-edit="name">' + esc(p.name) + '</span>' +
         (p.verified ? '<span class="wj-v">V</span>' : '') +

@@ -1802,6 +1802,7 @@
       '<option value="ooselect">OO 选择目标账号</option>' +
       '<option value="oologout">OO 退出登录</option>' +
       '<option value="weibologin">微界登录校验</option>' +
+      '<option value="weibologout">微界退出登录</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -1855,6 +1856,11 @@
                 '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
                 pageOptionsHTML(a.page) +
                 '</select><span class="act-hint">校验微界登录页的账号密码，成功后进入目标页</span>';
+            } else if (a.type === 'weibologout') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                pageOptionsHTML(a.page) +
+                '</select><span class="act-hint">清掉登录状态并隐藏非公开内容，回到所选页面</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -2100,6 +2106,7 @@
       const profile = state().pages.find(function (p) { return p.id === 'p3'; }) || state().pages[0];
       return { type: 'weibologin', page: profile ? profile.id : '' };
     }
+    if (type === 'weibologout') return { type: 'weibologout', page: 'p1' };
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };
@@ -2552,6 +2559,7 @@
           MD.Store.migrate(s);
           if (MD.Store.upgradeBiliFeatures) MD.Store.upgradeBiliFeatures(s);
           if (MD.Store.upgradeForumTopicLinks) MD.Store.upgradeForumTopicLinks(s);
+          if (MD.Store.upgradeWeiboFeatures) MD.Store.upgradeWeiboFeatures(s);
           if (MD.Store.repairFullWidthBlocks) MD.Store.repairFullWidthBlocks(s);
           if (MD.Store.seedOOPages) MD.Store.seedOOPages(s);
           if (MD.Store.seedOfficialPages) MD.Store.seedOfficialPages(s);

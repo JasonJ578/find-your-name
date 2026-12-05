@@ -1478,6 +1478,7 @@
     };
     upgradeForumTopicLinks(project);
     repairFullWidthBlocks(project);
+    upgradeWeiboFeatures(project);
     return project;
   }
 
@@ -1579,6 +1580,21 @@
           it.targetPage = go ? go.page : '';
           changed++;
         });
+      });
+    });
+    return changed;
+  }
+
+  /* 微界可见性收尾：给旧工程的个人主页头部补「退出登录」区域动作（幂等）。 */
+  function upgradeWeiboFeatures(s) {
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type !== 'profileHeader') return;
+        n.regionActions = n.regionActions || {};
+        if (n.regionActions.logout) return;
+        n.regionActions.logout = [{ type: 'weibologout', page: 'p1' }];
+        changed++;
       });
     });
     return changed;
@@ -1839,7 +1855,8 @@
           const upgraded = upgradeBiliFeatures(state);
           const repaired = repairFullWidthBlocks(state);
           const topicLinked = upgradeForumTopicLinks(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked) {
+          const weiboUpgraded = upgradeWeiboFeatures(state);
+          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked || weiboUpgraded) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -1914,6 +1931,7 @@
     seedOfficialPages: seedOfficialPages,
     upgradeBiliFeatures: upgradeBiliFeatures,
     upgradeForumTopicLinks: upgradeForumTopicLinks,
+    upgradeWeiboFeatures: upgradeWeiboFeatures,
     repairFullWidthBlocks: repairFullWidthBlocks,
     saveSoon: saveSoon,
     saveNow: saveNow,

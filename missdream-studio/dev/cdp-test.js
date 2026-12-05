@@ -692,14 +692,20 @@ async function getTarget() {
   await sleep(1500);
   await evalJS("(function(){var a=document.querySelector('.wj-header [data-region=\"avatar\"]');if(a)a.click();return true;})()");
   await sleep(900);
-  const wxExpGuest = await evalJS("(function(){var ns=document.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}return { title: document.title, vis: ns.length, hidden: hidden, entry: (document.querySelector('[data-weibo-entry]')||{}).textContent };})()");
+  const wxExpGuest = await evalJS("(function(){var ns=document.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}var b=document.querySelector('[data-weibo-authed-only]');return { title: document.title, vis: ns.length, hidden: hidden, entry: (document.querySelector('[data-weibo-entry]')||{}).textContent, logoutHidden: b?b.hidden:null, logoutDisp: b?getComputedStyle(b).display:null };})()");
   check('微界导出未登录时隐藏私密帖', wxExpGuest.title === '个人主页' && wxExpGuest.vis === 3 && wxExpGuest.hidden === 3 && wxExpGuest.entry === '登录', JSON.stringify(wxExpGuest));
+  check('微界导出未登录时隐藏退出按钮', wxExpGuest.logoutHidden === true && wxExpGuest.logoutDisp === 'none', JSON.stringify(wxExpGuest));
   await evalJS("(function(){var el=document.querySelector('.wj-header [data-region=\"login\"]');if(el)el.click();return true;})()");
   await sleep(800);
   await evalJS("(function(){document.querySelector('.wj-user').value='linwan';document.querySelector('.wj-pass').value='linwan0523';document.querySelector('[data-region=\"login\"]').click();return true;})()");
   await sleep(900);
-  const wxExpAuthed = await evalJS("(function(){var ns=document.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}return { title: document.title, hidden: hidden, entry: (document.querySelector('[data-weibo-entry]')||{}).textContent, bars: document.querySelectorAll('.wj-vis').length };})()");
+  const wxExpAuthed = await evalJS("(function(){var ns=document.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}var b=document.querySelector('[data-weibo-authed-only]');return { title: document.title, hidden: hidden, entry: (document.querySelector('[data-weibo-entry]')||{}).textContent, bars: document.querySelectorAll('.wj-vis').length, logoutHidden: b?b.hidden:null, logoutDisp: b?getComputedStyle(b).display:null };})()");
   check('微界导出登录后显示私密帖与标注', wxExpAuthed.title === '个人主页' && wxExpAuthed.hidden === 0 && wxExpAuthed.entry === '林晚' && wxExpAuthed.bars === 3, JSON.stringify(wxExpAuthed));
+  check('微界导出登录后显示退出按钮', wxExpAuthed.logoutHidden === false && wxExpAuthed.logoutDisp !== 'none', JSON.stringify(wxExpAuthed));
+  await evalJS("(function(){var n=document.querySelector('.md-node[data-visibility=\"self\"]');var r=n&&n.querySelector('[data-region=\"repost\"]');if(r)r.click();return true;})()");
+  await sleep(500);
+  const wxExpRepost = await evalJS("(function(){var n=document.querySelector('.md-node[data-visibility=\"self\"]');var pn=n&&n.querySelector('[data-panel=\"repost\"]');return { hidden: pn?pn.hidden:null };})()");
+  check('微界导出里非公开帖点转发不展开列表', wxExpRepost.hidden === true, JSON.stringify(wxExpRepost));
   await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; true");
 
   /* ---------- 分区：默认归属、空分区、组件隔离、跨分区跳转 ---------- */
@@ -713,6 +719,7 @@ async function getTarget() {
     var login = s.pages.find(function(p){return p.id==='w_login';});
     var p3 = s.pages.find(function(p){return p.id==='p3';});
     var posts = p3.nodes.filter(function(n){return n.type==='post';});
+    var ph = p3.nodes.filter(function(n){return n.type==='profileHeader';})[0];
     var header = s.pages.find(function(p){return p.id==='p1';}).nodes.find(function(n){return n.type==='header';});
     return {
       login: !!login,
@@ -720,12 +727,14 @@ async function getTarget() {
       account: login && login.nodes[0].props.account,
       vis: posts.map(function(n){return (n.props.visibility||'public');}).join(','),
       detailActions: posts.filter(function(n){return n.regionActions && n.regionActions.detail;}).length,
-      headerAct: header.regionActions.login && header.regionActions.login[0].page
+      headerAct: header.regionActions.login && header.regionActions.login[0].page,
+      logoutAct: ph && ph.regionActions && ph.regionActions.logout ? ph.regionActions.logout[0].type : ''
     };
   })()`);
   check('微界登录页存在、账号已配置', weiboInfo.login && weiboInfo.loginNode === 'weiboLogin' && weiboInfo.account === 'linwan', JSON.stringify(weiboInfo));
   check('个人主页 3 条私密帖、只有公开帖有详情入口', weiboInfo.vis === 'public,fans,friends,self' && weiboInfo.detailActions === 1, JSON.stringify(weiboInfo));
   check('顶栏登录入口指向微界登录页', weiboInfo.headerAct === 'w_login', weiboInfo.headerAct);
+  check('个人主页头部配置「退出登录」动作', weiboInfo.logoutAct === 'weibologout', weiboInfo.logoutAct);
 
   await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; document.querySelector('[data-tab=\"p3\"]').click(); true");
   await sleep(600);
@@ -746,6 +755,25 @@ async function getTarget() {
   const wxAuthed = await pvEval("var ns=d.querySelectorAll('.md-node[data-visibility]');var hidden=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)hidden++;}var tip=d.querySelector('[data-weibo-guest]');var bars=[];var bs=d.querySelectorAll('.wj-vis-text');for(var j=0;j<bs.length;j++)bars.push(bs[j].textContent);return { title: d.title, hidden: hidden, tip: tip ? tip.hidden : null, entry: (d.querySelector('[data-weibo-entry]')||{}).textContent, bars: bars.join('|') };");
   check('微界登录后进入个人主页并显示私密帖', wxAuthed.title === '个人主页' && wxAuthed.hidden === 0 && wxAuthed.tip === true && wxAuthed.entry === '林晚', JSON.stringify(wxAuthed));
   check('私密帖顶部显示可见范围标注', wxAuthed.bars.indexOf('仅粉丝可见') >= 0 && wxAuthed.bars.indexOf('好友圈') >= 0 && wxAuthed.bars.indexOf('仅自己可见') >= 0, wxAuthed.bars);
+
+  /* ---------- 微界可见性收尾：退出登录 + 非公开帖禁转发 ---------- */
+  const wxLogoutBtn = await pvEval("var b=d.querySelector('[data-weibo-authed-only]');return { exists: !!b, hidden: b?b.hidden:null, txt: b?b.textContent:'' };");
+  check('登录后个人主页头部显示退出登录按钮', wxLogoutBtn.exists && wxLogoutBtn.hidden === false && wxLogoutBtn.txt === '退出登录', JSON.stringify(wxLogoutBtn));
+  const wxLocked = await pvEval("return d.querySelectorAll('.wj-act-locked').length;");
+  check('3 条非公开帖的转发按钮标为禁用', wxLocked === 3, 'locked=' + wxLocked);
+  await pvClick('.md-node[data-visibility="fans"] [data-region="repost"]');
+  await sleep(500);
+  const wxRepost = await pvEval("var n=d.querySelector('.md-node[data-visibility=\"fans\"]');var pn=n.querySelector('[data-panel=\"repost\"]');var ts=d.querySelectorAll('.md-toast');return { hidden: pn?pn.hidden:null, toast: ts.length?ts[ts.length-1].textContent:'' };");
+  check('非公开帖点转发只提示、不展开列表', wxRepost.hidden === true && wxRepost.toast.indexOf('不能转发') >= 0, JSON.stringify(wxRepost));
+  const p1Name = await evalJS("MD.Store.get().pages.find(function(p){return p.id==='p1';}).name");
+  await pvClick('[data-weibo-authed-only]');
+  await sleep(900);
+  const wxLoggedOut = await pvEval("return { title: d.title, entry: (d.querySelector('[data-weibo-entry]')||{}).textContent, sess: (function(){try{return sessionStorage.getItem('mdweibo');}catch(e){return 'x';}})() };");
+  check('点退出登录回到首页、清掉登录态', wxLoggedOut.title === p1Name && wxLoggedOut.entry === '登录' && wxLoggedOut.sess === null, JSON.stringify(wxLoggedOut) + ' p1=' + p1Name);
+  await pvClick('.wj-header [data-region="avatar"]');
+  await sleep(800);
+  const wxOutP3 = await pvEval("var ns=d.querySelectorAll('.md-node[data-visibility]');var h=0;for(var i=0;i<ns.length;i++){if(ns[i].hidden)h++;}var b=d.querySelector('[data-weibo-authed-only]');return { title: d.title, hidden: h, btn: b?b.hidden:null, disp: b?d.defaultView.getComputedStyle(b).display:null };");
+  check('退出后私密帖重新隐藏、退出按钮不再显示', wxOutP3.title === '个人主页' && wxOutP3.hidden === 3 && wxOutP3.btn === true && wxOutP3.disp === 'none', JSON.stringify(wxOutP3));
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
   await evalJS("try{sessionStorage.removeItem('mdweibo');}catch(e){}; true");

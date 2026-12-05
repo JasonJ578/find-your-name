@@ -113,6 +113,7 @@ button{cursor:pointer}
 .wj-post-actions{display:flex;align-items:center;gap:28px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 .wj-act{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .wj-act svg{width:15px;height:15px}
+.wj-act-locked{color:#c2c7d0;cursor:not-allowed}
 .wj-post-panel{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
 .wj-panel-title{display:flex;align-items:center;gap:6px;padding:6px 0 2px;font-size:14px;font-weight:700}
 .wj-panel-title b{color:var(--brand);font-size:12px}
@@ -161,7 +162,10 @@ button{cursor:pointer}
 /* 个人主页头部 */
 .wj-profile{overflow:hidden}
 .wj-profile-cover{height:150px;background-size:cover;background-position:center}
-.wj-profile-main{padding:0 24px}
+.wj-profile-main{padding:0 24px;position:relative}
+.wj-profile-tools{position:absolute;right:24px;top:12px}
+.wj-profile-logout{display:inline-flex;align-items:center;height:26px;padding:0 12px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--text-2);font-size:12px;line-height:1;white-space:nowrap}
+.wj-profile-logout[hidden]{display:none}
 .wj-profile-avatar{width:76px;height:76px;border:4px solid #fff;margin-top:-38px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .wj-profile-name{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:20px;font-weight:800}
 .wj-profile-bio{margin:5px 0 3px;color:var(--text-2);font-size:13px;line-height:1.6}
@@ -800,6 +804,9 @@ body{background:#e9ebee}
 .wj-logo.md-hot:hover,.wj-search.md-hot:hover,.wj-avatar.md-hot:hover{opacity:.92}
 .wj-t-list li.md-hot:hover .wj-t-tag{color:var(--brand)}
 .wj-profile-search.md-hot:hover{border-color:var(--brand);color:var(--brand)}
+.wj-profile-logout.md-hot:hover{border-color:var(--brand);color:var(--brand)}
+.wj-act-locked.md-hot{cursor:not-allowed}
+.wj-act-locked.md-hot:hover{color:#c2c7d0}
 .wj-post-media.md-hot:hover img{opacity:.96}
 .wj-btn.md-hot:hover{text-decoration:none}
 
