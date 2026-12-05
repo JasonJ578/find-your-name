@@ -2821,6 +2821,7 @@
     icon: ICON.comments,
     regions: [
       { key: 'announce', label: '群公告（展开/收起）' },
+      { key: 'members', label: '群成员（展开/收起抽屉）' },
       { key: 'history', label: '历史消息（展开/收起）' },
       { key: 'historyClose', label: '关闭历史消息' },
       { key: 'more', label: '更多' },
@@ -2928,7 +2929,7 @@
         '<div class="oo-chat-head"><div class="oo-gchat-title"><b data-edit="title">' + esc(p.title) + '</b>' +
         '<em data-edit="memberCount">' + esc(p.memberCount) + ' 人</em>' +
         '<span class="oo-gchat-no">群号 <span data-edit="groupNo">' + esc(p.groupNo) + '</span></span></div>' +
-        '<div class="oo-chat-tools"><span data-region="announce" title="群公告">📢</span>' +
+        '<div class="oo-chat-tools"><span data-region="members" title="群成员">👥</span><span data-region="announce" title="群公告">📢</span>' +
         '<span class="oo-clock" data-region="history" title="消息记录">🕘</span><span data-region="more">⋯</span></div></div>' +
         '<div class="oo-gannounce" data-panel="announce" hidden><b>群公告</b><p data-edit="announce">' + nl2br(p.announce) + '</p></div>' +
         '<div class="oo-msg-area">' + items.map(function (m, i) {

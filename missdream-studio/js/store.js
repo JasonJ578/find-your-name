@@ -1135,10 +1135,10 @@
         (merged.members || []).forEach(function (m, i) {
           acts['member.' + i] = [{ type: 'toast', text: '已在输入框 @' + m.name }];
         });
-        return makeNode('ooGroupMembers', 520, 48, 200, cfg, [], { regionActions: acts });
+        return makeNode('ooGroupMembers', 380, 48, 240, cfg, [], { regionActions: acts });
       }
       function groupChatNode(cfg) {
-        return makeNode('ooGroupChat', 0, 48, 520, {
+        return makeNode('ooGroupChat', 0, 48, 620, {
           title: cfg.title,
           groupNo: cfg.groupNo,
           memberCount: cfg.memberCount,
@@ -1148,6 +1148,7 @@
         }, [], {
           regionActions: {
             announce: [{ type: 'toggle', panel: 'announce' }],
+            members: [{ type: 'oomembers' }],
             history: [{ type: 'toggle', panel: 'history' }],
             historyClose: [{ type: 'toggle', panel: 'history' }],
             more: [{ type: 'toast', text: '示例：群设置' }],
@@ -1160,10 +1161,10 @@
         return {
           id: id, section: 'oo', name: name, url: url, background: '#eef3fa',
           nodes: [
-            ooTitlebarNode({ home: 'o_main', homeText: '消息' }),
+            ooTitlebarNode(),
             groupChatNode(chat),
             groupMembersNode(members),
-            ooContactsNode({ x: 720, w: 280, singleTo: 'o_main' }),
+            ooContactsNode({ x: 620, w: 380, singleTo: 'o_main' }),
           ],
         };
       }
@@ -1473,7 +1474,7 @@
       demoSeed: 2,
       forumSeed: 1,
       ooSeed: 1,
-      ooGroupSeed: 3,
+      ooGroupSeed: 4,
       officialSeed: 1,
       pages: pages,
       activePage: 'p1',
@@ -1489,6 +1490,7 @@
     repairFullWidthBlocks(project);
     upgradeWeiboFeatures(project);
     ensureWeiboLoginPage(project);
+    syncOOContacts(project);
     return project;
   }
 
@@ -1653,6 +1655,65 @@
     return changed;
   }
 
+  /* OO 联系人栏：把主界面那份会话列表同步到所有群聊页，并按「最近回复」倒序排列（幂等）。
+     这样单聊页和群聊页的联系人栏永远一致，改任意一页都会同步过去。 */
+  function ooTimeRank(t) {
+    const s = String(t || '').trim();
+    if (!s) return 0;
+    const now = new Date();
+    let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+    if (s === '今天') return now.getTime();
+    if (s === '昨天') return now.getTime() - 86400000;
+    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})$/);
+    if (m) return new Date(now.getFullYear(), +m[1] - 1, +m[2]).getTime();
+    return 0;
+  }
+
+  function syncOOContacts(s) {
+    const pages = s.pages || [];
+    const main = pages.find(function (p) { return p.id === 'o_main'; });
+    const mainC = main && (main.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
+    if (!mainC || !mainC.props || !Array.isArray(mainC.props.items)) return 0;
+    const sorted = mainC.props.items.slice().sort(function (a, b) {
+      return ooTimeRank((b && b.time) || '') - ooTimeRank((a && a.time) || '');
+    });
+    let changed = 0;
+    if (JSON.stringify(sorted) !== JSON.stringify(mainC.props.items)) {
+      mainC.props.items = sorted;
+      changed++;
+    }
+    const groups = {
+      '捕梦网筹备组': 'o_group',
+      '高三（3）班 · 毕业前夜': 'o_group_class',
+      '南城大学 · 动画社': 'o_group_club',
+    };
+    pages.forEach(function (p) {
+      if (p.section !== 'oo' || p.id === 'o_main') return;
+      const c = (p.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
+      if (!c) return;
+      const want = JSON.parse(JSON.stringify(sorted));
+      if (JSON.stringify((c.props || {}).items) !== JSON.stringify(want)) {
+        c.props = c.props || {};
+        c.props.items = want;
+        changed++;
+      }
+      c.regionActions = c.regionActions || {};
+      Object.keys(c.regionActions).forEach(function (k) {
+        if (k.indexOf('conv.') === 0) delete c.regionActions[k];
+      });
+      want.forEach(function (it, i) {
+        const name = (it && it.name) || '';
+        c.regionActions['conv.' + i] = groups[name]
+          ? [{ type: 'goto', page: groups[name] }]
+          : name === '牧星者'
+            ? [{ type: 'goto', page: 'o_main' }]
+            : [{ type: 'toast', text: '示例：切换会话' }];
+      });
+    });
+    return changed;
+  }
+
   /* 旧工程里没有噼哩示例页时补齐（按 id 幂等，已有页面不重复加）。
      只补一次：demoSeed 标记后不再回填，避免用户删掉示例页又被加回来。 */
   function seedDemoPages(s) {
@@ -1742,7 +1803,7 @@
      - 群聊页标题栏补「消息」回主界面；其他 OO 页去掉旧的「群聊」入口
      - 联系人栏保证 3 个群会话存在，并按顺序重建 conv 动作 */
   function seedOOGroupPages(s) {
-    if (s.ooGroupSeed >= 3) return 0;
+    if (s.ooGroupSeed >= 4) return 0;
     const def = defaultProject();
     let changed = 0;
     const pages = s.pages || [];
@@ -1833,17 +1894,24 @@
         }
       });
     });
-    /* v3：群聊页改成三栏（群聊 520 / 群成员 200 / 联系人 280 同屏） */
+    /* v4：群聊页改为「聊窗 620 + 联系人 380（两页一致）」，群成员栏变成可折叠抽屉；
+       并去掉群聊页顶栏多余的「消息」按钮（回主界面靠联系人栏的「牧星者」）。 */
     OO_GROUP_PAGE_IDS.forEach(function (id) {
       const p = (s.pages || []).find(function (x) { return x.id === id; });
       if (!p) return;
       const defPage = def.pages.find(function (x) { return x.id === id; });
       const defContacts = defPage && (defPage.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
       (p.nodes || []).forEach(function (n) {
-        if (n.type === 'ooGroupChat' && (n.x !== 0 || n.w !== 520)) { n.x = 0; n.w = 520; changed++; }
-        if (n.type === 'ooGroupMembers' && (n.x !== 520 || n.w !== 200)) { n.x = 520; n.w = 200; changed++; }
+        if (n.type === 'ooTitlebar') {
+          n.props = n.props || {};
+          n.regionActions = n.regionActions || {};
+          if (n.props.homeText) { n.props.homeText = ''; changed++; }
+          if (n.regionActions.home) { delete n.regionActions.home; changed++; }
+        }
+        if (n.type === 'ooGroupChat' && (n.x !== 0 || n.w !== 620)) { n.x = 0; n.w = 620; changed++; }
+        if (n.type === 'ooGroupMembers' && (n.x !== 380 || n.w !== 240)) { n.x = 380; n.w = 240; changed++; }
         if (n.type === 'ooContacts') {
-          if (n.x !== 720 || n.w !== 280) { n.x = 720; n.w = 280; changed++; }
+          if (n.x !== 620 || n.w !== 380) { n.x = 620; n.w = 380; changed++; }
           n.regionActions = n.regionActions || {};
           const acts = n.regionActions['conv.0'] || [];
           if (!acts.length || acts[0].type !== 'goto' || acts[0].page !== 'o_main') {
@@ -1861,7 +1929,7 @@
       }
     });
 
-    s.ooGroupSeed = 3;
+    s.ooGroupSeed = 4;
     return changed;
   }
 
@@ -1938,7 +2006,8 @@
           const topicLinked = upgradeForumTopicLinks(state);
           const weiboUpgraded = upgradeWeiboFeatures(state);
           const weiboLoginEnsured = ensureWeiboLoginPage(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured) {
+          const ooContactsSynced = syncOOContacts(state);
+          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured || ooContactsSynced) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -2015,6 +2084,7 @@
     upgradeForumTopicLinks: upgradeForumTopicLinks,
     upgradeWeiboFeatures: upgradeWeiboFeatures,
     ensureWeiboLoginPage: ensureWeiboLoginPage,
+    syncOOContacts: syncOOContacts,
     repairFullWidthBlocks: repairFullWidthBlocks,
     saveSoon: saveSoon,
     saveNow: saveNow,

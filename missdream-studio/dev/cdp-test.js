@@ -1624,9 +1624,15 @@ async function getTarget() {
     var c = p.nodes.find(function(x){return x.type==='ooContacts';});
     var names = c.props.items.map(function(it){return it.name;});
     var acts = c.regionActions || {};
+    var map = {};
+    c.props.items.forEach(function(it, i){
+      var a = acts['conv.' + i];
+      map[it.name] = a && a[0] && a[0].page;
+    });
     return {
       pages: s.pages.filter(function(x){return x.section==='oo';}).map(function(x){return x.id;}).join(','),
       names: names.join('|'),
+      map: map,
       conv1: acts['conv.1'] && acts['conv.1'][0].page,
       conv2: acts['conv.2'] && acts['conv.2'][0].page,
       conv3: acts['conv.3'] && acts['conv.3'][0].page,
@@ -1635,7 +1641,7 @@ async function getTarget() {
     };
   })()`);
   check('OO 群不再单独列页面、群列表组件已移除', gList.pages.indexOf('o_groups') < 0 && gList.pages.indexOf('o_group') >= 0 && gList.pages.indexOf('o_group_club') >= 0 && !gList.groupPage && !gList.pal, JSON.stringify(gList));
-  check('联系人栏含 3 个群会话并各自指向群聊页', ['捕梦网筹备组', '高三（3）班 · 毕业前夜', '南城大学 · 动画社'].every(function (n) { return gList.names.indexOf(n) >= 0; }) && gList.conv1 === 'o_group' && gList.conv2 === 'o_group_class' && gList.conv3 === 'o_group_club', JSON.stringify(gList));
+  check('联系人栏含 3 个群会话并各自指向群聊页', ['捕梦网筹备组', '高三（3）班 · 毕业前夜', '南城大学 · 动画社'].every(function (n) { return gList.names.indexOf(n) >= 0; }) && gList.map['捕梦网筹备组'] === 'o_group' && gList.map['高三（3）班 · 毕业前夜'] === 'o_group_class' && gList.map['南城大学 · 动画社'] === 'o_group_club', JSON.stringify(gList));
 
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1400);
@@ -1710,38 +1716,55 @@ async function getTarget() {
   })()`);
   check('旧工程群升级：删群消息页 / 群聊页加消息 / 联系人栏补群', ooGroupSeed.pages === 4 && ooGroupSeed.again === 0 && ooGroupSeed.removedGroups && ooGroupSeed.groupHome === 'o_main' && ooGroupSeed.oldAction === 'no' && ooGroupSeed.conv === 4 && ooGroupSeed.conv1 === 'o_group', JSON.stringify(ooGroupSeed));
 
-  /* ---------- OO 群聊页三栏同屏（群聊 / 群成员 / 联系人） ---------- */
-  const ooThreeCol = await evalJS(`(function(){
+  /* ---------- OO 群聊页：聊窗 + 联系人（与单聊同宽）+ 可折叠成员抽屉 ---------- */
+  const ooLayout = await evalJS(`(function(){
     var out = { seed: MD.Store.get().ooGroupSeed, pages: {} };
     ['o_group','o_group_class','o_group_club'].forEach(function(id){
       var p = MD.Store.get().pages.find(function(x){return x.id===id;});
       var t = {};
-      (p.nodes||[]).forEach(function(n){ t[n.type] = { x: n.x, w: n.w }; });
+      (p.nodes||[]).forEach(function(n){ t[n.type] = { x: n.x, w: n.w, home: (n.props||{}).homeText || '', homeAct: !!(n.regionActions||{}).home }; });
       out.pages[id] = t;
     });
     var main = MD.Store.get().pages.find(function(x){return x.id==='o_main';});
     out.main = (main.nodes||[]).map(function(n){ return n.type; });
     return out;
   })()`);
-  const gOk = ['o_group', 'o_group_class', 'o_group_club'].every(function (id) {
-    const t = ooThreeCol.pages[id] || {};
-    return !!t.ooTitlebar && !!t.ooGroupChat && t.ooGroupChat.w === 520 &&
-      !!t.ooGroupMembers && t.ooGroupMembers.x === 520 && t.ooGroupMembers.w === 200 &&
-      !!t.ooContacts && t.ooContacts.x === 720 && t.ooContacts.w === 280;
+  const layOk = ['o_group', 'o_group_class', 'o_group_club'].every(function (id) {
+    const t = ooLayout.pages[id] || {};
+    return !!t.ooTitlebar && t.ooTitlebar.home === '' && t.ooTitlebar.homeAct === false &&
+      !!t.ooGroupChat && t.ooGroupChat.w === 620 &&
+      !!t.ooGroupMembers && t.ooGroupMembers.x === 380 && t.ooGroupMembers.w === 240 &&
+      !!t.ooContacts && t.ooContacts.x === 620 && t.ooContacts.w === 380;
   });
-  check('群聊页三栏同屏：群聊 520 / 群成员 200 / 联系人 280', gOk && ooThreeCol.seed === 3, JSON.stringify(ooThreeCol));
-  check('单聊页仍是两栏（聊窗 + 联系人，无成员栏）', ooThreeCol.main.indexOf('ooGroupMembers') < 0 && ooThreeCol.main.indexOf('ooContacts') >= 0, JSON.stringify(ooThreeCol.main));
+  check('群聊页：聊窗 620 + 联系人 380（与单聊同宽）+ 成员抽屉 240，且顶栏无「消息」', layOk && ooLayout.seed === 4, JSON.stringify(ooLayout));
+  check('单聊页仍是两栏（聊窗 + 联系人，无成员栏）', ooLayout.main.indexOf('ooGroupMembers') < 0 && ooLayout.main.indexOf('ooContacts') >= 0, JSON.stringify(ooLayout.main));
+
+  const ooContactsSame = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var main = s.pages.find(function(p){return p.id==='o_main';});
+    var mc = (main.nodes||[]).find(function(n){return n.type==='ooContacts';});
+    var g = s.pages.find(function(p){return p.id==='o_group';});
+    var gc = (g.nodes||[]).find(function(n){return n.type==='ooContacts';});
+    return { same: JSON.stringify(mc.props.items) === JSON.stringify(gc.props.items),
+      first: (mc.props.items[0] || {}).name, count: mc.props.items.length };
+  })()`);
+  check('两页联系人栏内容一致、按回复时间倒序', ooContactsSame.same && ooContactsSame.first === '捕梦网筹备组' && ooContactsSame.count >= 4, JSON.stringify(ooContactsSame));
 
   const ooConvActs = await evalJS(`(function(){
     var p = MD.Store.get().pages.find(function(x){return x.id==='o_group';});
     var c = (p.nodes||[]).find(function(n){return n.type==='ooContacts';});
     var a = (c && c.regionActions) || {};
-    return { c0: a['conv.0'] && a['conv.0'][0] && a['conv.0'][0].page, c2: a['conv.2'] && a['conv.2'][0] && a['conv.2'][0].page };
+    var map = {};
+    (c.props.items || []).forEach(function(it, i){
+      var act = a['conv.' + i];
+      map[it.name] = act && act[0] && act[0].page;
+    });
+    return { first: (c.props.items[0] || {}).name, map: map };
   })()`);
-  check('群页联系人：单聊回主界面、点群跳对应群页', ooConvActs.c0 === 'o_main' && ooConvActs.c2 === 'o_group_class', JSON.stringify(ooConvActs));
+  check('群页联系人：点群跳对应群页、点牧星者回单聊', ooConvActs.map['捕梦网筹备组'] === 'o_group' && ooConvActs.map['高三（3）班 · 毕业前夜'] === 'o_group_class' && ooConvActs.map['南城大学 · 动画社'] === 'o_group_club' && ooConvActs.map['牧星者'] === 'o_main', JSON.stringify(ooConvActs));
 
-  const ooThreeColSeed = await evalJS(`(function(){
-    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), demoSeed: 2, forumSeed: 1, ooSeed: 1, ooGroupSeed: 2, pages: [
+  const ooSeedV4 = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), demoSeed: 2, forumSeed: 1, ooSeed: 1, ooGroupSeed: 3, pages: [
       { id: 'o_group', section: 'oo', name: '群聊 · 捕梦网筹备组', nodes: [
         { id: 'a', type: 'ooTitlebar', props: { homeText: '消息' }, regionActions: { home: [{ type:'goto', page:'o_main' }] } },
         { id: 'b', type: 'ooGroupChat', props: {}, regionActions: {} },
@@ -1754,20 +1777,31 @@ async function getTarget() {
     var c = (p.nodes||[]).find(function(x){return x.type==='ooContacts';});
     var m = (p.nodes||[]).find(function(x){return x.type==='ooGroupMembers';});
     var chat = (p.nodes||[]).find(function(x){return x.type==='ooGroupChat';});
+    var bar = (p.nodes||[]).find(function(x){return x.type==='ooTitlebar';});
     return { n: n, again: again, seed: fake.ooGroupSeed, contacts: !!c, cx: c && c.x, cw: c && c.w,
-      mx: m && m.x, mw: m && m.w, chatW: chat && chat.w, c0: c && c.regionActions['conv.0'][0].page };
+      mx: m && m.x, mw: m && m.w, chatW: chat && chat.w,
+      home: (bar.props || {}).homeText || '', homeAct: !!(bar.regionActions || {}).home };
   })()`);
-  check('旧工程群页升级到三栏并补联系人栏', ooThreeColSeed.contacts && ooThreeColSeed.cx === 720 && ooThreeColSeed.cw === 280 && ooThreeColSeed.mx === 520 && ooThreeColSeed.mw === 200 && ooThreeColSeed.chatW === 520 && ooThreeColSeed.c0 === 'o_main' && ooThreeColSeed.again === 0 && ooThreeColSeed.seed === 3, JSON.stringify(ooThreeColSeed));
+  check('旧工程群页升级 v4：补联系人 + 删「消息」+ 重排', ooSeedV4.contacts && ooSeedV4.cx === 620 && ooSeedV4.cw === 380 && ooSeedV4.mx === 380 && ooSeedV4.mw === 240 && ooSeedV4.chatW === 620 && ooSeedV4.home === '' && ooSeedV4.homeAct === false && ooSeedV4.again === 0 && ooSeedV4.seed === 4, JSON.stringify(ooSeedV4));
 
   await evalJS("document.querySelector('[data-tab=\"o_group\"]').click(); true");
   await sleep(600);
   await evalJS("document.getElementById('btnPreview').click(); true");
   await sleep(1400);
-  const oo3colsPv = await pvEval("var chat=d.querySelector('.oo-gchat');var mem=d.querySelector('.oo-group-members');var con=d.querySelector('.oo-contacts');return { chat: chat&&chat.offsetHeight, mem: mem&&mem.offsetHeight, con: con&&con.offsetHeight, title: d.title };");
-  check('试玩：群聊页三栏同屏且等高 660', oo3colsPv.chat === 660 && oo3colsPv.mem === 660 && oo3colsPv.con === 660 && oo3colsPv.title === '群聊 · 捕梦网筹备组', JSON.stringify(oo3colsPv));
-  await pvClick('.oo-contacts [data-region="conv.2"]');
+  const ooPv = await pvEval("var chat=d.querySelector('.oo-gchat');var con=d.querySelector('.oo-contacts');var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');var nav=d.querySelector('.oo-tb-nav');return { chat: chat&&chat.offsetHeight, con: con&&con.offsetHeight, memHidden: wrap?wrap.hidden:null, nav: !!nav, title: d.title };");
+  check('试玩：聊窗与联系人等高 660、成员抽屉默认收起、无「消息」按钮', ooPv.chat === 660 && ooPv.con === 660 && ooPv.memHidden === true && ooPv.nav === false && ooPv.title === '群聊 · 捕梦网筹备组', JSON.stringify(ooPv));
+  await pvClick('.oo-gchat [data-region="members"]');
+  await sleep(700);
+  const ooPvOpen = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null, h: mem&&mem.offsetHeight, rows: d.querySelectorAll('.oo-gm-row').length };");
+  check('点「群成员」展开抽屉并显示成员', ooPvOpen.hidden === false && ooPvOpen.h === 660 && ooPvOpen.rows > 0, JSON.stringify(ooPvOpen));
+  await pvClick('.oo-gchat [data-region="members"]');
+  await sleep(600);
+  const ooPvClose = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
+  check('再点一次收起成员抽屉', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
+  await sleep(600);
+  const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('高三')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
-  check('试玩：群页点联系人里的群可切换', (await pvTitle()) === '群聊 · 高三（3）班', await pvTitle());
+  check('试玩：群页点联系人里的群可切换', (await pvTitle()) === '群聊 · 高三（3）班', JSON.stringify({ clicked: ooPvSwitch, title: await pvTitle() }));
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 

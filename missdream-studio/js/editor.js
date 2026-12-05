@@ -167,6 +167,7 @@
     root.style.background = p.background || '#f2f3f5';
     if (MD.reconcileSupertopicPages(s)) MD.Store.saveSoon();
     MD.syncPostRefs(s);
+    if (MD.Store.syncOOContacts && MD.Store.syncOOContacts(s)) MD.Store.saveSoon();
     root.innerHTML = MD.renderPage(p);
     decoratePosts();
     applyPostPanels();

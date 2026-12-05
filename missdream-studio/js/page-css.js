@@ -649,14 +649,9 @@ button{cursor:pointer}
 .oo-tb-nav{font-size:10.5px;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:8px;color:#fff}
 
 /* ---- OO 群消息 ---- */
-/* 三栏同屏（群聊 520 / 群成员 200 / 联系人 280）：窄栏紧凑化 */
-.oo-gchat .oo-gchat-title b{max-width:200px}
-.oo-gchat .oo-chat-head{padding:12px 12px}
-.oo-gchat .oo-msg-area{padding:12px 12px}
-.oo-gchat .oo-editor-bar{gap:10px;padding:7px 10px}
-.oo-gchat .oo-input{padding:6px 12px 10px}
-.oo-gchat .oo-send-row{padding:0 10px 10px}
-.oo-group-members{padding:0}
+/* 群成员抽屉（宽 240，覆盖在聊窗右侧，点 👥 展开/收起） */
+.md-node[data-type="ooGroupMembers"]{z-index:4}
+.oo-group-members{box-shadow:-10px 0 24px rgba(30,70,120,.12);border-radius:0 6px 6px 0}
 .oo-group-members .oo-gm-card{padding:14px 10px 12px}
 .oo-group-members .oo-gm-ava{width:44px;height:44px;border-radius:12px}
 .oo-group-members .oo-gm-card b{font-size:12.5px}
