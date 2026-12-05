@@ -1107,19 +1107,23 @@
         if (home) acts.home = [{ type: 'goto', page: home }];
         return makeNode('ooTitlebar', 0, 0, 1000, props, [], { regionActions: acts });
       }
-      function ooContactsNode() {
-        return makeNode('ooContacts', 620, 48, 380, {}, [], {
-          regionActions: {
-            me: [{ type: 'toast', text: '示例：个人资料' }],
-            search: [{ type: 'toast', text: '示例：搜索' }],
-            'conv.0': [{ type: 'toast', text: '示例：牧星者' }],
-            'conv.1': [{ type: 'goto', page: 'o_group' }],
-            'conv.2': [{ type: 'goto', page: 'o_group_class' }],
-            'conv.3': [{ type: 'goto', page: 'o_group_club' }],
-            'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
-            'conv.5': [{ type: 'toast', text: '示例：切换会话' }],
-          },
-        });
+      function ooContactsNode(opt) {
+        const x = opt && typeof opt.x === 'number' ? opt.x : 620;
+        const w = opt && typeof opt.w === 'number' ? opt.w : 380;
+        const singleTo = opt && opt.singleTo;
+        const acts = {
+          me: [{ type: 'toast', text: '示例：个人资料' }],
+          search: [{ type: 'toast', text: '示例：搜索' }],
+          'conv.0': singleTo
+            ? [{ type: 'goto', page: singleTo }]
+            : [{ type: 'toast', text: '示例：牧星者' }],
+          'conv.1': [{ type: 'goto', page: 'o_group' }],
+          'conv.2': [{ type: 'goto', page: 'o_group_class' }],
+          'conv.3': [{ type: 'goto', page: 'o_group_club' }],
+          'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
+          'conv.5': [{ type: 'toast', text: '示例：切换会话' }],
+        };
+        return makeNode('ooContacts', x, 48, w, {}, [], { regionActions: acts });
       }
       function groupMembersNode(cfg) {
         const base = (MD.COMPONENTS.ooGroupMembers || {}).defaults || {};
@@ -1131,10 +1135,10 @@
         (merged.members || []).forEach(function (m, i) {
           acts['member.' + i] = [{ type: 'toast', text: '已在输入框 @' + m.name }];
         });
-        return makeNode('ooGroupMembers', 620, 48, 380, cfg, [], { regionActions: acts });
+        return makeNode('ooGroupMembers', 520, 48, 200, cfg, [], { regionActions: acts });
       }
       function groupChatNode(cfg) {
-        return makeNode('ooGroupChat', 0, 48, 620, {
+        return makeNode('ooGroupChat', 0, 48, 520, {
           title: cfg.title,
           groupNo: cfg.groupNo,
           memberCount: cfg.memberCount,
@@ -1155,7 +1159,12 @@
       function groupPage(id, name, url, chat, members) {
         return {
           id: id, section: 'oo', name: name, url: url, background: '#eef3fa',
-          nodes: [ooTitlebarNode({ home: 'o_main', homeText: '消息' }), groupChatNode(chat), groupMembersNode(members)],
+          nodes: [
+            ooTitlebarNode({ home: 'o_main', homeText: '消息' }),
+            groupChatNode(chat),
+            groupMembersNode(members),
+            ooContactsNode({ x: 720, w: 280, singleTo: 'o_main' }),
+          ],
         };
       }
       function gAva(letter, c1, c2) { return MD.avatar(letter, c1, c2); }
@@ -1464,7 +1473,7 @@
       demoSeed: 2,
       forumSeed: 1,
       ooSeed: 1,
-      ooGroupSeed: 2,
+      ooGroupSeed: 3,
       officialSeed: 1,
       pages: pages,
       activePage: 'p1',
@@ -1733,7 +1742,7 @@
      - 群聊页标题栏补「消息」回主界面；其他 OO 页去掉旧的「群聊」入口
      - 联系人栏保证 3 个群会话存在，并按顺序重建 conv 动作 */
   function seedOOGroupPages(s) {
-    if (s.ooGroupSeed === 2) return 0;
+    if (s.ooGroupSeed >= 3) return 0;
     const def = defaultProject();
     let changed = 0;
     const pages = s.pages || [];
@@ -1824,7 +1833,35 @@
         }
       });
     });
-    s.ooGroupSeed = 2;
+    /* v3：群聊页改成三栏（群聊 520 / 群成员 200 / 联系人 280 同屏） */
+    OO_GROUP_PAGE_IDS.forEach(function (id) {
+      const p = (s.pages || []).find(function (x) { return x.id === id; });
+      if (!p) return;
+      const defPage = def.pages.find(function (x) { return x.id === id; });
+      const defContacts = defPage && (defPage.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'ooGroupChat' && (n.x !== 0 || n.w !== 520)) { n.x = 0; n.w = 520; changed++; }
+        if (n.type === 'ooGroupMembers' && (n.x !== 520 || n.w !== 200)) { n.x = 520; n.w = 200; changed++; }
+        if (n.type === 'ooContacts') {
+          if (n.x !== 720 || n.w !== 280) { n.x = 720; n.w = 280; changed++; }
+          n.regionActions = n.regionActions || {};
+          const acts = n.regionActions['conv.0'] || [];
+          if (!acts.length || acts[0].type !== 'goto' || acts[0].page !== 'o_main') {
+            n.regionActions['conv.0'] = [{ type: 'goto', page: 'o_main' }];
+            changed++;
+          }
+        }
+      });
+      if (!(p.nodes || []).some(function (n) { return n.type === 'ooContacts'; }) && defContacts) {
+        const clone = JSON.parse(JSON.stringify(defContacts));
+        clone.regionActions = clone.regionActions || {};
+        clone.regionActions['conv.0'] = [{ type: 'goto', page: 'o_main' }];
+        p.nodes.push(clone);
+        changed++;
+      }
+    });
+
+    s.ooGroupSeed = 3;
     return changed;
   }
 

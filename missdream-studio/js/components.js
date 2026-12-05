@@ -2789,7 +2789,7 @@
       const p = n.props || {};
       const items = Array.isArray(p.items) ? p.items : [];
       return (
-        '<aside class="oo-contacts">' +
+        '<aside class="oo-contacts' + (n.w && n.w < 320 ? ' oo-contacts-narrow' : '') + '">' +
         '<div class="oo-me"><img class="oo-me-ava" src="' + esc(p.meAvatar) + '" data-img="meAvatar" data-region="me" alt="">' +
         '<div class="oo-me-text"><b data-edit="meName">' + esc(p.meName) + '</b><span data-edit="meSign">' + esc(p.meSign) + '</span></div>' +
         '<span class="oo-me-more">⋯</span></div>' +

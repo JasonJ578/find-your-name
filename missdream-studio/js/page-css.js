@@ -649,6 +649,33 @@ button{cursor:pointer}
 .oo-tb-nav{font-size:10.5px;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:8px;color:#fff}
 
 /* ---- OO 群消息 ---- */
+/* 三栏同屏（群聊 520 / 群成员 200 / 联系人 280）：窄栏紧凑化 */
+.oo-gchat .oo-gchat-title b{max-width:200px}
+.oo-gchat .oo-chat-head{padding:12px 12px}
+.oo-gchat .oo-msg-area{padding:12px 12px}
+.oo-gchat .oo-editor-bar{gap:10px;padding:7px 10px}
+.oo-gchat .oo-input{padding:6px 12px 10px}
+.oo-gchat .oo-send-row{padding:0 10px 10px}
+.oo-group-members{padding:0}
+.oo-group-members .oo-gm-card{padding:14px 10px 12px}
+.oo-group-members .oo-gm-ava{width:44px;height:44px;border-radius:12px}
+.oo-group-members .oo-gm-card b{font-size:12.5px}
+.oo-group-members .oo-gm-card p{font-size:10px}
+.oo-group-members .oo-gm-sec{padding:9px 10px}
+.oo-group-members .oo-gm-row{gap:6px;padding:5px 0}
+.oo-group-members .oo-gm-row>div{min-width:0;flex:1}
+.oo-group-members .oo-gm-row img{width:24px;height:24px}
+.oo-group-members .oo-gm-row b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oo-group-members .oo-gm-row span{font-size:9.5px;max-width:100%}
+.oo-group-members .oo-gm-row em{font-size:8.5px;padding:0 4px}
+.oo-group-members .oo-gm-title b{font-size:11px}
+.oo-group-members .oo-gm-announce{font-size:10px}
+.oo-contacts.oo-contacts-narrow .oo-me{padding:12px 10px 10px;gap:8px}
+.oo-contacts.oo-contacts-narrow .oo-me-ava{width:38px;height:38px}
+.oo-contacts.oo-contacts-narrow .oo-conv{padding:8px 10px;gap:8px}
+.oo-contacts.oo-contacts-narrow .oo-conv-ava{width:32px;height:32px}
+.oo-contacts.oo-contacts-narrow .oo-search{margin:8px 10px}
+.oo-contacts.oo-contacts-narrow .oo-contact-tabs{gap:10px;padding:0 10px 8px;font-size:11px}
 .oo-gchat-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
 .oo-gchat-title b{font-size:14px;color:#1f2a37;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
 .oo-gchat-title em{font-style:normal;font-size:10.5px;color:#98a3b1}
