@@ -41,6 +41,7 @@ button{cursor:pointer}
 .wj-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:#eef0f3}
 .wj-avatar.sm{width:34px;height:34px}
 .wj-avatar.xs{width:30px;height:30px}
+.wj-avatar.is-guest{filter:grayscale(1);opacity:.85}
 
 /* 顶栏 */
 .wj-header{width:100%;background:#fff;border-bottom:1px solid var(--line)}

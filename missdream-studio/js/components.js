@@ -202,6 +202,14 @@
     gua: avatar('瓜', '#fff3bf', '#ffd43b'),
   };
 
+  /* 未登录访客头像：灰色人形占位（内置数据 URI，无需额外图片文件） */
+  const GUEST_AVATAR =
+    'data:image/svg+xml;charset=utf-8,' +
+    '%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22120%22%20height%3D%22120%22%3E' +
+    '%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2260%22%20fill%3D%22%23eef0f3%22%2F%3E' +
+    '%3Ccircle%20cx%3D%2260%22%20cy%3D%2247%22%20r%3D%2219%22%20fill%3D%22%23b9c0cb%22%2F%3E' +
+    '%3Cpath%20d%3D%22M24%20106c3-21%2018-31%2036-31s33%2010%2036%2031z%22%20fill%3D%22%23b9c0cb%22%2F%3E%3C%2Fsvg%3E';
+
   /* ---------------- 微界 · 顶栏 ---------------- */
   def({
     type: 'header',
@@ -223,6 +231,7 @@
       { key: 'search', label: '搜索框文案', type: 'text' },
       { key: 'loginText', label: '登录按钮文案', type: 'text' },
       { key: 'userName', label: '登录后昵称', type: 'text' },
+      { key: 'guestAvatar', label: '未登录访客头像', type: 'image' },
       { key: 'avatar', label: '登录后头像', type: 'image' },
     ],
     defaults: {
@@ -232,6 +241,7 @@
       search: '搜索微界内容',
       loginText: '登录',
       userName: '林晚',
+      guestAvatar: GUEST_AVATAR,
       avatar: AV.lin,
     },
     render(n) {
@@ -249,7 +259,7 @@
         '<div class="wj-header-user">' +
         '<span class="wj-login" data-region="login" data-weibo-guest><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
         '<span class="wj-user-name" data-weibo-authed-only data-weibo-user-name><span data-edit="userName">' + esc(p.userName || '林晚') + '</span></span>' +
-        '<img class="wj-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" data-weibo-authed-only alt="">' +
+        '<img class="wj-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" data-weibo-avatar data-user-src="' + esc(p.avatar) + '" data-guest-src="' + esc(p.guestAvatar || GUEST_AVATAR) + '" alt="">' +
         '</div>' +
         '</div></header>'
       );
