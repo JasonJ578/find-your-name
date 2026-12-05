@@ -342,25 +342,22 @@
     toast('已在下方新增帖子');
   }
 
-  function deletePost(node) {
+  function removeDetailRef(node) {
     const s = state();
-    if (node.refId) {
-      if (node.autoSupertopic) {
-        toast('这是超话页的自动卡片；取消帖子的超话后会自动移除');
-        return;
-      }
-      const p = activePage();
-      pushUndo(JSON.stringify(s));
-      p.nodes = p.nodes.filter(function (n) { return n.id !== node.id; });
-      selectedId = null;
-      selectedRegion = null;
-      MD.Store.saveSoon();
-      renderCanvas();
-      renderInspector();
-      updateStatus();
-      toast('已移除详情页引用');
-      return;
-    }
+    const p = activePage();
+    pushUndo(JSON.stringify(s));
+    p.nodes = p.nodes.filter(function (n) { return n.id !== node.id; });
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveSoon();
+    renderCanvas();
+    renderInspector();
+    updateStatus();
+    toast('已移除详情页引用');
+  }
+
+  function deleteSourceNode(node) {
+    const s = state();
     const source = node;
     const sourceId = source.id;
     const sourcePage = s.pages.find(function (p) {
@@ -398,6 +395,53 @@
     updateStatus();
     toast('已删除帖子');
   }
+
+  function openDetailDeleteConfirm(node) {
+    const s = state();
+    const src = s.pages.reduce(function (acc, p) {
+      return acc || (p.nodes || []).find(function (n) { return n.id === node.refId; }) || null;
+    }, null);
+    const old = document.getElementById('mdConfirm');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'mdConfirm';
+    box.className = 'md-confirm';
+    box.innerHTML =
+      '<div class="md-confirm-card">' +
+      '<b>删除这张帖子</b>' +
+      '<p>详情页里的帖子是引用。只移除这一页的引用，还是连同源帖子（及它的详情页）一起删掉？</p>' +
+      '<div class="md-confirm-actions">' +
+      '<button type="button" data-confirm="cancel">取消</button>' +
+      '<button type="button" data-confirm="ref">只移除这页引用</button>' +
+      '<button type="button" class="danger" data-confirm="source">删除源帖子</button>' +
+      '</div></div>';
+    document.body.appendChild(box);
+    box.addEventListener('click', function (e) {
+      const t = e.target.closest ? e.target.closest('[data-confirm]') : null;
+      if (!t) return;
+      const act = t.getAttribute('data-confirm');
+      box.remove();
+      if (act === 'ref') removeDetailRef(node);
+      else if (act === 'source' && src) deleteSourceNode(src);
+    });
+  }
+
+  function deletePost(node) {
+    if (node.refId) {
+      if (node.autoSupertopic) {
+        toast('这是超话页的自动卡片；取消帖子的超话后会自动移除');
+        return;
+      }
+      if (node.detailRef) {
+        openDetailDeleteConfirm(node);
+        return;
+      }
+      removeDetailRef(node);
+      return;
+    }
+    deleteSourceNode(node);
+  }
+
 
   function reflow() {
     if (!ready) return;
@@ -1313,7 +1357,7 @@
     const sec = activeSectionId();
     host.innerHTML =
       s.pages
-        .filter(function (p) { return p.section === sec; })
+        .filter(function (p) { return p.section === sec && String(p.id).indexOf('d_') !== 0; })
         .map(
           (p) =>
             '<button class="tab' + (p.id === s.activePage ? ' on' : '') + '" draggable="true" data-tab="' + p.id + '" title="双击重命名 / 拖动排序">' +

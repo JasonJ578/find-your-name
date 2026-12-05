@@ -186,7 +186,7 @@ async function getTarget() {
   /* ---------- 初始结构 ---------- */
   check('初始渲染', true);
   const tabs = await evalJS("document.querySelectorAll('[data-tab]').length");
-  check('10 个页面标签（3 主 + 6 详情 + 微界登录）', tabs === 10, 'tabs=' + tabs);
+  check('4 个页面标签（3 主 + 微界登录；详情页收进页面列表）', tabs === 4, 'tabs=' + tabs);
   const pages = await evalJS("MD.Store.get().pages.length");
   check('工程共 33 页（微界 10 + OO 5 + 噼哩 4 + 论坛 5 + 官网 9）', pages === 33, 'pages=' + pages);
   const status0 = await evalJS("document.getElementById('statusLeft').textContent");
@@ -199,8 +199,8 @@ async function getTarget() {
   check('编辑时不显示红框', noMarks);
   const topName = await evalJS("(document.querySelector('[data-pal=\"header\"] .pal-name') || {}).textContent || ''");
   check('二级名称为“顶栏”', topName === '顶栏', topName);
-  const detailName = await evalJS("(document.querySelector('[data-tab]') && Array.from(document.querySelectorAll('[data-tab]')).map(x=>x.textContent).filter(t=>t.indexOf('详情')===0)[0]) || ''");
-  check('存在独立详情页标签', detailName.indexOf('详情') === 0, detailName);
+  const detailInList = await evalJS("(function(){var btns=Array.from(document.querySelectorAll('[data-page-switch]')).map(function(b){return b.textContent;});var tabs=Array.from(document.querySelectorAll('[data-tab]')).map(function(b){return b.textContent;});return { list: btns.filter(function(t){return t.indexOf('详情')===0;}).length, tabs: tabs.filter(function(t){return t.indexOf('详情')>=0;}).length };})()");
+  check('详情页收进页面列表、不占标签栏', detailInList.list >= 6 && detailInList.tabs === 0, JSON.stringify(detailInList));
 
   /* ---------- 干净导出样例 ---------- */
   const sample = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
@@ -244,7 +244,7 @@ async function getTarget() {
     return true;
   })()`);
   await sleep(500);
-  await evalJS(`document.querySelector('[data-tab="${ids.detail}"]').click(); true`);
+  await evalJS(`document.querySelector('[data-page-switch="${ids.detail}"]').click(); true`);
   await sleep(800);
   const detailPanel = await evalJS(`(function(){
     var p = document.getElementById('stage').__md.root.querySelector('[data-panel="comment"]');
@@ -252,6 +252,17 @@ async function getTarget() {
   })()`);
   check('详情页默认展开评论', detailPanel && detailPanel.hidden === false, detailPanel ? 'hidden=' + detailPanel.hidden : 'missing');
   check('首页改评论同步到详情页', detailPanel && detailPanel.text.indexOf('同步测试A') >= 0);
+  const dBack = await evalJS("(function(){var b=document.querySelector('#stage').__md.root.querySelector('.wj-back');return { has: !!b, region: b ? b.getAttribute('data-region') : '' };})()");
+  check('详情页有「返回原帖」入口', dBack.has && dBack.region === 'back', JSON.stringify(dBack));
+
+  await evalJS("(function(){var el=document.getElementById('stage').__md.root.querySelector('[data-post-del]');if(el)el.click();return true;})()");
+  await sleep(400);
+  const confirmBox = await evalJS("(function(){var b=document.getElementById('mdConfirm');return { open: !!b, buttons: b ? b.querySelectorAll('[data-confirm]').length : 0 };})()");
+  check('详情页删除先弹确认（三个选项）', confirmBox.open && confirmBox.buttons === 3, JSON.stringify(confirmBox));
+  await evalJS("(function(){var b=document.getElementById('mdConfirm');if(b){b.querySelector('[data-confirm=cancel]').click();}return true;})()");
+  await sleep(300);
+  const afterCancel = await evalJS("(function(){var b=document.getElementById('mdConfirm');var nodes=document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type=post]').length;return { closed: !b, posts: nodes };})()");
+  check('取消后不删除详情页帖子', afterCancel.closed && afterCancel.posts === 1, JSON.stringify(afterCancel));
   await shot(path.join(__dirname, 'shot-detail.png'));
 
   await evalJS(`(function(){
@@ -645,7 +656,7 @@ async function getTarget() {
   })()`);
   check('超话页卡片同步富文本正文', cardSynced.indexOf('第一段正文') >= 0, cardSynced.slice(0, 100));
 
-  await evalJS(`document.querySelector('[data-tab="${ids.detail}"]').click(); true`);
+  await evalJS(`document.querySelector('[data-page-switch="${ids.detail}"]').click(); true`);
   await sleep(800);
   const dInfo = await evalJS(`(function(){
     var root = document.getElementById('stage').__md.root;
@@ -684,6 +695,10 @@ async function getTarget() {
   check('独立导出进入详情页', (await evalJS("document.title")).indexOf('详情 · 林晚') === 0, await evalJS("document.title"));
   check('独立导出详情页评论默认展开', (await evalJS("(function(){var p=document.querySelector('[data-panel=\"comment\"]');return p?!p.hidden:false;})()")));
   await shot(path.join(__dirname, 'shot-standalone.png'));
+  const backBtn = await evalJS("(function(){var b=document.querySelector('.wj-back');return { has: !!b, text: b ? b.textContent : '' };})()");
+  await evalJS("(function(){var b=document.querySelector('.wj-back');if(b)b.click();return true;})()");
+  await sleep(700);
+  check('独立导出详情页「返回原帖」回首页', backBtn.has && (await evalJS("document.title")) === '首页', JSON.stringify({ back: backBtn, title: await evalJS("document.title") }));
 
   /* ---------- 微界独立导出：未登录 → 登录 ---------- */
   await send('Page.navigate', { url: sampleUrl });

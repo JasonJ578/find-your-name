@@ -522,3 +522,14 @@ body.md-dragging, body.md-dragging * {
 ::-webkit-scrollbar-thumb { background: #2d313b; border-radius: 6px; border: 2px solid var(--bg); }
 ::-webkit-scrollbar-thumb:hover { background: #3b404c; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------- 详情页删除确认 ---------------- */
+.md-confirm{position:fixed;inset:0;background:rgba(10,12,16,.55);display:flex;align-items:center;justify-content:center;z-index:10050}
+.md-confirm-card{width:420px;background:#1c1f26;border:1px solid #2d313b;border-radius:12px;padding:20px 22px;color:#e6e9ef;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.md-confirm-card b{display:block;font-size:15px;margin-bottom:8px}
+.md-confirm-card p{margin:0 0 16px;font-size:12.5px;line-height:1.7;color:#a8b0bd}
+.md-confirm-actions{display:flex;justify-content:flex-end;gap:8px}
+.md-confirm-actions button{font:12.5px/1 system-ui,"Microsoft YaHei",sans-serif;padding:8px 14px;border-radius:7px;border:1px solid #3a3f4b;background:#252a33;color:#dfe3ea;cursor:pointer}
+.md-confirm-actions button:hover{background:#2c323c}
+.md-confirm-actions button.danger{background:#8c2f2f;border-color:#a33a3a;color:#fff}
+.md-confirm-actions button.danger:hover{background:#a03737}

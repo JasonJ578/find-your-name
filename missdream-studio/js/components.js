@@ -472,6 +472,7 @@
         { key: 'repost', label: '转发' },
         { key: 'comment', label: '评论' },
       ];
+      if (node && node.detailRef && node.sourcePage) list.push({ key: 'back', label: '返回原帖所在页' });
       if (node && node.props && node.props.image) list.push({ key: 'image', label: '图片（点击放大）' });
       if (node && node.props && node.props.supertopic) list.push({ key: 'supertopic', label: '超话标签' });
       return list;
@@ -534,6 +535,7 @@
         '</div>' +
         '<span class="wj-time" data-edit="time">' + esc(p.time) + '</span>' +
         '</div>' +
+        (n.detailRef && n.sourcePage ? '<span class="wj-back" data-region="back" title="返回原帖所在页面">← 返回原帖</span>' : '') +
         '<span class="wj-more" data-region="detail">···</span>' +
         '</div>' +
         '<div class="wj-post-text">' +
