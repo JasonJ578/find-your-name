@@ -53,7 +53,8 @@ button{cursor:pointer}
 .wj-nav span.on::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:18px;height:2px;border-radius:2px;background:var(--brand)}
 .wj-search{flex:1;max-width:320px;height:34px;border:1px solid var(--line);border-radius:17px;background:var(--surface-2);display:flex;align-items:center;gap:7px;padding:0 14px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden}
 .wj-search svg{width:14px;height:14px;flex:0 0 auto}
-.wj-login{font-size:12px;color:#eb7350;white-space:nowrap;cursor:default}
+.wj-login{display:inline-flex;align-items:center;height:28px;padding:0 14px;border-radius:14px;background:#ff8200;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;cursor:default}
+.wj-login.md-hot:hover,.wj-login:hover{background:#e87700;color:#fff}
 ﻿.wj-loginpage{background:#fff;border-radius:8px;padding:24px 30px 18px;box-shadow:0 10px 34px rgba(30,30,50,.08);color:#333}
 .wj-login-brandrow{display:flex;align-items:center;gap:8px;margin-bottom:16px}
 .wj-login-logo{width:22px;height:22px;border-radius:50%;background:#ff8200;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;line-height:1}
@@ -76,7 +77,11 @@ button{cursor:pointer}
 .wj-lt-text b{font-size:13px;color:#b34b28}
 .wj-lt-text span{font-size:11px;color:#b9806c}
 .wj-lt-btn{background:#eb7350;color:#fff;font-size:12px;padding:7px 16px;border-radius:16px;white-space:nowrap}
-.wj-header .wj-avatar{margin-left:auto}
+.wj-header .wj-avatar{margin-left:0}
+.wj-header-user{display:flex;align-items:center;gap:10px;margin-left:auto}
+.wj-user-name{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap}
+/* 未登录 / 已登录互斥：hidden 必须真的不占位（否则被 display 规则盖掉） */
+[data-weibo-guest][hidden],[data-weibo-authed-only][hidden]{display:none !important}
 
 /* 卡片 */
 .wj-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 2px rgba(16,24,40,.04)}

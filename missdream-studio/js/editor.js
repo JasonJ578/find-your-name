@@ -2560,6 +2560,7 @@
           if (MD.Store.upgradeBiliFeatures) MD.Store.upgradeBiliFeatures(s);
           if (MD.Store.upgradeForumTopicLinks) MD.Store.upgradeForumTopicLinks(s);
           if (MD.Store.upgradeWeiboFeatures) MD.Store.upgradeWeiboFeatures(s);
+          if (MD.Store.ensureWeiboLoginPage) MD.Store.ensureWeiboLoginPage(s);
           if (MD.Store.repairFullWidthBlocks) MD.Store.repairFullWidthBlocks(s);
           if (MD.Store.seedOOPages) MD.Store.seedOOPages(s);
           if (MD.Store.seedOfficialPages) MD.Store.seedOfficialPages(s);

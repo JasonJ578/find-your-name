@@ -213,8 +213,8 @@
     regions: [
       { key: 'logo', label: '微博 Logo（返回主界面）' },
       { key: 'search', label: '搜索框（输入关键词）' },
-      { key: 'login', label: '登录 / 当前账号' },
-      { key: 'avatar', label: '当前用户头像（个人主页）' },
+      { key: 'login', label: '登录按钮（未登录时显示）' },
+      { key: 'avatar', label: '当前用户头像（登录后显示，进个人主页）' },
     ],
     fields: [
       { key: 'logo', label: '站点名', type: 'text' },
@@ -222,7 +222,8 @@
       { key: 'active', label: '当前高亮项', type: 'text' },
       { key: 'search', label: '搜索框文案', type: 'text' },
       { key: 'loginText', label: '登录按钮文案', type: 'text' },
-      { key: 'avatar', label: '右侧头像', type: 'image' },
+      { key: 'userName', label: '登录后昵称', type: 'text' },
+      { key: 'avatar', label: '登录后头像', type: 'image' },
     ],
     defaults: {
       logo: '微界',
@@ -230,6 +231,7 @@
       active: '首页',
       search: '搜索微界内容',
       loginText: '登录',
+      userName: '林晚',
       avatar: AV.lin,
     },
     render(n) {
@@ -244,8 +246,11 @@
         '<div class="wj-logo" data-region="logo"><span class="wj-logo-mark">微</span><span data-edit="logo">' + esc(p.logo) + '</span></div>' +
         '<nav class="wj-nav">' + nav + '</nav>' +
         '<div class="wj-search" data-region="search">' + I.search + '<span data-edit="search">' + esc(p.search) + '</span></div>' +
-        '<span class="wj-login" data-region="login" data-weibo-entry><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
-        '<img class="wj-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
+        '<div class="wj-header-user">' +
+        '<span class="wj-login" data-region="login" data-weibo-guest><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
+        '<span class="wj-user-name" data-weibo-authed-only data-weibo-user-name><span data-edit="userName">' + esc(p.userName || '林晚') + '</span></span>' +
+        '<img class="wj-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" data-weibo-authed-only alt="">' +
+        '</div>' +
         '</div></header>'
       );
     },

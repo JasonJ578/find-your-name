@@ -1479,6 +1479,7 @@
     upgradeForumTopicLinks(project);
     repairFullWidthBlocks(project);
     upgradeWeiboFeatures(project);
+    ensureWeiboLoginPage(project);
     return project;
   }
 
@@ -1595,6 +1596,49 @@
         if (n.regionActions.logout) return;
         n.regionActions.logout = [{ type: 'weibologout', page: 'p1' }];
         changed++;
+      });
+    });
+    return changed;
+  }
+
+  /* 微界：旧工程缺「微界登录」页时补齐，并修正顶栏 / 登录提示里指向不存在页面的登录跳转（幂等）。 */
+  function ensureWeiboLoginPage(s) {
+    let changed = 0;
+    const pages = s.pages || (s.pages = []);
+    if (!pages.some(function (p) { return p.id === 'w_login'; })) {
+      pages.push({
+        id: 'w_login',
+        section: 'weijie',
+        name: '微界登录',
+        url: 'weijie/login.html',
+        background: '#f2f3f5',
+        nodes: [
+          makeNode('weiboLogin', 270, 110, 460, {}, [], {
+            regionActions: {
+              login: [{ type: 'weibologin', page: 'p3' }],
+              phoneTab: [{ type: 'toast', text: '验证码登录已屏蔽' }],
+              forgot: [{ type: 'toast', text: '示例：请联系管理员' }],
+              terms: [{ type: 'toast', text: '示例：用户协议' }],
+              privacy: [{ type: 'toast', text: '示例：隐私条款' }],
+              back: [{ type: 'goto', page: 'p1' }],
+            },
+          }),
+        ],
+      });
+      changed++;
+    }
+    const ids = {};
+    pages.forEach(function (p) { ids[p.id] = true; });
+    pages.forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n.type !== 'header' && n.type !== 'weiboLoginTip') return;
+        n.regionActions = n.regionActions || {};
+        const acts = n.regionActions.login || [];
+        const go = acts.filter(function (a) { return a.type === 'goto'; })[0];
+        if (!go || !ids[go.page]) {
+          n.regionActions.login = [{ type: 'goto', page: 'w_login' }];
+          changed++;
+        }
       });
     });
     return changed;
@@ -1856,7 +1900,8 @@
           const repaired = repairFullWidthBlocks(state);
           const topicLinked = upgradeForumTopicLinks(state);
           const weiboUpgraded = upgradeWeiboFeatures(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked || weiboUpgraded) {
+          const weiboLoginEnsured = ensureWeiboLoginPage(state);
+          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -1932,6 +1977,7 @@
     upgradeBiliFeatures: upgradeBiliFeatures,
     upgradeForumTopicLinks: upgradeForumTopicLinks,
     upgradeWeiboFeatures: upgradeWeiboFeatures,
+    ensureWeiboLoginPage: ensureWeiboLoginPage,
     repairFullWidthBlocks: repairFullWidthBlocks,
     saveSoon: saveSoon,
     saveNow: saveNow,
