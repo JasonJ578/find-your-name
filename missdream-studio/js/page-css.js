@@ -582,7 +582,7 @@ button{cursor:pointer}
 .oo-chat{position:relative;background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;height:660px;overflow:hidden}
 .oo-chat-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eef3f8}
 .oo-chat-head b{font-size:14px;color:#1f2a37}
-.oo-chat-tools{display:flex;gap:14px;color:#6b7887;font-size:14px}
+.oo-chat-tools{display:flex;gap:14px;color:#6b7887;font-size:14px;position:relative;z-index:5}
 .oo-msg-area{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:12px}
 .oo-time{text-align:center;color:#a3adba;font-size:10.5px;margin:4px 0}
 .oo-msg{display:flex;gap:8px;align-items:flex-start}

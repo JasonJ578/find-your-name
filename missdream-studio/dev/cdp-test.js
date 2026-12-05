@@ -1795,10 +1795,16 @@ async function getTarget() {
   await sleep(700);
   const ooPvOpen = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null, h: mem&&mem.offsetHeight, rows: d.querySelectorAll('.oo-gm-row').length };");
   check('点「群成员」展开抽屉并显示成员', ooPvOpen.hidden === false && ooPvOpen.h === 660 && ooPvOpen.rows > 0, JSON.stringify(ooPvOpen));
+  await pvClick('.oo-gchat .oo-msg-area');
+  await sleep(600);
+  const ooPvBlank = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
+  check('点群聊空白处收起成员抽屉', ooPvBlank.hidden === true, JSON.stringify(ooPvBlank));
+  await pvClick('.oo-gchat [data-region="members"]');
+  await sleep(600);
   await pvClick('.oo-gchat [data-region="members"]');
   await sleep(600);
   const ooPvClose = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
-  check('再点一次收起成员抽屉', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
+  check('再点一次 👥 也能收起成员抽屉', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
   await sleep(600);
   const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('高三')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
