@@ -1736,7 +1736,7 @@ async function getTarget() {
       !!t.ooGroupMembers && t.ooGroupMembers.x === 380 && t.ooGroupMembers.w === 240 &&
       !!t.ooContacts && t.ooContacts.x === 620 && t.ooContacts.w === 380;
   });
-  check('群聊页：聊窗 620 + 联系人 380（与单聊同宽）+ 成员抽屉 240，且顶栏无「消息」', layOk && ooLayout.seed === 4, JSON.stringify(ooLayout));
+  check('群聊页：聊窗 620 + 联系人 380（与单聊同宽）+ 成员抽屉 240，且顶栏无「消息」', layOk && ooLayout.seed === 5, JSON.stringify(ooLayout));
   check('单聊页仍是两栏（聊窗 + 联系人，无成员栏）', ooLayout.main.indexOf('ooGroupMembers') < 0 && ooLayout.main.indexOf('ooContacts') >= 0, JSON.stringify(ooLayout.main));
 
   const ooContactsSame = await evalJS(`(function(){
@@ -1780,9 +1780,10 @@ async function getTarget() {
     var bar = (p.nodes||[]).find(function(x){return x.type==='ooTitlebar';});
     return { n: n, again: again, seed: fake.ooGroupSeed, contacts: !!c, cx: c && c.x, cw: c && c.w,
       mx: m && m.x, mw: m && m.w, chatW: chat && chat.w,
+      membersAct: !!(chat && chat.regionActions && chat.regionActions.members),
       home: (bar.props || {}).homeText || '', homeAct: !!(bar.regionActions || {}).home };
   })()`);
-  check('旧工程群页升级 v4：补联系人 + 删「消息」+ 重排', ooSeedV4.contacts && ooSeedV4.cx === 620 && ooSeedV4.cw === 380 && ooSeedV4.mx === 380 && ooSeedV4.mw === 240 && ooSeedV4.chatW === 620 && ooSeedV4.home === '' && ooSeedV4.homeAct === false && ooSeedV4.again === 0 && ooSeedV4.seed === 4, JSON.stringify(ooSeedV4));
+  check('旧工程群页升级 v5：补联系人 + 补成员动作 + 删「消息」+ 重排', ooSeedV4.contacts && ooSeedV4.cx === 620 && ooSeedV4.cw === 380 && ooSeedV4.mx === 380 && ooSeedV4.mw === 240 && ooSeedV4.chatW === 620 && ooSeedV4.membersAct === true && ooSeedV4.home === '' && ooSeedV4.homeAct === false && ooSeedV4.again === 0 && ooSeedV4.seed === 5, JSON.stringify(ooSeedV4));
 
   await evalJS("document.querySelector('[data-tab=\"o_group\"]').click(); true");
   await sleep(600);

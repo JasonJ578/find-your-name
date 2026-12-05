@@ -1474,7 +1474,7 @@
       demoSeed: 2,
       forumSeed: 1,
       ooSeed: 1,
-      ooGroupSeed: 4,
+      ooGroupSeed: 5,
       officialSeed: 1,
       pages: pages,
       activePage: 'p1',
@@ -1803,7 +1803,7 @@
      - 群聊页标题栏补「消息」回主界面；其他 OO 页去掉旧的「群聊」入口
      - 联系人栏保证 3 个群会话存在，并按顺序重建 conv 动作 */
   function seedOOGroupPages(s) {
-    if (s.ooGroupSeed >= 4) return 0;
+    if (s.ooGroupSeed >= 5) return 0;
     const def = defaultProject();
     let changed = 0;
     const pages = s.pages || [];
@@ -1908,7 +1908,15 @@
           if (n.props.homeText) { n.props.homeText = ''; changed++; }
           if (n.regionActions.home) { delete n.regionActions.home; changed++; }
         }
-        if (n.type === 'ooGroupChat' && (n.x !== 0 || n.w !== 620)) { n.x = 0; n.w = 620; changed++; }
+        if (n.type === 'ooGroupChat') {
+          if (n.x !== 0 || n.w !== 620) { n.x = 0; n.w = 620; changed++; }
+          n.regionActions = n.regionActions || {};
+          const mActs = n.regionActions.members || [];
+          if (!mActs.length || mActs[0].type !== 'oomembers') {
+            n.regionActions.members = [{ type: 'oomembers' }];
+            changed++;
+          }
+        }
         if (n.type === 'ooGroupMembers' && (n.x !== 380 || n.w !== 240)) { n.x = 380; n.w = 240; changed++; }
         if (n.type === 'ooContacts') {
           if (n.x !== 620 || n.w !== 380) { n.x = 620; n.w = 380; changed++; }
@@ -1929,7 +1937,7 @@
       }
     });
 
-    s.ooGroupSeed = 4;
+    s.ooGroupSeed = 5;
     return changed;
   }
 
