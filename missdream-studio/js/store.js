@@ -434,6 +434,8 @@
       if (vis !== 'public') return; // 私密帖不建详情页，避免绕过可见性
       detailIndex++;
       const pageId = 'd_' + src.id;
+      const srcPage = [p1, p3, p4].find(function (pg) { return (pg.nodes || []).indexOf(src) >= 0; });
+      const srcPageId = srcPage ? srcPage.id : 'p1';
       src.regionActions = src.regionActions || {};
       src.regionActions.detail = [{ type: 'goto', page: pageId }];
       const dpage = {
@@ -450,10 +452,10 @@
         makeNode('post', 140, 80, 600, src.props, [], {
           refId: src.id,
           detailRef: true,
-          sourcePage: p.id,
+          sourcePage: srcPageId,
           openPanel: 'comment',
           regionActions: Object.assign(clone(src.regionActions), {
-            back: [{ type: 'goto', page: p.id }],
+            back: [{ type: 'goto', page: srcPageId }],
           }),
         })
       );

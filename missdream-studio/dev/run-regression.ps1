@@ -90,7 +90,8 @@ try {
   }
   if (-not $ready) { throw 'Chrome 调试端口没起来（可能被杀毒软件拦了）。' }
 
-  Write-Host '开始跑 223 项自检，大约 3–5 分钟，请不要关窗口…' -ForegroundColor Yellow
+  if (Test-Path $LogPath) { Remove-Item $LogPath -Force -ErrorAction SilentlyContinue }
+  Write-Host '开始跑全部自检（约 3–5 分钟），请不要关窗口…' -ForegroundColor Yellow
   Write-Host ''
 
   & $node (Join-Path $Root 'dev\cdp-test.js') $port 2>&1 | Tee-Object -FilePath $LogPath

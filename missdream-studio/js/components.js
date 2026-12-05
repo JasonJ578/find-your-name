@@ -3405,6 +3405,10 @@
           const src = sources.get(n.refId);
           n.props = JSON.parse(JSON.stringify(src.props));
           n.regionActions = JSON.parse(JSON.stringify(src.regionActions || {}));
+          /* 详情页的系统动作（返回原帖）不从源帖子复制，按 sourcePage 重建 */
+          if (n.detailRef && n.sourcePage) {
+            n.regionActions.back = [{ type: 'goto', page: n.sourcePage }];
+          }
         }
       });
     });

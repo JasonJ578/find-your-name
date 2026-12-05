@@ -690,6 +690,7 @@ async function getTarget() {
   await send('Page.navigate', { url: sampleUrl });
   await sleep(1500);
   check('独立导出首页 3 帖', (await evalJS("document.querySelectorAll('.wj-post').length")) === 3);
+  const homeTitleExp = await evalJS("document.title");
   await evalJS("(function(){var el=document.querySelector('[data-region=\"detail\"]');if(el)el.click();return true;})()");
   await sleep(600);
   check('独立导出进入详情页', (await evalJS("document.title")).indexOf('详情 · 林晚') === 0, await evalJS("document.title"));
@@ -698,7 +699,7 @@ async function getTarget() {
   const backBtn = await evalJS("(function(){var b=document.querySelector('.wj-back');return { has: !!b, text: b ? b.textContent : '' };})()");
   await evalJS("(function(){var b=document.querySelector('.wj-back');if(b)b.click();return true;})()");
   await sleep(700);
-  check('独立导出详情页「返回原帖」回首页', backBtn.has && (await evalJS("document.title")) === '首页', JSON.stringify({ back: backBtn, title: await evalJS("document.title") }));
+  check('独立导出详情页「返回原帖」回首页', backBtn.has && (await evalJS("document.title")) === homeTitleExp, JSON.stringify({ back: backBtn, title: await evalJS("document.title"), expect: homeTitleExp }));
 
   /* ---------- 微界独立导出：未登录 → 登录 ---------- */
   await send('Page.navigate', { url: sampleUrl });
@@ -1664,7 +1665,7 @@ async function getTarget() {
   const align = await pvEval("var chat=d.querySelector('.oo-chat');var ct=d.querySelector('.oo-contacts');var area=d.querySelector('.oo-msg-area');var cs=getComputedStyle(area);return { chat: chat.offsetHeight, contacts: ct.offsetHeight, overflow: cs.overflowY, scroll: area.scrollHeight > area.clientHeight };");
   check('单聊高度与右侧联系人栏对齐', align.chat === align.contacts && align.chat === 660 && align.overflow === 'auto', JSON.stringify(align));
 
-  await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('捕梦网筹备组')>=0){cs[i].click();return true;}}return false;");
+  await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='捕梦网筹备组'){cs[i].click();return true;}}return false;");
   await sleep(900);
   check('联系人栏点群进入群聊页', (await pvTitle()) === '群聊 · 捕梦网筹备组');
   const gChat = await pvEval("return { name: d.querySelector('.oo-gchat-title b').textContent, members: d.querySelectorAll('.oo-gm-row').length, announceHidden: (d.querySelector('.oo-gannounce')||{}).hidden, msgs: d.querySelectorAll('.oo-msg').length };");
@@ -1698,10 +1699,10 @@ async function getTarget() {
 
   const noHome = await pvEval("return { nav: !!d.querySelector('.oo-tb-nav'), home: !!d.querySelector('.oo-gchat [data-region=\"home\"]') };");
   check('群聊页没有「消息」按钮', noHome.nav === false && noHome.home === false, JSON.stringify(noHome));
-  await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('牧星者')>=0){cs[i].click();return true;}}return false;");
+  await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='牧星者'){cs[i].click();return true;}}return false;");
   await sleep(900);
   check('点联系人「牧星者」回主界面', (await pvTitle()) === 'OO 主界面');
-  await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('动画社')>=0){cs[i].click();return true;}}return false;");
+  await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.indexOf('动画社')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
   const g3 = await pvEval("return { title: d.title, name: d.querySelector('.oo-gchat-title b').textContent, members: d.querySelectorAll('.oo-gm-row').length };");
   check('动画社群聊页可进入', g3.title === '群聊 · 动画社' && g3.name === '南城大学 · 动画社' && g3.members === 7, JSON.stringify(g3));
@@ -1728,12 +1729,13 @@ async function getTarget() {
     var group = fake.pages.find(function(p){return p.id==='o_group';});
     var gbar = group && group.nodes.find(function(x){return x.type==='ooTitlebar';});
     return { pages: fake.pages.length, again: again, removedGroups: !fake.pages.some(function(p){return p.id==='o_groups';}),
-      groupHome: gbar && gbar.regionActions.home && gbar.regionActions.home[0].page,
+      groupHome: gbar && gbar.regionActions.home ? gbar.regionActions.home[0].page : '',
+      groupHomeText: (gbar && gbar.props && gbar.props.homeText) || '',
       oldAction: bar.regionActions.groups ? 'yes' : 'no',
       conv: contacts.props.items.length,
       conv1: contacts.regionActions['conv.1'] && contacts.regionActions['conv.1'][0].page };
   })()`);
-  check('旧工程群升级：删群消息页 / 群聊页加消息 / 联系人栏补群', ooGroupSeed.pages === 4 && ooGroupSeed.again === 0 && ooGroupSeed.removedGroups && ooGroupSeed.groupHome === 'o_main' && ooGroupSeed.oldAction === 'no' && ooGroupSeed.conv === 4 && ooGroupSeed.conv1 === 'o_group', JSON.stringify(ooGroupSeed));
+  check('旧工程群升级：删群消息页 / 群聊页去掉「消息」/ 联系人栏补群', ooGroupSeed.pages === 4 && ooGroupSeed.again === 0 && ooGroupSeed.removedGroups && ooGroupSeed.groupHome === '' && ooGroupSeed.groupHomeText === '' && ooGroupSeed.oldAction === 'no' && ooGroupSeed.conv === 4 && ooGroupSeed.conv1 === 'o_group', JSON.stringify(ooGroupSeed));
 
   /* ---------- OO 群聊页：聊窗 + 联系人（与单聊同宽）+ 可折叠成员抽屉 ---------- */
   const ooLayout = await evalJS(`(function(){
@@ -1825,7 +1827,7 @@ async function getTarget() {
   const ooPvClose = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
   check('👥 动作可反复切换（逻辑层；抽屉盖住图标时用空白处收起）', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
   await sleep(600);
-  const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('高三')>=0){cs[i].click();return true;}}return false;");
+  const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.indexOf('高三')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
   check('试玩：群页点联系人里的群可切换', (await pvTitle()) === '群聊 · 高三（3）班', JSON.stringify({ clicked: ooPvSwitch, title: await pvTitle() }));
   await evalJS("document.getElementById('pvClose').click(); true");
@@ -1961,7 +1963,7 @@ async function getTarget() {
   const ooBack = await evalJS("(function(){var u=document.querySelector('.oo-tb-user span');return { title: document.title, user: u ? u.textContent : '' };})()");
   check('OO 切换回初始账号无需密码', ooBack.title === 'OO 主界面' && ooBack.user === '枯鹃野鹤。', JSON.stringify(ooBack));
 
-  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('高三')>=0){cs[i].click();return true;}}return false;})()");
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.indexOf('高三')>=0){cs[i].click();return true;}}return false;})()");
   await sleep(900);
   const ooGroupExport = await evalJS("(function(){var n=document.querySelector('.oo-gchat-title b');var h=document.querySelector('.oo-gannounce');return { title: document.title, name: n ? n.textContent : '', announceHidden: h ? h.hidden : null };})()");
   check('OO 导出里联系人栏点群进群聊', ooGroupExport.title === '群聊 · 高三（3）班' && ooGroupExport.name === '高三（3）班 · 毕业前夜' && ooGroupExport.announceHidden === true, JSON.stringify(ooGroupExport));
@@ -1970,7 +1972,7 @@ async function getTarget() {
   check('OO 导出里群公告可展开', (await evalJS("document.querySelector('.oo-gannounce').hidden")) === false);
   const noHomeExp = await evalJS("(function(){return { nav: !!document.querySelector('.oo-tb-nav'), home: !!document.querySelector('.oo-gchat [data-region=\"home\"]') };})()");
   check('OO 导出里群聊页没有「消息」按钮', noHomeExp.nav === false && noHomeExp.home === false, JSON.stringify(noHomeExp));
-  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('牧星者')>=0){cs[i].click();return true;}}return false;})()");
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='牧星者'){cs[i].click();return true;}}return false;})()");
   await sleep(800);
   check('OO 导出里点联系人「牧星者」回主界面', (await evalJS("document.title")) === 'OO 主界面');
 

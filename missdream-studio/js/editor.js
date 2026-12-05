@@ -1562,7 +1562,7 @@
     if (!host) return;
     const view = selectedId ? findNode(selectedId) : null;
     const content = view ? findSourceNode(view) : null;
-    host.innerHTML = view ? nodeInspectorHTML(view, content) : pageInspectorHTML();
+    host.innerHTML = view ? nodeInspectorHTML(view, content) + pageListHTML(state()) : pageInspectorHTML();
     if (pendingTopicFocus && selectedTopicIndex != null) {
       const item = host.querySelector('.list-item[data-item-index="' + selectedTopicIndex + '"]');
       if (item) {
@@ -1573,6 +1573,38 @@
       }
     }
     pendingTopicFocus = false;
+  }
+
+  function pageListHTML(s) {
+    return (
+      '<div class="insp-section">' +
+      '<h4>页面列表（按分区）</h4>' +
+      '<div class="page-list">' +
+      s.sections
+        .map(function (sec) {
+          const ps = s.pages.filter(function (x) { return x.section === sec.id; });
+          return (
+            '<div class="page-group"><div class="page-group-title">' + MD.esc(sec.name) + '<em>' + ps.length + '</em></div>' +
+            (ps.length
+              ? ps
+                  .map(function (x) {
+                    return (
+                      '<div class="page-row' + (x.id === s.activePage ? ' on' : '') + '">' +
+                      '<button class="page-open" data-page-switch="' + x.id + '">' + MD.esc(x.name) + '</button>' +
+                      '<button class="mini" data-page-del="' + x.id + '" ' + (s.pages.length <= 1 ? 'disabled' : '') + '>删除</button>' +
+                      '</div>'
+                    );
+                  })
+                  .join('')
+              : '<div class="empty">暂无页面</div>') +
+            '</div>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '<button class="add-btn" data-page-add>+ 新建页面</button>' +
+      '</div>'
+    );
   }
 
   function pageInspectorHTML() {
@@ -1601,34 +1633,7 @@
         '</div>'
       : '<div class="insp-section"><h4>当前分区 · ' + MD.esc(curSec ? curSec.name : '') + '</h4>' +
         '<p class="hint">该分区还没有页面；点下面「+ 新建页面」开始，或切到其他分区。</p></div>';
-    const list =
-      '<div class="insp-section">' +
-      '<h4>页面列表（按分区）</h4>' +
-      '<div class="page-list">' +
-      s.sections
-        .map(function (sec) {
-          const ps = s.pages.filter(function (x) { return x.section === sec.id; });
-          return (
-            '<div class="page-group"><div class="page-group-title">' + MD.esc(sec.name) + '<em>' + ps.length + '</em></div>' +
-            (ps.length
-              ? ps
-                  .map(function (x) {
-                    return (
-                      '<div class="page-row' + (x.id === s.activePage ? ' on' : '') + '">' +
-                      '<button class="page-open" data-page-switch="' + x.id + '">' + MD.esc(x.name) + '</button>' +
-                      '<button class="mini" data-page-del="' + x.id + '" ' + (s.pages.length <= 1 ? 'disabled' : '') + '>删除</button>' +
-                      '</div>'
-                    );
-                  })
-                  .join('')
-              : '<div class="empty">暂无页面</div>') +
-            '</div>'
-          );
-        })
-        .join('') +
-      '</div>' +
-      '<button class="add-btn" data-page-add>+ 新建页面</button>' +
-      '</div>';
+    const list = pageListHTML(s);
     const keywords =
       '<div class="insp-section">' +
       '<h4>搜索关键词</h4>' +
