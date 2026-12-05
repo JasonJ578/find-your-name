@@ -1688,6 +1688,19 @@
       '高三（3）班 · 毕业前夜': 'o_group_class',
       '南城大学 · 动画社': 'o_group_club',
     };
+    /* 主界面自己的 conv 动作也要跟着排序重建，否则点会话会跳错 */
+    mainC.regionActions = mainC.regionActions || {};
+    Object.keys(mainC.regionActions).forEach(function (k) {
+      if (k.indexOf('conv.') === 0) delete mainC.regionActions[k];
+    });
+    sorted.forEach(function (it, i) {
+      const name = (it && it.name) || '';
+      mainC.regionActions['conv.' + i] = groups[name]
+        ? [{ type: 'goto', page: groups[name] }]
+        : name === '牧星者'
+          ? [{ type: 'toast', text: '示例：牧星者' }]
+          : [{ type: 'toast', text: '示例：切换会话' }];
+    });
     pages.forEach(function (p) {
       if (p.section !== 'oo' || p.id === 'o_main') return;
       const c = (p.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
