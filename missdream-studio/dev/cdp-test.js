@@ -1804,7 +1804,7 @@ async function getTarget() {
   await pvClick('.oo-gchat [data-region="members"]');
   await sleep(600);
   const ooPvClose = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
-  check('再点一次 👥 也能收起成员抽屉', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
+  check('👥 动作可反复切换（逻辑层；抽屉盖住图标时用空白处收起）', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
   await sleep(600);
   const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){if((cs[i].textContent||'').indexOf('高三')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
