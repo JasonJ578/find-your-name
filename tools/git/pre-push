@@ -1,0 +1,47 @@
+#!/bin/sh
+# 推送前检查：协作者身份证 + 治理文件
+RED='\033[31m'
+NC='\033[0m'
+
+backup() {
+  if git rev-parse --verify HEAD >/dev/null 2>&1; then
+    mkdir -p .git/push-blocked
+    git format-patch origin/main..HEAD -o .git/push-blocked >/dev/null 2>&1 || true
+    printf "未推送的提交已备份到 .git/push-blocked/\n"
+  fi
+}
+
+fail() {
+  printf "%b\n" "${RED}[推送被拒绝] $1${NC}"
+  backup
+  printf "本地提交和文件都还在，修复后重新 push 即可。\n"
+  exit 1
+}
+
+name=$(git config user.name)
+if [ -z "$name" ]; then
+  fail "没有设置 user.name。请先运行 tools/git/登记协作者.bat。"
+fi
+
+idfile="协作者身份证/$name.json"
+if ! git ls-files --error-unmatch "$idfile" >/dev/null 2>&1; then
+  fail "没有找到已提交的身份证：$idfile。请先运行 tools/git/登记协作者.bat。"
+fi
+
+if [ "$name" != "JasonJ578" ]; then
+  base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo origin/main)
+  changed=$(git diff --name-only "$base"..HEAD 2>/dev/null || true)
+  bad=""
+  if printf '%s\n' "$changed" | grep -q '^AGENTS\.md$'; then
+    bad="AGENTS.md"
+  fi
+  other_id=$(printf '%s\n' "$changed" | grep '^协作者身份证/' | grep -v -F "协作者身份证/$name.json" || true)
+  if [ -n "$other_id" ]; then
+    bad="协作者身份证/ 里的其他文件"
+  fi
+  if [ -n "$bad" ]; then
+    fail "$bad 只有 Jason 能改（本人身份证除外）。"
+  fi
+fi
+
+exit 0

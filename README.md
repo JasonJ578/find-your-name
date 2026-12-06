@@ -7,8 +7,8 @@
 
 ## 先看
 
-- 游戏本体说明：`missdream-studio/README.md`
-- 项目指南针：`missdream-studio/20261206-0330.md`（开工先读第 0、2、3 部分）
+- 游戏本体说明：`missdream-studio/网页工坊使用手册.md`
+- 项目指南针：`missdream-studio/Ai开发日志.md`（开工先读第 0、2、3 部分）
 - Git 同步：`docs/Git同步策略.md`
 - 协作约定：`docs/协作约定.md`
 

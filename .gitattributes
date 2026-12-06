@@ -1,0 +1,3 @@
+*.bat -text
+*.cmd -text
+tools/git/pre-push text eol=lf
