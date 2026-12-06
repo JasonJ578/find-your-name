@@ -1,5 +1,5 @@
 #!/bin/sh
-# 推送前检查：协作者身份证 + 治理文件
+# 推送前检查：协作者身份证 + Jason 条款
 RED='\033[31m'
 NC='\033[0m'
 
@@ -9,14 +9,6 @@ backup() {
     git format-patch origin/main..HEAD -o .git/push-blocked >/dev/null 2>&1 || true
     printf "未推送的提交已备份到 .git/push-blocked/\n"
   fi
-}
-
-extract_marked() {
-  git show "$1:$2" 2>/dev/null | awk '
-    /<!-- JASON-ONLY:BEGIN -->/ {inside=1}
-    inside {print}
-    /<!-- JASON-ONLY:END -->/ {inside=0}
-  '
 }
 
 fail() {
@@ -40,20 +32,13 @@ if [ "$name" != "JasonJ578" ]; then
   base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo origin/main)
   changed=$(git -c core.quotePath=false diff --name-only "$base"..HEAD 2>/dev/null || true)
   bad=""
-  if printf '%s\n' "$changed" | grep -q '^AGENTS\.md$'; then
-    bad="AGENTS.md"
+  if printf '%s\n' "$changed" | grep -q '^Jason条款/'; then
+    bad="Jason条款/"
   fi
   other_id=$(printf '%s\n' "$changed" | grep '^协作者身份证/' | grep -v -F "协作者身份证/$name.json" || true)
   if [ -n "$other_id" ]; then
     bad="协作者身份证/ 里的其他文件"
   fi
-  for f in "missdream-studio/Ai开发日志.md" "missdream-studio/网页工坊使用手册.md"; do
-    old=$(extract_marked "$base" "$f")
-    new=$(extract_marked "HEAD" "$f")
-    if [ "$old" != "$new" ]; then
-      bad="$f 的 Jason 规则段"
-    fi
-  done
   if [ -n "$bad" ]; then
     fail "$bad 只有 Jason 能改（本人身份证除外）。"
   fi
