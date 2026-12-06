@@ -64,9 +64,9 @@ Git 只同步**已经提交、且没有被 `.gitignore` 排除**的文件。
 
 ## 提交者身份
 
-- 目标：每次提交的 author 是 GitHub 用户名。
-- 下一步统一配置 `user.name` = GitHub 用户名、`user.email` = GitHub 邮箱或 noreply 邮箱。
-- 离线或无法查 GitHub 时，按机器标识做本地映射，首次记录后复用（待落地）。
+- 每个克隆运行 `tools/git/登记协作者.bat`：写 `协作者身份证/<用户名>.json`、设本地 `user.name` / `user.email`、安装 `pre-push`。
+- 没有身份证，`pre-push` 拒绝上传；拒绝时把未推送提交备份到 `.git/push-blocked/`。
+- 目标：每次提交的 author 是 GitHub 用户名；离线时由设置脚本记录本机身份。
 
 ## 大文件与二进制
 
