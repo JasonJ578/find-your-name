@@ -11,6 +11,14 @@ backup() {
   fi
 }
 
+extract_marked() {
+  git show "$1:$2" 2>/dev/null | awk '
+    /<!-- JASON-ONLY:BEGIN -->/ {inside=1}
+    inside {print}
+    /<!-- JASON-ONLY:END -->/ {inside=0}
+  '
+}
+
 fail() {
   printf "%b\n" "${RED}[推送被拒绝] $1${NC}"
   backup
@@ -39,6 +47,13 @@ if [ "$name" != "JasonJ578" ]; then
   if [ -n "$other_id" ]; then
     bad="协作者身份证/ 里的其他文件"
   fi
+  for f in "missdream-studio/Ai开发日志.md" "missdream-studio/网页工坊使用手册.md"; do
+    old=$(extract_marked "$base" "$f")
+    new=$(extract_marked "HEAD" "$f")
+    if [ "$old" != "$new" ]; then
+      bad="$f 的 Jason 规则段"
+    fi
+  done
   if [ -n "$bad" ]; then
     fail "$bad 只有 Jason 能改（本人身份证除外）。"
   fi

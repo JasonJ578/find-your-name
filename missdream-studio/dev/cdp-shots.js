@@ -44,7 +44,7 @@ async function target() {
   };
   const shot = async (name) => {
     const r = await send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(path.join(__dirname, name), Buffer.from(r.data, 'base64'));
+    fs.writeFileSync(path.join(ROOT, '效果图', name), Buffer.from(r.data, 'base64'));
   };
   const wait = async (expr) => {
     const t0 = Date.now();
@@ -60,7 +60,7 @@ async function target() {
   await wait("document.querySelectorAll('[data-pal]').length >= 10 && document.getElementById('stage').__md.root.querySelectorAll('.md-node').length > 0");
   await sleep(800);
 
-  await shot('shot-editor.png');
+  await shot('截图-编辑器.png');
 
   /* 详情页截图 */
   const detailTab = await evalJS(`(function(){
@@ -72,7 +72,7 @@ async function target() {
     return t.textContent;
   })()`);
   await sleep(800);
-  await shot('shot-detail.png');
+  await shot('截图-详情页.png');
   await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
   await sleep(600);
 
@@ -94,7 +94,7 @@ async function target() {
   })()`);
   if (pt) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
   await sleep(300);
-  await shot('shot-post-tools.png');
+  await shot('截图-帖子工具.png');
 
   await evalJS(`(function(){
     var ns = document.getElementById('stage').__md.root.querySelectorAll('.md-node[data-type="post"]');
@@ -117,14 +117,14 @@ async function target() {
     return true;
   })()`);
   await sleep(400);
-  await shot('shot-inline.png');
+  await shot('截图-帖子评论.png');
 
   /* 个人主页 */
   await evalJS("document.querySelector('[data-tab=\"p3\"]').click(); true");
   await sleep(700);
   await evalJS("document.getElementById('workbench').scrollTop = 0; true");
   await sleep(300);
-  await shot('shot-profile.png');
+  await shot('截图-个人主页.png');
 
   /* 试玩：首页第二张帖子点评论，滚到面板 */
   await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
@@ -147,7 +147,7 @@ async function target() {
     return true;
   })()`);
   await sleep(400);
-  await shot('shot-preview-panel.png');
+  await shot('截图-试玩评论.png');
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
@@ -155,7 +155,7 @@ async function target() {
   const samplePath = path.join(ROOT, '示例导出-微界.html');
   await send('Page.navigate', { url: pathToFileURL(samplePath).href });
   await sleep(1400);
-  await shot('shot-export.png');
+  await shot('截图-导出游戏.png');
 
   ws.close();
   process.exit(0);
