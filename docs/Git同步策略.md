@@ -16,16 +16,15 @@ Git 只同步**已经提交、且没有被 `.gitignore` 排除**的文件。
 
 ## 当前仓库同步什么
 
-- 页面：`index.html`、`weibo/`
-- 样式：`assets/css/`
-- 模板与脚本：`templates/`、`preview.cmd`、`editor.cmd`、`tools/`
-- 文档：`docs/` 下的 Markdown
-- 规则：`AGENTS.md`、`.gitignore`
+- 游戏本体：`missdream-studio/`（`js/`、`css/`、`dev/`、`docs/` 截图、`示例导出-微界.html`）
+- 仓库工具：`上传修改.bat`、`同步线上.bat`
+- 文档：`README.md`、`AGENTS.md`、`docs/README.md`、`docs/Git同步策略.md`、`docs/协作约定.md`、`docs/变更记录.md`
+- 规则：`.gitignore`
 
 **不同步：**
 
 - `新手教程/`（Word 版，负责人本地分发）
-- `docs/交接-本地.md`
+- `docs/archive/2026-10-手写样板/交接-本地.md`（本地交接，归档但不进 Git）
 - `.html-workbench/`、`__pycache__/`、`.dsh-office-*/`
 - `node_modules/`、`*.psd`、`*.ai`、`.vscode/`
 - 本机安装的软件、浏览器里的游戏进度、运行中的服务
@@ -51,6 +50,23 @@ Git 只同步**已经提交、且没有被 `.gitignore` 排除**的文件。
 2. 动手前 Pull，收工前 Commit + Push。
 3. 一页同一时间只归一个人。
 4. 冲突不硬合，找负责人。
+
+## 第一次加入
+
+1. 接受 GitHub 邀请（个人仓库只有所有者能邀请）。
+2. 装 GitHub Desktop，克隆 `https://github.com/JasonJ578/find-your-name.git` 到本地无中文/空格的目录。
+3. 游戏本体在 `missdream-studio/`；双击 `missdream-studio/打开网页工坊.cmd` 打开编辑器。
+4. 推送前先 Pull；没有权限先找负责人。
+
+## 提交信息
+
+格式：`[网页工坊] 模块：做了什么`，例如 `[网页工坊] 详情页：加返回原帖`。
+
+## 提交者身份
+
+- 目标：每次提交的 author 是 GitHub 用户名。
+- 下一步统一配置 `user.name` = GitHub 用户名、`user.email` = GitHub 邮箱或 noreply 邮箱。
+- 离线或无法查 GitHub 时，按机器标识做本地映射，首次记录后复用（待落地）。
 
 ## 大文件与二进制
 
@@ -82,4 +98,4 @@ Git 只同步**已经提交、且没有被 `.gitignore` 排除**的文件。
 ## 备份
 
 - GitHub 是代码的备份。
-- `docs/交接-本地.md` 和 `新手教程/` 不在 Git，建议每周复制到网盘或 U 盘。
+- `docs/archive/2026-10-手写样板/交接-本地.md` 和 `新手教程/` 不在 Git，建议每周复制到网盘或 U 盘。
