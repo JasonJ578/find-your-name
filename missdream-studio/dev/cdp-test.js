@@ -1991,6 +1991,9 @@ async function getTarget() {
   await sleep(400);
 
   /* ---------- 页面复制 / 重命名：标签栏右键 + 侧栏 ⋯ ---------- */
+  /* 上面噼哩测试把分区切到了 bili；标签栏只显示当前分区，先切回微界再点 p1 */
+  await evalJS("document.querySelector('[data-section=\"weijie\"]').click(); true");
+  await sleep(400);
   await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
   await sleep(400);
   const copyMenuOpen = await evalJS(`(function(){
@@ -2449,8 +2452,9 @@ async function getTarget() {
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();
-  process.exit(failed.length ? 1 : 0);
+  /* 直接 process.exit 会把管道里未 flush 的输出吞掉，延后一点再退 */
+  setTimeout(function () { process.exit(failed.length ? 1 : 0); }, 300);
 })().catch((e) => {
   console.error('SELFTEST ERROR: ' + (e && e.stack ? e.stack : e));
-  process.exit(2);
+  setTimeout(function () { process.exit(2); }, 300);
 });
