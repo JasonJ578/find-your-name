@@ -2185,7 +2185,9 @@ async function getTarget() {
 
   const pickExport = await evalJS(`(function(){
     var html = MD.Exporter.buildGameHTML(MD.Store.get(), 'o_main');
-    return html.indexOf('data-region="pick_') >= 0;
+    /* 页面 HTML 是 JSON 字符串，属性引号被转义成 \\" */
+    var bs = String.fromCharCode(92);
+    return html.indexOf('data-region=' + bs + '"pick_') >= 0;
   })()`);
   check('自定义区域写进导出文件', pickExport === true);
 
@@ -2248,7 +2250,7 @@ async function getTarget() {
     c.props.items[2].text = '<span style="color:#ff0000;font-weight:700">红色消息</span>';
     c.props.items[2].textFormat = 'html';
     var html = MD.renderPage(p);
-    var plain = MD.renderNode({ id: 'x', type: 'ooChat', x: 0, y: 0, w: 620, props: { items: [{ kind: 'text', text: '纯文本\n换行' }] }, regionActions: {} });
+    var plain = MD.renderNode({ id: 'x', type: 'ooChat', x: 0, y: 0, w: 620, props: { items: [{ kind: 'text', text: '纯文本\\n换行' }] }, regionActions: {} });
     return {
       rich: html.indexOf('oo-bubble is-rich') >= 0,
       color: html.indexOf('color:#ff0000') >= 0,
@@ -2455,6 +2457,7 @@ async function getTarget() {
   /* 直接 process.exit 会把管道里未 flush 的输出吞掉，延后一点再退 */
   setTimeout(function () { process.exit(failed.length ? 1 : 0); }, 300);
 })().catch((e) => {
-  console.error('SELFTEST ERROR: ' + (e && e.stack ? e.stack : e));
+  /* 走 stdout，保证被 Tee 抓到；再留时间 flush 后才退出 */
+  console.log('SELFTEST ERROR: ' + (e && e.stack ? e.stack : e));
   setTimeout(function () { process.exit(2); }, 300);
 });

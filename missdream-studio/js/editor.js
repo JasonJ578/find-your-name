@@ -1593,12 +1593,21 @@
 
   let pageMenuEl = null;
 
+  function onPageMenuDocDown(e) {
+    if (!pageMenuEl) return;
+    if (e.target && pageMenuEl.contains(e.target)) return;
+    closePageMenu();
+  }
+
   function closePageMenu() {
     if (pageMenuEl && pageMenuEl.parentNode) pageMenuEl.parentNode.removeChild(pageMenuEl);
     pageMenuEl = null;
+    document.removeEventListener('pointerdown', onPageMenuDocDown, true);
   }
 
-  /* 页面右键/⋯ 菜单：标签栏与右侧页面列表共用 */
+  /* 页面右键/⋯ 菜单：标签栏与右侧页面列表共用。
+     关闭监听绑在 pointerdown（capture）而不是 click(once)：
+     否则菜单项点击的 stopPropagation 会让 once 监听残留，下一次打开菜单又把它立刻关掉。 */
   function openPageMenu(x, y, id) {
     closePageMenu();
     const s = state();
@@ -1624,9 +1633,7 @@
       if (b.hasAttribute('data-menu-copy')) return duplicatePage(id);
       if (b.hasAttribute('data-menu-del')) return deletePage(id);
     });
-    setTimeout(function () {
-      document.addEventListener('click', closePageMenu, { once: true });
-    }, 0);
+    document.addEventListener('pointerdown', onPageMenuDocDown, true);
   }
 
   function renamePageById(id) {
