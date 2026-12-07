@@ -591,6 +591,8 @@ button{cursor:pointer}
 .oo-ava.sm{width:24px;height:24px}
 .oo-msg-body{max-width:78%}
 .oo-bubble{background:#f2f5f9;border-radius:8px;padding:8px 11px;font-size:12.5px;color:#26313d;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.oo-bubble.is-rich{white-space:normal}
+.oo-bubble.is-rich div,.oo-bubble.is-rich p{margin:0}
 .oo-msg.me .oo-bubble{background:#3d9df0;color:#fff}
 .oo-file{background:#f7fafd;border:1px solid #e3ebf4;border-radius:8px;padding:8px;width:230px}
 .oo-file img{display:block;width:100%;border-radius:5px;margin-bottom:6px}
@@ -623,7 +625,9 @@ button{cursor:pointer}
 .oo-h-msg{display:flex;gap:8px;padding:5px 0;font-size:11px;color:#3f4a57}
 .oo-h-msg span{font-weight:600}
 .oo-h-msg em{font-style:normal;color:#a3adba;margin-left:6px;font-size:10px}
-.oo-h-msg p{margin:2px 0 0;color:#6b7887;font-size:10.5px}
+.oo-h-msg p,.oo-h-msg .oo-h-text{margin:2px 0 0;color:#6b7887;font-size:10.5px}
+.oo-h-msg .oo-h-text.is-rich{white-space:normal}
+.oo-h-msg .oo-h-text.is-rich div,.oo-h-msg .oo-h-text.is-rich p{margin:0}
 
 .oo-contacts{background:#fff;border:1px solid #dfe8f2;border-top:0;display:flex;flex-direction:column;height:660px}
 .oo-me{display:flex;align-items:center;gap:10px;padding:16px 14px 12px;background:linear-gradient(135deg,#eaf4ff,#f7fbff)}
@@ -808,6 +812,7 @@ button{cursor:pointer}
 html,body{overflow-x:hidden}
 body.md-dragging{user-select:none;cursor:grabbing}
 body.md-dragging *{cursor:grabbing !important}
+.md-pick-hover{outline:2px dashed #ff8200 !important;outline-offset:2px;background:rgba(255,130,0,.06);cursor:crosshair}
 `;
 
   MD.GAME_CSS = `

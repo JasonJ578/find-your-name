@@ -213,6 +213,7 @@ button:disabled { opacity: 0.35; cursor: default; }
   border: 0; display: block; background: #fff;
   overflow: hidden; transform-origin: top left;
 }
+#stage.picking { cursor: crosshair; }
 #selBox {
   position: absolute; z-index: 5;
   border: 1.5px solid var(--accent);
@@ -345,6 +346,8 @@ button:disabled { opacity: 0.35; cursor: default; }
   margin-bottom: 7px; overflow: hidden; background: #14161b;
 }
 .region-card.open { border-color: var(--accent); }
+.region-card.broken { border-color: var(--danger); }
+.region-broken { padding: 0 9px 8px; font-size: 10.5px; color: var(--danger); }
 .region-head {
   display: flex; align-items: center; gap: 7px;
   padding: 8px 9px; cursor: pointer; user-select: none;
@@ -390,6 +393,20 @@ button:disabled { opacity: 0.35; cursor: default; }
 }
 .page-row.on .page-open { border-color: var(--accent); color: var(--accent-2); background: var(--accent-soft); }
 .page-open:hover { border-color: var(--line-2); }
+
+/* 页面菜单（标签栏右键 / 侧栏 ⋯ 共用） */
+.page-menu {
+  position: fixed; z-index: 900; min-width: 118px; padding: 5px;
+  background: #1b1e25; border: 1px solid var(--line-2); border-radius: 8px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+.page-menu button {
+  display: block; width: 100%; text-align: left; padding: 7px 9px;
+  border: 0; border-radius: 5px; background: none; color: var(--text);
+  font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.page-menu button:hover { background: #23262e; }
+.page-menu button.danger { color: var(--danger); }
 
 /* ---------------- 状态栏 ---------------- */
 #statusbar {

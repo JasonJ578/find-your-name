@@ -1216,6 +1216,7 @@
       { key: 'level', label: '等级', type: 'text' },
       { key: 'badge', label: '粉丝勋章', type: 'text' },
       { key: 'sign', label: '签名', type: 'textarea' },
+      { key: 'space', label: '账号标识（同账号同步）', type: 'text' },
       { key: 'follow', label: '关注按钮', type: 'text' },
       { key: 'message', label: '发消息按钮', type: 'text' },
       { key: 'statFollow', label: '关注数', type: 'text' },
@@ -1230,6 +1231,7 @@
       level: 'LV6',
       badge: '捕梦网粉丝勋章',
       sign: '她说，梦是还没写完的那首歌。\n白天写词，夜里录音；欢迎来《捕梦网》的世界。',
+      space: 'linwan',
       follow: '+ 关注',
       message: '发消息',
       statFollow: '180',
@@ -1292,8 +1294,9 @@
       { key: 'collectionsCount', label: '合集数', type: 'text' },
       { key: 'favoritesCount', label: '收藏数', type: 'text' },
       { key: 'search', label: '搜索框文案', type: 'text' },
+      { key: 'space', label: '账号标识（同账号同步）', type: 'text' },
     ],
-    defaults: { active: '主页', videosCount: '419', collectionsCount: '3', favoritesCount: '3', search: '搜索视频、动态' },
+    defaults: { space: 'linwan', active: '主页', videosCount: '419', collectionsCount: '3', favoritesCount: '3', search: '搜索视频、动态' },
     render(n) {
       const p = n.props || {};
       const tabs = [
@@ -2636,7 +2639,7 @@
             { value: 'me', label: '我' },
           ] },
           { key: 'time', label: '时间', type: 'text' },
-          { key: 'text', label: '文字', type: 'textarea' },
+          { key: 'text', label: '文字', type: 'textarea', rich: true },
           { key: 'image', label: '图片', type: 'image' },
           { key: 'fileName', label: '文件名', type: 'text' },
           { key: 'fileMeta', label: '文件信息', type: 'text' },
@@ -2653,7 +2656,7 @@
             itemFields: [
               { key: 'time', label: '时间', type: 'text' },
               { key: 'name', label: '昵称', type: 'text' },
-              { key: 'text', label: '内容', type: 'textarea' },
+              { key: 'text', label: '内容', type: 'textarea', rich: true },
             ],
           },
         ],
@@ -2708,7 +2711,7 @@
             : m.kind === 'file'
               ? '<div class="oo-file plain"><span class="oo-file-ico">📄</span><b data-edit="' + k + '.fileName">' + esc(m.fileName) + '</b>' +
                 '<em data-edit="' + k + '.fileMeta">' + esc(m.fileMeta) + '</em></div>'
-              : '<div class="oo-bubble" data-edit="' + k + '.text">' + nl2br(m.text) + '</div>';
+              : '<div class="oo-bubble' + (m.textFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.text">' + richTextHTML(m.text, m.textFormat) + '</div>';
           return '<div class="oo-msg' + (m.side === 'me' ? ' me' : '') + '">' +
             '<img class="oo-ava" src="' + esc(ava) + '" alt="">' +
             '<div class="oo-msg-body">' + body + '</div></div>';
@@ -2731,7 +2734,7 @@
               return '<div class="oo-h-msg"><img class="oo-ava sm" src="' + esc(p.friendAvatar) + '" alt="">' +
                 '<div><span data-edit="history.' + gi + '.items.' + hi + '.name">' + esc(h.name) + '</span>' +
                 '<em data-edit="history.' + gi + '.items.' + hi + '.time">' + esc(h.time) + '</em>' +
-                '<p data-edit="history.' + gi + '.items.' + hi + '.text">' + esc(h.text) + '</p></div></div>';
+                '<div class="oo-h-text' + (h.textFormat === 'html' ? ' is-rich' : '') + '" data-edit="history.' + gi + '.items.' + hi + '.text">' + richTextHTML(h.text, h.textFormat) + '</div></div></div>';
             }).join('') + '</div>';
         }).join('') + '</div></div>' +
         '</section>'
@@ -2757,6 +2760,7 @@
       ].concat(items.map(function (x, i) { return { key: 'conv.' + i, label: '会话：' + (x.name || '会话 ' + (i + 1)) }; }));
     },
     fields: [
+      { key: 'account', label: '账号标识（同账号同步）', type: 'text' },
       { key: 'meName', label: '我的昵称', type: 'text' },
       { key: 'meSign', label: '我的签名', type: 'text' },
       { key: 'meAvatar', label: '我的头像', type: 'image' },
@@ -2774,6 +2778,7 @@
       },
     ],
     defaults: {
+      account: 'chujuan',
       meName: '枯鹃野鹤。',
       meSign: '无病呻吟是苦口良药 一口饮下',
       meAvatar: AV.night,
@@ -2859,7 +2864,7 @@
           { key: 'name', label: '发言人', type: 'text' },
           { key: 'role', label: '身份标签（群主/管理员）', type: 'text' },
           { key: 'time', label: '时间', type: 'text' },
-          { key: 'text', label: '文字', type: 'textarea' },
+          { key: 'text', label: '文字', type: 'textarea', rich: true },
           { key: 'image', label: '图片', type: 'image' },
           { key: 'fileName', label: '文件名', type: 'text' },
           { key: 'fileMeta', label: '文件信息', type: 'text' },
@@ -2876,7 +2881,7 @@
             itemFields: [
               { key: 'time', label: '时间', type: 'text' },
               { key: 'name', label: '昵称', type: 'text' },
-              { key: 'text', label: '内容', type: 'textarea' },
+              { key: 'text', label: '内容', type: 'textarea', rich: true },
             ],
           },
         ],
@@ -2946,7 +2951,7 @@
             : m.kind === 'file'
               ? '<div class="oo-file plain"><span class="oo-file-ico">📄</span><b data-edit="' + k + '.fileName">' + esc(m.fileName) + '</b>' +
                 '<em data-edit="' + k + '.fileMeta">' + esc(m.fileMeta) + '</em></div>'
-              : '<div class="oo-bubble" data-edit="' + k + '.text">' + nl2br(m.text) + '</div>';
+              : '<div class="oo-bubble' + (m.textFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.text">' + richTextHTML(m.text, m.textFormat) + '</div>';
           return '<div class="oo-msg' + (m.side === 'me' ? ' me' : '') + '">' +
             '<img class="oo-ava" src="' + esc(ava) + '" alt="">' +
             '<div class="oo-msg-body">' + nameLine + body + '</div></div>';
@@ -2969,7 +2974,7 @@
               return '<div class="oo-h-msg"><span class="oo-h-ava">' + esc(String(h.name || '群').slice(0, 1)) + '</span>' +
                 '<div><span data-edit="history.' + gi + '.items.' + hi + '.name">' + esc(h.name) + '</span>' +
                 '<em data-edit="history.' + gi + '.items.' + hi + '.time">' + esc(h.time) + '</em>' +
-                '<p data-edit="history.' + gi + '.items.' + hi + '.text">' + esc(h.text) + '</p></div></div>';
+                '<div class="oo-h-text' + (h.textFormat === 'html' ? ' is-rich' : '') + '" data-edit="history.' + gi + '.items.' + hi + '.text">' + richTextHTML(h.text, h.textFormat) + '</div></div></div>';
             }).join('') + '</div>';
         }).join('') + '</div></div>' +
         '</section>'
@@ -3405,6 +3410,7 @@
           const src = sources.get(n.refId);
           n.props = JSON.parse(JSON.stringify(src.props));
           n.regionActions = JSON.parse(JSON.stringify(src.regionActions || {}));
+          n.customRegions = JSON.parse(JSON.stringify(src.customRegions || []));
           /* 详情页的系统动作（返回原帖）不从源帖子复制，按 sourcePage 重建 */
           if (n.detailRef && n.sourcePage) {
             n.regionActions.back = [{ type: 'goto', page: n.sourcePage }];
@@ -3413,6 +3419,89 @@
       });
     });
   };
+
+  /* ---------- 自定义交互区域（画布拾取） ----------
+     作者在画布上点中的元素，渲染时按记录的 path 补 data-region；
+     路径对不上就用 hint（标签 + 文字前缀）在节点内找唯一匹配，并回写 path。 */
+  function mdPickText(el) {
+    return String((el && el.textContent) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function mdHintMatch(el, hint) {
+    if (!hint) return true;
+    if (hint.tag && el.tagName !== hint.tag) return false;
+    if (hint.cls && el.classList && !el.classList.contains(hint.cls)) return false;
+    if (hint.text) {
+      const t = mdPickText(el);
+      if (!t || t.indexOf(hint.text) !== 0) return false;
+    }
+    return true;
+  }
+
+  function mdElPath(rootEl, path) {
+    let cur = rootEl;
+    for (let i = 0; i < (path || []).length; i++) {
+      const idx = Number(path[i]);
+      const kids = cur.children;
+      if (!kids || !(idx >= 0) || idx >= kids.length) return null;
+      cur = kids[idx];
+    }
+    return cur && cur !== rootEl ? cur : null;
+  }
+
+  function mdFindByHint(rootEl, hint) {
+    if (!hint) return null;
+    const all = rootEl.querySelectorAll('*');
+    let hit = null;
+    for (let i = 0; i < all.length; i++) {
+      if (!mdHintMatch(all[i], hint)) continue;
+      if (hit) return null;
+      hit = all[i];
+    }
+    return hit;
+  }
+
+  function mdPathOfLeaf(rootEl, el) {
+    const path = [];
+    let cur = el;
+    while (cur && cur !== rootEl) {
+      const parent = cur.parentElement;
+      if (!parent) return null;
+      path.unshift(Array.prototype.indexOf.call(parent.children, cur));
+      cur = parent;
+    }
+    return cur === rootEl ? path : null;
+  }
+
+  function mdApplyCustomRegions(html, regs) {
+    if (!regs || !regs.length) return html;
+    if (typeof document === 'undefined' || !document.createElement) return html;
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    regs.forEach(function (r) {
+      if (!r || !r.key) return;
+      let el = mdElPath(box, r.path);
+      if (el && !mdHintMatch(el, r.hint)) el = null;
+      if (!el) {
+        const found = mdFindByHint(box, r.hint);
+        const p = found ? mdPathOfLeaf(box, found) : null;
+        if (p) {
+          r.path = p;
+          el = found;
+        }
+      }
+      if (!el) {
+        r._broken = true;
+        return;
+      }
+      r._broken = false;
+      if (!el.hasAttribute('data-region')) el.setAttribute('data-region', r.key);
+    });
+    return box.innerHTML;
+  }
+
+  MD.pathWithin = mdPathOfLeaf;
+  MD.pickTextOf = mdPickText;
 
   MD.renderNode = function (node) {
     const d = registry[node.type];
@@ -3424,10 +3513,12 @@
       extra += ' data-visibility="' + esc(node.props.visibility) + '"';
     }
     if (node.type === 'weiboLoginTip') extra += ' data-weibo-guest';
+    let body = d.render(node);
+    if (node.customRegions && node.customRegions.length) body = mdApplyCustomRegions(body, node.customRegions);
     return (
       '<div class="md-node" data-node-id="' + esc(node.id) + '" data-type="' + esc(node.type) + '"' + label + extra +
       ' style="left:' + num(node.x, 0) + 'px;top:' + num(node.y, 0) + 'px;width:' + num(node.w, 200) + 'px;' + h + '">' +
-      d.render(node) +
+      body +
       '</div>'
     );
   };

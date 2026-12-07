@@ -1462,7 +1462,16 @@ async function getTarget() {
 
   await evalJS("document.getElementById('stage').__md.root.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:9,pointerType:'mouse'})); true");
   await sleep(300);
-  await evalJS("window.confirm=function(){return true;}; document.querySelector('[data-page-del=\"" + probePageId + "\"]').click(); true");
+  await evalJS(`(function(){
+    window.confirm = function(){ return true; };
+    var m = document.querySelector('[data-page-menu="${probePageId}"]');
+    if (!m) return false;
+    m.click();
+    var d = document.querySelector('.page-menu [data-menu-del]');
+    if (!d) return false;
+    d.click();
+    return true;
+  })()`);
   await sleep(500);
 
   const repaired = await evalJS(`(function(){
@@ -1769,7 +1778,7 @@ async function getTarget() {
     return { same: JSON.stringify(mc.props.items) === JSON.stringify(gc.props.items),
       first: (mc.props.items[0] || {}).name, count: mc.props.items.length };
   })()`);
-  check('两页联系人栏内容一致、按回复时间倒序', ooContactsSame.same && ooContactsSame.first === '捕梦网筹备组' && ooContactsSame.count >= 4, JSON.stringify(ooContactsSame));
+  check('两页联系人栏内容一致（顺序由 ↑↓ 决定，不再自动按时间排）', ooContactsSame.same && ooContactsSame.count >= 4, JSON.stringify(ooContactsSame));
 
   const ooConvActs = await evalJS(`(function(){
     var p = MD.Store.get().pages.find(function(x){return x.id==='o_group';});
@@ -1916,6 +1925,467 @@ async function getTarget() {
     return { added: n, again: again, pages: fake.pages.length, music: home.nodes.some(function(x){return x.type==='musicHeader';}), contest: fake.pages.some(function(p){return p.id==='m_contest_2026';}) };
   })()`);
   check('旧工程官网占位页升级且补齐 9 页', offSeed.added === 9 && offSeed.again === 0 && offSeed.pages === 9 && offSeed.music && offSeed.contest, JSON.stringify(offSeed));
+
+  /* ---------- 噼哩空间头 / 空间标签栏：动态页、合集页 + 同账号同步 ---------- */
+  await evalJS("document.querySelector('[data-section=\"bili\"]').click(); true");
+  await sleep(400);
+  await evalJS("document.querySelector('[data-tab=\"b_dynamic\"]').click(); true");
+  await sleep(500);
+  const biliChrome = await evalJS(`(function(){
+    var s = MD.Store.get();
+    function page(id){ return s.pages.filter(function(x){ return x.id === id; })[0]; }
+    function types(id){ var p = page(id); return p ? p.nodes.map(function(n){ return n.type; }) : []; }
+    function get(id, type){ var p = page(id); return p ? p.nodes.filter(function(n){ return n.type === type; })[0] : null; }
+    var sp = get('b_space','biliSpaceTabs'), dy = get('b_dynamic','biliSpaceTabs'), co = get('b_collection','biliSpaceTabs');
+    var banner = get('b_space','biliSpaceBanner');
+    return {
+      dyn: types('b_dynamic'), col: types('b_collection'),
+      active: [sp && sp.props.active, dy && dy.props.active, co && co.props.active],
+      bannerId: banner ? banner.id : ''
+    };
+  })()`);
+  check('动态页：顶栏 → 空间头 → 标签栏', biliChrome.dyn[0] === 'biliHeader' && biliChrome.dyn[1] === 'biliSpaceBanner' && biliChrome.dyn[2] === 'biliSpaceTabs', biliChrome.dyn.slice(0, 3).join(','));
+  check('合集页：顶栏 → 空间头 → 标签栏', biliChrome.col[0] === 'biliHeader' && biliChrome.col[1] === 'biliSpaceBanner' && biliChrome.col[2] === 'biliSpaceTabs', biliChrome.col.slice(0, 3).join(','));
+  check('三页标签栏各自高亮', JSON.stringify(biliChrome.active) === JSON.stringify(['主页', '动态', '合集和系列']), JSON.stringify(biliChrome.active));
+
+  await evalJS("document.querySelector('[data-tab=\"b_space\"]').click(); true");
+  await sleep(500);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.md-node[data-node-id="${biliChrome.bannerId}"]');
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 43, pointerType: 'mouse',
+      clientX: r.left + 30, clientY: r.top + 30, screenX: r.left + 30, screenY: r.top + 30
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  const bannerField = await evalJS("!!document.querySelector('#inspector [data-path=\"name\"]')");
+  check('选中空间头后属性面板出现昵称字段', bannerField === true);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="name"]');
+    if (!i) return false;
+    i.focus();
+    i.value = '同步测试·林晚';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(500);
+  const biliSync = await evalJS(`(function(){
+    var s = MD.Store.get();
+    function get(id){ var p = s.pages.filter(function(x){ return x.id === id; })[0]; var b = p && p.nodes.filter(function(n){ return n.type === 'biliSpaceBanner'; })[0]; return b ? b.props.name : null; }
+    function tab(id){ var p = s.pages.filter(function(x){ return x.id === id; })[0]; var n = p && p.nodes.filter(function(x){ return x.type === 'biliSpaceTabs'; })[0]; return n ? n.props.active : null; }
+    return { space: get('b_space'), dyn: get('b_dynamic'), col: get('b_collection'), dynActive: tab('b_dynamic'), colActive: tab('b_collection') };
+  })()`);
+  check('改个人主页空间头昵称 → 动态页/合集页同步', biliSync.space === '同步测试·林晚' && biliSync.dyn === '同步测试·林晚' && biliSync.col === '同步测试·林晚', JSON.stringify(biliSync));
+  check('同步不改各页标签栏高亮', biliSync.dynActive === '动态' && biliSync.colActive === '合集和系列', biliSync.dynActive + '/' + biliSync.colActive);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="name"]');
+    if (!i) return false;
+    i.value = '林晚';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(400);
+
+  /* ---------- 页面复制 / 重命名：标签栏右键 + 侧栏 ⋯ ---------- */
+  await evalJS("document.querySelector('[data-tab=\"p1\"]').click(); true");
+  await sleep(400);
+  const copyMenuOpen = await evalJS(`(function(){
+    var b = document.querySelector('[data-page-menu="p1"]');
+    if (!b) return false;
+    b.click();
+    return !!document.querySelector('.page-menu');
+  })()`);
+  check('侧栏 ⋯ 打开页面菜单', copyMenuOpen === true);
+  await evalJS("(function(){ var b = document.querySelector('.page-menu [data-menu-copy]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(700);
+  const copyInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var src = s.pages.filter(function(p){ return p.id === 'p1'; })[0];
+    var idx = s.pages.indexOf(src);
+    var dup = s.pages[idx + 1];
+    if (!dup) return null;
+    var same = 0;
+    dup.nodes.forEach(function(n){ if (src.nodes.some(function(m){ return m.id === n.id; })) same++; });
+    return { dupId: dup.id, dupName: dup.name, sameIds: same, active: s.activePage };
+  })() || { dupId: '', dupName: '', sameIds: -1, active: '' }`);
+  check('侧栏复制页面：紧跟源页、名称带副本', !!copyInfo && copyInfo.dupName.indexOf('副本') >= 0, JSON.stringify(copyInfo));
+  check('复制页面：节点 id 全部重生成', !!copyInfo && copyInfo.sameIds === 0, copyInfo ? 'same=' + copyInfo.sameIds : 'missing');
+  check('复制后自动切到副本', !!copyInfo && copyInfo.active === copyInfo.dupId, JSON.stringify(copyInfo));
+
+  await evalJS("(function(){ window.__oldPrompt = window.prompt; window.prompt = function(){ return '菜单改名'; }; return true; })()");
+  await evalJS(`(function(){ var b = document.querySelector('[data-page-menu="${copyInfo.dupId}"]'); if (!b) return false; b.click(); return true; })()`);
+  await sleep(250);
+  await evalJS("(function(){ var b = document.querySelector('.page-menu [data-menu-rename]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(400);
+  const menuRenamed = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === '${copyInfo.dupId}'; })[0];
+    var tab = document.querySelector('[data-tab="${copyInfo.dupId}"]');
+    return { name: p ? p.name : null, tab: tab ? String(tab.textContent).trim() : '' };
+  })()`);
+  check('侧栏菜单改名 → 标签栏同步', menuRenamed.name === '菜单改名' && menuRenamed.tab === '菜单改名', JSON.stringify(menuRenamed));
+  await evalJS("(function(){ window.prompt = window.__oldPrompt; return true; })()");
+
+  const detailSrc = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var dp = s.pages.filter(function(p){ return p.id.indexOf('d_') === 0; })[0];
+    if (!dp) return null;
+    var ref = '';
+    dp.nodes.forEach(function(n){ if (n.detailRef) ref = n.refId; });
+    var post = null;
+    s.pages.forEach(function(p){ p.nodes.forEach(function(n){ if (n.id === ref) post = n; }); });
+    return { id: dp.id, ref: ref, detailTo: post && post.regionActions && post.regionActions.detail ? post.regionActions.detail[0].page : '' };
+  })() || { id: '', ref: '', detailTo: '' }`);
+  await evalJS(`(function(){ var b = document.querySelector('[data-page-menu="${detailSrc.id}"]'); if (!b) return false; b.click(); return true; })()`);
+  await sleep(250);
+  await evalJS("(function(){ var b = document.querySelector('.page-menu [data-menu-copy]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(700);
+  const detailCopy = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var src = s.pages.filter(function(p){ return p.id === '${detailSrc.id}'; })[0];
+    var idx = s.pages.indexOf(src);
+    var dup = idx >= 0 ? s.pages[idx + 1] : null;
+    var hasRef = dup ? dup.nodes.some(function(n){ return !!n.detailRef; }) : true;
+    var post = null;
+    s.pages.forEach(function(p){ p.nodes.forEach(function(n){ if (n.id === '${detailSrc.ref}') post = n; }); });
+    return {
+      dupId: dup ? dup.id : '', hasRef: hasRef,
+      detailTo: post && post.regionActions && post.regionActions.detail ? post.regionActions.detail[0].page : '',
+      keeps: s.pages.some(function(p){ return p.id === '${detailSrc.id}'; })
+    };
+  })()`);
+  check('复制详情页转成独立普通页（无 detailRef）', detailCopy.dupId.indexOf('p_') === 0 && detailCopy.hasRef === false, JSON.stringify(detailCopy));
+  check('原详情页与源帖子关联不变', detailCopy.keeps && detailCopy.detailTo === detailSrc.id, JSON.stringify(detailCopy));
+
+  await evalJS(`(function(){
+    window.confirm = function(){ return true; };
+    ['${copyInfo.dupId}', '${detailCopy.dupId}'].forEach(function(id){
+      var b = document.querySelector('[data-page-menu="' + id + '"]');
+      if (b) b.click();
+      var d = document.querySelector('.page-menu [data-menu-del]');
+      if (d) d.click();
+    });
+    return true;
+  })()`);
+  await sleep(500);
+
+  /* ---------- OO 主控账号名同步 / 历史消息面板 ---------- */
+  const ooAccName = await evalJS(`(function(){
+    var s = JSON.parse(JSON.stringify(MD.Store.get()));
+    var main = s.pages.filter(function(p){ return p.id === 'o_main'; })[0];
+    var tb = main.nodes.filter(function(n){ return n.type === 'ooTitlebar'; })[0];
+    tb.props.user = 'CastleHolder';
+    MD.Store.syncOOAccountName(s, tb, 'user', 'CastleHolder');
+    var login = null, meNames = [];
+    s.pages.forEach(function(p){ (p.nodes || []).forEach(function(n){
+      if (n.type === 'ooLogin') login = n;
+      if (n.type === 'ooContacts') meNames.push(n.props.meName);
+    }); });
+    return { initialName: login ? login.props.initialName : '', me: meNames, all: meNames.every(function(x){ return x === 'CastleHolder'; }) };
+  })()`);
+  check('改标题栏当前用户 → 登录页与联系人栏同步', ooAccName.initialName === 'CastleHolder' && ooAccName.all, JSON.stringify(ooAccName));
+
+  const ooAccExport = await evalJS(`(function(){
+    var s = JSON.parse(JSON.stringify(MD.Store.get()));
+    var main = s.pages.filter(function(p){ return p.id === 'o_main'; })[0];
+    var tb = main.nodes.filter(function(n){ return n.type === 'ooTitlebar'; })[0];
+    tb.props.user = 'CastleHolder';
+    MD.Store.syncOOAccountName(s, tb, 'user', 'CastleHolder');
+    var html = MD.Exporter.buildGameHTML(s, 'o_main');
+    var m = /"initialName":"([^"]*)"/.exec(html);
+    return { initial: m ? m[1] : '' };
+  })()`);
+  check('导出里初始账号名取自定义后的名字', ooAccExport.initial === 'CastleHolder', JSON.stringify(ooAccExport));
+
+  const ooFixActs = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), pages: [
+      { id: 'o_main', section: 'oo', name: 'OO 主界面', nodes: [
+        { id: 'c1', type: 'ooChat', props: {}, regionActions: {} }
+      ] }
+    ] };
+    var n = MD.Store.ensureOOActions(fake);
+    var again = MD.Store.ensureOOActions(fake);
+    var c = fake.pages[0].nodes[0];
+    return { n: n, again: again, history: JSON.stringify((c.regionActions || {}).history || []) };
+  })()`);
+  check('旧工程聊天窗补齐历史消息动作且只补一次', ooFixActs.n >= 1 && ooFixActs.again === 0 && ooFixActs.history.indexOf('history') >= 0, JSON.stringify(ooFixActs));
+
+  await evalJS("document.querySelector('[data-section=\"oo\"]').click(); true");
+  await sleep(300);
+  await evalJS("document.querySelector('[data-tab=\"o_main\"]').click(); true");
+  await sleep(500);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1300);
+  const ooHist0 = await pvEval("var h=d.querySelector('.oo-history');return { exists: !!h, hidden: h ? h.hidden : null };");
+  check('试玩 OO 主界面存在历史消息面板', ooHist0.exists === true && ooHist0.hidden === true, JSON.stringify(ooHist0));
+  await pvClick('.oo-clock');
+  await sleep(500);
+  const ooHist1 = await pvEval("var h=d.querySelector('.oo-history');return { hidden: h ? h.hidden : null, days: d.querySelectorAll('.oo-day').length };");
+  check('点消息记录图标展开历史面板', ooHist1.hidden === false, JSON.stringify(ooHist1));
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  /* ---------- 画布拾取：把任意元素变成可点区域 ---------- */
+  await evalJS("document.querySelector('[data-tab=\"o_main\"]').click(); true");
+  await sleep(500);
+  const ooChatId = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'o_main'; })[0];
+    var n = p && p.nodes.filter(function(x){ return x.type === 'ooChat'; })[0];
+    return n ? n.id : '';
+  })()`);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.md-node[data-node-id="${ooChatId}"]');
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 46, pointerType: 'mouse',
+      clientX: r.left + 20, clientY: r.top + 20, screenX: r.left + 20, screenY: r.top + 20
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  check('组件面板里有「拾取元素」按钮', (await evalJS("!!document.querySelector('#inspector [data-region-pick]')")) === true);
+  await evalJS("(function(){ var b = document.querySelector('#inspector [data-region-pick]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(200);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelectorAll('.oo-bubble')[1];
+    if (!el) return false;
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 47, pointerType: 'mouse', clientX: 5, clientY: 5
+    }));
+    return true;
+  })()`);
+  await sleep(500);
+  const pickInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'o_main'; })[0];
+    var c = p.nodes.filter(function(n){ return n.type === 'ooChat'; })[0];
+    var regs = c.customRegions || [];
+    var root = document.getElementById('stage').__md.root;
+    return {
+      count: regs.length,
+      key: regs[0] ? regs[0].key : '',
+      path: regs[0] ? regs[0].path : null,
+      injected: !!root.querySelector('[data-region^="pick_"]'),
+      cards: document.querySelectorAll('#inspector [data-region-del]').length
+    };
+  })()`);
+  check('拾取后生成自定义区域并注入画布', pickInfo.count === 1 && pickInfo.key.indexOf('pick_') === 0 && pickInfo.injected === true, JSON.stringify(pickInfo));
+  check('自定义区域出现在交互面板里', pickInfo.cards >= 1, JSON.stringify(pickInfo));
+
+  const pickExport = await evalJS(`(function(){
+    var html = MD.Exporter.buildGameHTML(MD.Store.get(), 'o_main');
+    return html.indexOf('data-region="pick_') >= 0;
+  })()`);
+  check('自定义区域写进导出文件', pickExport === true);
+
+  const pickKey = pickInfo.key;
+  await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'o_main'; })[0];
+    var c = p.nodes.filter(function(n){ return n.type === 'ooChat'; })[0];
+    c.regionActions = c.regionActions || {};
+    c.regionActions[${JSON.stringify(pickKey)}] = [{ type: 'toast', text: '点了自定义区域' }];
+    MD.Store.saveNow();
+    return true;
+  })()`);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1300);
+  const pickHit = await evalJS(`(function(){
+    var d = document.getElementById('pvFrame').contentDocument;
+    var el = d.querySelector('[data-region^="pick_"]');
+    if (!el) return { clicked: false };
+    el.click();
+    var ts = d.querySelectorAll('#md-toast-host .md-toast');
+    return { clicked: true, toast: ts.length ? ts[ts.length - 1].textContent : '' };
+  })()`);
+  check('试玩里点拾取到的元素触发动作', pickHit.clicked && pickHit.toast === '点了自定义区域', JSON.stringify(pickHit));
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  const pickFallback = await evalJS(`(function(){
+    var node = {
+      id: 'n_fb', type: 'ooChat', x: 0, y: 0, w: 620,
+      props: { items: [{ kind: 'text', text: '独一无二的文字' }] },
+      regionActions: {},
+      customRegions: [{ key: 'pick_fb', label: '自定义 · 测试', path: [9, 9, 9], hint: { tag: 'DIV', cls: 'oo-bubble', text: '独一无二' } }]
+    };
+    var html = MD.renderNode(node);
+    return { injected: html.indexOf('data-region="pick_fb"') >= 0, path: JSON.stringify(node.customRegions[0].path), broken: !!node.customRegions[0]._broken };
+  })()`);
+  check('路径失效时按标签+文字兜底并回写', pickFallback.injected === true && pickFallback.broken === false, JSON.stringify(pickFallback));
+
+  const pickDel = await evalJS(`(function(){
+    var b = document.querySelector('#inspector [data-region-del]');
+    if (!b) return { clicked: false };
+    b.click();
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'o_main'; })[0];
+    var c = p.nodes.filter(function(n){ return n.type === 'ooChat'; })[0];
+    return {
+      clicked: true,
+      regs: (c.customRegions || []).length,
+      pickActs: Object.keys(c.regionActions || {}).filter(function(k){ return k.indexOf('pick_') === 0; }).length
+    };
+  })()`);
+  check('删除自定义区域会同时清掉动作', pickDel.clicked && pickDel.regs === 0 && pickDel.pickActs === 0, JSON.stringify(pickDel));
+
+  /* ---------- OO 消息富文本：颜色 / 字重 ---------- */
+  const ooRich = await evalJS(`(function(){
+    var s = JSON.parse(JSON.stringify(MD.Store.get()));
+    var p = s.pages.filter(function(x){ return x.id === 'o_main'; })[0];
+    var c = p.nodes.filter(function(n){ return n.type === 'ooChat'; })[0];
+    c.props.items[2].text = '<span style="color:#ff0000;font-weight:700">红色消息</span>';
+    c.props.items[2].textFormat = 'html';
+    var html = MD.renderPage(p);
+    var plain = MD.renderNode({ id: 'x', type: 'ooChat', x: 0, y: 0, w: 620, props: { items: [{ kind: 'text', text: '纯文本\n换行' }] }, regionActions: {} });
+    return {
+      rich: html.indexOf('oo-bubble is-rich') >= 0,
+      color: html.indexOf('color:#ff0000') >= 0,
+      weight: html.indexOf('font-weight:700') >= 0,
+      plainBr: plain.indexOf('<br>') >= 0
+    };
+  })()`);
+  check('OO 消息支持颜色与字重', ooRich.rich && ooRich.color && ooRich.weight, JSON.stringify(ooRich));
+  check('OO 消息纯文本仍按换行渲染', ooRich.plainBr === true, JSON.stringify(ooRich));
+
+  /* ---------- OO 未读角标：点开会话即消 ---------- */
+  await evalJS("document.querySelector('[data-section=\"oo\"]').click(); true");
+  await sleep(400);
+  await evalJS("document.querySelector('[data-tab=\"o_main\"]').click(); true");
+  await sleep(600);
+  await evalJS("document.getElementById('btnPreview').click(); true");
+  await sleep(1300);
+  const ooBadge0 = await pvEval(`var cs=d.querySelectorAll('.oo-conv');var out={};for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');var i2=cs[i].querySelector('.oo-conv-meta i');if(b)out[String(b.textContent).trim()]=i2?String(i2.textContent):null;}return out;`);
+  check('OO 联系人角标初始存在', ooBadge0['捕梦网筹备组'] === '12' && ooBadge0['牧星者'] === '51', JSON.stringify(ooBadge0));
+  const ooClickedGroup = await evalJS(`(function(){
+    var dt = document.getElementById('pvFrame').contentDocument;
+    var cs = dt.querySelectorAll('.oo-conv');
+    for (var i = 0; i < cs.length; i++) {
+      var b = cs[i].querySelector('.oo-conv-body b');
+      if (b && String(b.textContent).trim() === '捕梦网筹备组') { cs[i].click(); return true; }
+    }
+    return false;
+  })()`);
+  await sleep(1000);
+  const ooBadge1 = await pvEval(`var cs=d.querySelectorAll('.oo-conv');var out={};for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');var i2=cs[i].querySelector('.oo-conv-meta i');if(b)out[String(b.textContent).trim()]=i2?String(i2.textContent):null;}return { title: d.title, badges: out };`);
+  check('进入群聊后该会话角标消失', ooClickedGroup && ooBadge1.title.indexOf('群聊') === 0 && ooBadge1.badges['捕梦网筹备组'] === null, JSON.stringify(ooBadge1));
+  const ooClickedBack = await evalJS(`(function(){
+    var dt = document.getElementById('pvFrame').contentDocument;
+    var cs = dt.querySelectorAll('.oo-conv');
+    for (var i = 0; i < cs.length; i++) {
+      var b = cs[i].querySelector('.oo-conv-body b');
+      if (b && String(b.textContent).trim() === '牧星者') { cs[i].click(); return true; }
+    }
+    return false;
+  })()`);
+  await sleep(900);
+  const ooBadge2 = await pvEval(`var cs=d.querySelectorAll('.oo-conv');var out={};for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');var i2=cs[i].querySelector('.oo-conv-meta i');if(b)out[String(b.textContent).trim()]=i2?String(i2.textContent):null;}return { title: d.title, badges: out };`);
+  check('回主界面后已读角标不再出现', ooClickedBack && ooBadge2.title === 'OO 主界面' && ooBadge2.badges['捕梦网筹备组'] === null, JSON.stringify(ooBadge2));
+  check('点「牧星者」会话角标立即消失', ooBadge2.badges['牧星者'] === null, JSON.stringify(ooBadge2.badges));
+  await evalJS("document.getElementById('pvClose').click(); true");
+  await sleep(300);
+
+  /* ---------- OO 联系人栏：按账号同步 / 新增置顶 / ↑↓ 调序 ---------- */
+  await evalJS("document.querySelector('[data-section=\"oo\"]').click(); true");
+  await sleep(400);
+  await evalJS("document.querySelector('[data-tab=\"o_group\"]').click(); true");
+  await sleep(600);
+  const ooNodeId = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'o_group'; })[0];
+    var n = p && p.nodes.filter(function(x){ return x.type === 'ooContacts'; })[0];
+    return n ? n.id : '';
+  })()`);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.md-node[data-node-id="${ooNodeId}"]');
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 44, pointerType: 'mouse',
+      clientX: r.left + 40, clientY: r.top + 60, screenX: r.left + 40, screenY: r.top + 60
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  check('选中联系人栏后出现会话列表编辑', (await evalJS("!!document.querySelector('[data-list-add=\"items\"]')")) === true);
+
+  const typing = await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="meName"]');
+    if (!i) return null;
+    function type(v){
+      i.value = v;
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      var a = document.activeElement;
+      return { focused: a === i, keepPath: !!(a && a.getAttribute && a.getAttribute('data-path') === 'meName') };
+    }
+    i.focus();
+    var r1 = type('枯');
+    var r2 = type('枯鹃');
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'o_group'; })[0];
+    var c = p && p.nodes.filter(function(n){ return n.type === 'ooContacts'; })[0];
+    return { r1: r1, r2: r2, value: c ? c.props.meName : '' };
+  })()`);
+  check('属性面板连续输入不丢焦点（可整段输入）', !!typing && typing.r1.keepPath && typing.r2.keepPath && typing.value === '枯鹃', JSON.stringify(typing));
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="meName"]');
+    if (!i) return false;
+    i.value = '枯鹃野鹤。';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(300);
+
+  await evalJS("(function(){ var b = document.querySelector('[data-list-add=\"items\"]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(600);
+  const ooAdded = await evalJS(`(function(){
+    var s = MD.Store.get();
+    function first(id){ var p = s.pages.filter(function(x){ return x.id === id; })[0]; var n = p && p.nodes.filter(function(x){ return x.type === 'ooContacts'; })[0]; return n ? n.props.items[0] : null; }
+    var root = document.getElementById('stage').__md.root;
+    return { g: (first('o_group') || {}).name, m: (first('o_main') || {}).name, c: (first('o_group_class') || {}).name, canvas: root.querySelectorAll('.oo-conv').length };
+  })()`);
+  check('新增会话置顶并同步同账号各页', ooAdded.g === '新会话' && ooAdded.m === '新会话' && ooAdded.c === '新会话', JSON.stringify(ooAdded));
+  check('新增会话立刻出现在画布', ooAdded.canvas >= 7, 'conv=' + ooAdded.canvas);
+
+  await evalJS("(function(){ var b = document.querySelector('[data-list-down=\"items.0\"]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(600);
+  const ooMoved = await evalJS(`(function(){
+    var s = MD.Store.get();
+    function names(id){ var p = s.pages.filter(function(x){ return x.id === id; })[0]; var n = p && p.nodes.filter(function(x){ return x.type === 'ooContacts'; })[0]; return n ? n.props.items.map(function(i){ return i.name; }) : []; }
+    return { g: names('o_group'), m: names('o_main') };
+  })()`);
+  check('↑↓ 调整会话顺序并同步同账号', ooMoved.g[0] === '牧星者' && ooMoved.m[0] === '牧星者', JSON.stringify(ooMoved.g.slice(0, 3)));
+
+  const ooAcc = await evalJS(`(function(){
+    var s = JSON.parse(JSON.stringify(MD.Store.get()));
+    var main = s.pages.filter(function(p){ return p.id === 'o_main'; })[0];
+    var mc = main.nodes.filter(function(n){ return n.type === 'ooContacts'; })[0];
+    var other = JSON.parse(JSON.stringify(main));
+    other.id = 'o_acc2'; other.name = 'OO 账号2';
+    var oc = other.nodes.filter(function(n){ return n.type === 'ooContacts'; })[0];
+    oc.props.account = 'acc2';
+    oc.props.items = [{ name: '另一账号会话', preview: '不动', time: '昨天', badge: '9' }];
+    s.pages.push(other);
+    mc.props.items[0].preview = '账号同步测试';
+    MD.Store.syncOOContactsFrom(s, mc);
+    var g = s.pages.filter(function(p){ return p.id === 'o_group'; })[0];
+    var gc = g.nodes.filter(function(n){ return n.type === 'ooContacts'; })[0];
+    return { group: gc.props.items[0].preview, otherNames: oc.props.items.map(function(i){ return i.name; }), otherBadge: oc.props.items[0].badge };
+  })()`);
+  check('同账号联系人改动同步到同账号其他页', ooAcc.group === '账号同步测试', JSON.stringify(ooAcc));
+  check('不同账号的联系人栏不受影响', ooAcc.otherNames.length === 1 && ooAcc.otherNames[0] === '另一账号会话' && ooAcc.otherBadge === '9', JSON.stringify(ooAcc));
+
+  await evalJS("(function(){ var b = document.querySelector('[data-list-del=\"items.1\"]'); if (!b) return false; b.click(); return true; })()");
+  await sleep(500);
 
   const offExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'o_school')");
   check('导出含官网页、轮播与时间线', offExport.indexOf('musicHeader') >= 0 && offExport.indexOf('m_contest_2026') >= 0 && offExport.indexOf('mc-hero') >= 0 && offExport.indexOf('mc-timeline') >= 0);

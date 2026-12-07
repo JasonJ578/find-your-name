@@ -507,8 +507,23 @@
       function bHeader() {
         return makeNode('biliHeader', 0, 0, 1000, { avatar: AV.lin }, [], { regionActions: headerActions });
       }
+      /* 空间头：同一账号（props.space）的空间头/标签栏会在 MD.syncBiliChrome 里互相同步 */
+      function bBanner() {
+        return makeNode('biliSpaceBanner', 0, 80, 1000, {
+          space: 'linwan',
+          cover: b('空间横幅 · 黄昏的图书馆', '#f6b26b', '#8e7cc3'),
+          avatar: AV.lin,
+          name: '林晚',
+          sign: '她说，梦是还没写完的那首歌。\n白天写词，夜里录音；欢迎来到《捕梦网》的世界。',
+        }, [], {
+          regionActions: {
+            follow: [{ type: 'toast', text: '已关注（示例）' }],
+            message: [{ type: 'toast', text: '发消息（示例）' }],
+          },
+        });
+      }
       function bTabs(active) {
-        return makeNode('biliSpaceTabs', 0, 80, 1000, { active: active }, [], { regionActions: tabActions });
+        return makeNode('biliSpaceTabs', 0, 80, 1000, { space: 'linwan', active: active }, [], { regionActions: tabActions });
       }
 
       const videos = [
@@ -536,19 +551,7 @@
         nodes: [],
       };
       space.nodes.push(bHeader());
-      space.nodes.push(
-        makeNode('biliSpaceBanner', 0, 80, 1000, {
-          cover: b('空间横幅 · 黄昏的图书馆', '#f6b26b', '#8e7cc3'),
-          avatar: AV.lin,
-          name: '林晚',
-          sign: '她说，梦是还没写完的那首歌。\n白天写词，夜里录音；欢迎来到《捕梦网》的世界。',
-        }, [], {
-          regionActions: {
-            follow: [{ type: 'toast', text: '已关注（示例）' }],
-            message: [{ type: 'toast', text: '发消息（示例）' }],
-          },
-        })
-      );
+      space.nodes.push(bBanner());
       space.nodes.push(bTabs('主页'));
       space.nodes.push(
         makeNode('biliPinnedVideo', 140, 330, 600, {
@@ -606,6 +609,7 @@
         nodes: [],
       };
       dynamic.nodes.push(bHeader());
+      dynamic.nodes.push(bBanner());
       dynamic.nodes.push(bTabs('动态'));
       dynamic.nodes.push(
         makeNode('biliFeedFilter', 20, 150, 110, { active: '全部' }, [], {
@@ -796,6 +800,8 @@
         nodes: [],
       };
       collection.nodes.push(bHeader());
+      collection.nodes.push(bBanner());
+      collection.nodes.push(bTabs('合集和系列'));
       collection.nodes.push(
         makeNode('biliVideoGrid', 140, 80, 600, {
           title: '合集 · 捕梦网·幕后', sub: '共 8 个视频',
@@ -1566,6 +1572,118 @@
     return changed;
   }
 
+  /* 噼哩「空间头 / 空间标签栏」同账号同步（幂等）。
+     - 每个节点带 props.space（账号标识，默认 linwan）；
+     - syncBiliChrome(s, source)：把 source 的 props 复制给同账号、同类型的其他节点；
+       标签栏的 active（当前高亮）按页保留，不参与复制；
+     - 不传 source 时只把缺 space 的节点补成默认账号。 */
+  function biliSpaceKey(n) {
+    return (n && n.props && n.props.space) || 'linwan';
+  }
+
+  function syncBiliChrome(s, source) {
+    const pages = (s && s.pages) || [];
+    let changed = 0;
+    if (source && source.props) {
+      const key = biliSpaceKey(source);
+      pages.forEach(function (p) {
+        if (p.section !== 'bili') return;
+        (p.nodes || []).forEach(function (n) {
+          if (n === source || n.type !== source.type) return;
+          if (biliSpaceKey(n) !== key) return;
+          const props = JSON.parse(JSON.stringify(source.props));
+          if (source.type === 'biliSpaceTabs') {
+            props.active = (n.props && n.props.active) || props.active;
+          }
+          if (JSON.stringify(n.props) !== JSON.stringify(props)) {
+            n.props = props;
+            changed++;
+          }
+        });
+      });
+      return changed;
+    }
+    pages.forEach(function (p) {
+      if (p.section !== 'bili') return;
+      (p.nodes || []).forEach(function (n) {
+        if (n.type !== 'biliSpaceBanner' && n.type !== 'biliSpaceTabs') return;
+        n.props = n.props || {};
+        if (n.props.space == null) {
+          n.props.space = 'linwan';
+          changed++;
+        }
+      });
+    });
+    return changed;
+  }
+
+  /* 旧工程补「动态页空间头 / 合集页空间头 + 标签栏」：按个人主页那份深拷贝，幂等。
+     只补缺的节点，不动用户已有配置；新节点排在顶栏之后，宽度跟随页面。 */
+  function ensureBiliSpaceChrome(s) {
+    const pages = (s && s.pages) || [];
+    const bili = pages.filter(function (p) { return p.section === 'bili'; });
+    if (!bili.length) return 0;
+    const width = Number(s.width) || 1000;
+    const spacePage =
+      pages.find(function (p) { return p.id === 'b_space'; }) || bili[0];
+    const refBanner = (spacePage.nodes || []).find(function (n) { return n.type === 'biliSpaceBanner'; });
+    const refTabs = (spacePage.nodes || []).find(function (n) { return n.type === 'biliSpaceTabs'; });
+    let changed = 0;
+
+    bili.forEach(function (p) {
+      const nodes = p.nodes || (p.nodes = []);
+      const isSpace = p.id === 'b_space';
+      const hasDyn = nodes.some(function (n) { return n.type === 'biliDynamicCard'; });
+      const hasGrid = nodes.some(function (n) { return n.type === 'biliVideoGrid'; });
+      const isVideoDetail = nodes.some(function (n) {
+        return n.type === 'biliVideoInfo' || n.type === 'biliPlayer' || n.type === 'biliVideoActions';
+      });
+      /* 只给「动态页」和「合集页」补空间外壳；视频详情页、空白页不动 */
+      const wantChrome = !isSpace && (hasDyn || (hasGrid && !isVideoDetail));
+      let banner = nodes.find(function (n) { return n.type === 'biliSpaceBanner'; });
+      let tabs = nodes.find(function (n) { return n.type === 'biliSpaceTabs'; });
+      if (!wantChrome && !isSpace) return;
+
+      function insertAfterHeader(node) {
+        const hIdx = nodes.findIndex(function (n) { return n.type === 'biliHeader'; });
+        if (hIdx >= 0) nodes.splice(hIdx + 1, 0, node);
+        else nodes.unshift(node);
+      }
+
+      if (!banner && wantChrome) {
+        const props = refBanner
+          ? JSON.parse(JSON.stringify(refBanner.props || {}))
+          : { space: 'linwan' };
+        const acts = refBanner && refBanner.regionActions
+          ? JSON.parse(JSON.stringify(refBanner.regionActions))
+          : {
+            follow: [{ type: 'toast', text: '已关注（示例）' }],
+            message: [{ type: 'toast', text: '发消息（示例）' }],
+          };
+        banner = makeNode('biliSpaceBanner', 0, 80, width, props, [], { regionActions: acts });
+        insertAfterHeader(banner);
+        changed++;
+      }
+
+      if (!tabs && wantChrome) {
+        const props = refTabs
+          ? JSON.parse(JSON.stringify(refTabs.props || {}))
+          : { space: 'linwan' };
+        props.active = hasDyn ? '动态' : '合集和系列';
+        const acts = refTabs && refTabs.regionActions
+          ? JSON.parse(JSON.stringify(refTabs.regionActions))
+          : {};
+        tabs = makeNode('biliSpaceTabs', 0, 80, width, props, [], { regionActions: acts });
+        const bIdx = nodes.indexOf(banner);
+        if (bIdx >= 0) nodes.splice(bIdx + 1, 0, tabs);
+        else insertAfterHeader(tabs);
+        changed++;
+      }
+    });
+    changed += syncBiliChrome(s);
+    return changed;
+  }
+
   const FULL_WIDTH_TYPES = ['header', 'biliHeader', 'forumHeader', 'ooTitlebar'];
 
   /* 修复历史数据里被按 600 宽放进去的通栏组件（顶栏/标题栏），改成整页宽。 */
@@ -1697,73 +1815,194 @@
     return changed;
   }
 
-  /* OO 联系人栏：把主界面那份会话列表同步到所有群聊页，并按「最近回复」倒序排列（幂等）。
-     这样单聊页和群聊页的联系人栏永远一致，改任意一页都会同步过去。 */
-  function ooTimeRank(t) {
-    const s = String(t || '').trim();
-    if (!s) return 0;
-    const now = new Date();
-    let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
-    if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
-    if (s === '今天') return now.getTime();
-    if (s === '昨天') return now.getTime() - 86400000;
-    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})$/);
-    if (m) return new Date(now.getFullYear(), +m[1] - 1, +m[2]).getTime();
-    return 0;
+  /* OO 联系人栏：按「账号标识（props.account）」分组同步。
+     - 同一账号的 OO 页联系人栏保持一致；不同账号互不影响；
+     - 以被编辑的那份 / 主界面那份为真源，按现有顺序复制（不再按时间重排，顺序交给 ↑↓）；
+     - 「我的昵称/签名/头像」一起同步；
+     - 重建 conv.N 时保留手工配置：先按会话名复用同页旧动作。 */
+  const OO_GROUP_TARGETS = {
+    '捕梦网筹备组': 'o_group',
+    '高三（3）班 · 毕业前夜': 'o_group_class',
+    '南城大学 · 动画社': 'o_group_club',
+  };
+
+  function ooAccountOf(n) {
+    return (n && n.props && n.props.account) || 'chujuan';
   }
 
-  function syncOOContacts(s) {
-    const pages = s.pages || [];
-    const main = pages.find(function (p) { return p.id === 'o_main'; });
-    const mainC = main && (main.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
-    if (!mainC || !mainC.props || !Array.isArray(mainC.props.items)) return 0;
-    const sorted = mainC.props.items.slice().sort(function (a, b) {
-      return ooTimeRank((b && b.time) || '') - ooTimeRank((a && a.time) || '');
-    });
-    let changed = 0;
-    if (JSON.stringify(sorted) !== JSON.stringify(mainC.props.items)) {
-      mainC.props.items = sorted;
-      changed++;
+  function ooDefaultConvAction(name, isMain) {
+    const page = OO_GROUP_TARGETS[name];
+    if (page) return [{ type: 'goto', page: page }];
+    if (name === '牧星者') {
+      return isMain
+        ? [{ type: 'toast', text: '示例：牧星者' }]
+        : [{ type: 'goto', page: 'o_main' }];
     }
-    const groups = {
-      '捕梦网筹备组': 'o_group',
-      '高三（3）班 · 毕业前夜': 'o_group_class',
-      '南城大学 · 动画社': 'o_group_club',
-    };
-    /* 主界面自己的 conv 动作也要跟着排序重建，否则点会话会跳错 */
-    mainC.regionActions = mainC.regionActions || {};
-    Object.keys(mainC.regionActions).forEach(function (k) {
-      if (k.indexOf('conv.') === 0) delete mainC.regionActions[k];
+    return [{ type: 'toast', text: '示例：切换会话' }];
+  }
+
+  function ooContactsNodes(s) {
+    const out = [];
+    (s.pages || []).forEach(function (p) {
+      if (p.section !== 'oo') return;
+      (p.nodes || []).forEach(function (n) {
+        if (n.type === 'ooContacts') out.push({ page: p, node: n });
+      });
     });
-    sorted.forEach(function (it, i) {
-      const name = (it && it.name) || '';
-      mainC.regionActions['conv.' + i] = groups[name]
-        ? [{ type: 'goto', page: groups[name] }]
-        : name === '牧星者'
-          ? [{ type: 'toast', text: '示例：牧星者' }]
-          : [{ type: 'toast', text: '示例：切换会话' }];
-    });
-    pages.forEach(function (p) {
-      if (p.section !== 'oo' || p.id === 'o_main') return;
-      const c = (p.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
-      if (!c) return;
-      const want = JSON.parse(JSON.stringify(sorted));
-      if (JSON.stringify((c.props || {}).items) !== JSON.stringify(want)) {
-        c.props = c.props || {};
-        c.props.items = want;
+    return out;
+  }
+
+  /* 旧工程联系人栏没有账号标识时补默认账号（幂等）。 */
+  function normalizeOOAccounts(s) {
+    let changed = 0;
+    ooContactsNodes(s).forEach(function (t) {
+      t.node.props = t.node.props || {};
+      if (!t.node.props.account) {
+        t.node.props.account = 'chujuan';
         changed++;
       }
-      c.regionActions = c.regionActions || {};
-      Object.keys(c.regionActions).forEach(function (k) {
-        if (k.indexOf('conv.') === 0) delete c.regionActions[k];
+    });
+    return changed;
+  }
+
+  function distributeOOContacts(s, source) {
+    if (!source || !source.props) return 0;
+    const key = ooAccountOf(source);
+    const items = JSON.parse(JSON.stringify(source.props.items || []));
+    const targets = ooContactsNodes(s).filter(function (t) {
+      return ooAccountOf(t.node) === key;
+    });
+    let changed = 0;
+    targets.forEach(function (t) {
+      const isMain = t.page.id === 'o_main';
+      const own = {};
+      ((t.node.props || {}).items || []).forEach(function (it, i) {
+        const act = ((t.node.regionActions || {})['conv.' + i]) || null;
+        if (act && act.length && it && it.name && !own[it.name]) own[it.name] = act;
       });
-      want.forEach(function (it, i) {
+      const before = JSON.stringify({
+        items: (t.node.props || {}).items,
+        me: [(t.node.props || {}).meName, (t.node.props || {}).meSign, (t.node.props || {}).meAvatar],
+        acts: t.node.regionActions,
+      });
+      t.node.props = t.node.props || {};
+      if (t.node !== source) {
+        t.node.props.items = JSON.parse(JSON.stringify(items));
+        t.node.props.meName = source.props.meName;
+        t.node.props.meSign = source.props.meSign;
+        t.node.props.meAvatar = source.props.meAvatar;
+      }
+      t.node.regionActions = t.node.regionActions || {};
+      Object.keys(t.node.regionActions).forEach(function (k) {
+        if (k.indexOf('conv.') === 0) delete t.node.regionActions[k];
+      });
+      (t.node.props.items || []).forEach(function (it, i) {
         const name = (it && it.name) || '';
-        c.regionActions['conv.' + i] = groups[name]
-          ? [{ type: 'goto', page: groups[name] }]
-          : name === '牧星者'
-            ? [{ type: 'goto', page: 'o_main' }]
-            : [{ type: 'toast', text: '示例：切换会话' }];
+        const keep = own[name];
+        t.node.regionActions['conv.' + i] = keep
+          ? JSON.parse(JSON.stringify(keep))
+          : ooDefaultConvAction(name, isMain);
+      });
+      const after = JSON.stringify({
+        items: t.node.props.items,
+        me: [t.node.props.meName, t.node.props.meSign, t.node.props.meAvatar],
+        acts: t.node.regionActions,
+      });
+      if (after !== before) changed++;
+    });
+    return changed;
+  }
+
+  /* 入口：以主界面为源（load / 默认工程 / 导出用）。 */
+  function syncOOContacts(s) {
+    const normalized = normalizeOOAccounts(s);
+    const main = (s.pages || []).find(function (p) { return p.id === 'o_main'; });
+    const mainC = main && (main.nodes || []).find(function (n) { return n.type === 'ooContacts'; });
+    if (!mainC) return normalized;
+    return normalized + distributeOOContacts(s, mainC);
+  }
+
+  /* 入口：以正在编辑的联系人栏为源（编辑器用；只动同账号的页）。 */
+  function syncOOContactsFrom(s, node) {
+    const normalized = normalizeOOAccounts(s);
+    return normalized + distributeOOContacts(s, node);
+  }
+
+  /* 主控账号名统一：标题栏「当前用户」= 登录页「初始账号显示名」= 联系人栏「我的昵称」。
+     改任意一处，其余两处跟着变（只对默认账号 chujuan 生效，其他账号不动）。 */
+  function syncOOAccountName(s, node, path, value) {
+    if (!node) return 0;
+    if (path !== 'user' && path !== 'meName' && path !== 'initialName') return 0;
+    if (node.type === 'ooContacts' && ooAccountOf(node) !== 'chujuan') return 0;
+    const name = String(value == null ? '' : value);
+    if (!name) return 0;
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (n === node) return;
+        if (n.type === 'ooTitlebar') {
+          n.props = n.props || {};
+          if (n.props.user !== name) {
+            n.props.user = name;
+            changed++;
+          }
+          return;
+        }
+        if (n.type === 'ooLogin') {
+          n.props = n.props || {};
+          if (n.props.initialName !== name) {
+            n.props.initialName = name;
+            changed++;
+          }
+          return;
+        }
+        if (n.type === 'ooContacts' && ooAccountOf(n) === 'chujuan') {
+          n.props = n.props || {};
+          if (n.props.meName !== name) {
+            n.props.meName = name;
+            changed++;
+          }
+        }
+      });
+    });
+    return changed;
+  }
+
+  /* 旧工程补齐 OO 聊天窗的标准动作（只补缺的键，不动已有配置；每个工程只跑一次）。
+     典型场景：早期工程里的聊天窗没有 history 动作，点 🕘 没反应。 */
+  function ensureOOActions(s) {
+    if (s.ooActionSeed >= 1) return 0;
+    s.ooActionSeed = 1;
+    const chat = {
+      call: [{ type: 'toast', text: '示例：语音通话' }],
+      video: [{ type: 'toast', text: '示例：视频通话' }],
+      history: [{ type: 'toggle', panel: 'history' }],
+      historyClose: [{ type: 'toggle', panel: 'history' }],
+      more: [{ type: 'toast', text: '示例：更多' }],
+      send: [{ type: 'toast', text: '示例：消息已发送' }],
+      close: [{ type: 'toast', text: '示例：关闭会话' }],
+    };
+    const group = {
+      announce: [{ type: 'toggle', panel: 'announce' }],
+      members: [{ type: 'oomembers' }],
+      history: [{ type: 'toggle', panel: 'history' }],
+      historyClose: [{ type: 'toggle', panel: 'history' }],
+      more: [{ type: 'toast', text: '示例：群设置' }],
+      send: [{ type: 'toast', text: '示例：消息已发送' }],
+      close: [{ type: 'toast', text: '示例：关闭群聊' }],
+    };
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      if (p.section !== 'oo') return;
+      (p.nodes || []).forEach(function (n) {
+        const defaults = n.type === 'ooChat' ? chat : n.type === 'ooGroupChat' ? group : null;
+        if (!defaults) return;
+        n.regionActions = n.regionActions || {};
+        Object.keys(defaults).forEach(function (k) {
+          if (n.regionActions[k] && n.regionActions[k].length) return;
+          n.regionActions[k] = JSON.parse(JSON.stringify(defaults[k]));
+          changed++;
+        });
       });
     });
     return changed;
@@ -1915,6 +2154,9 @@
           }
         }
         if (n.type === 'ooContacts' && Array.isArray((n.props || {}).items)) {
+          n.props.account = n.props.account || 'chujuan';
+          /* 只补默认账号的示例群会话，别的账号的联系人栏不动 */
+          if (n.props.account !== 'chujuan') return;
           const names = n.props.items.map(function (it) { return (it && it.name) || ''; });
           let list = n.props.items;
           if (junk.some(function (j) { return names.indexOf(j) >= 0; })) {
@@ -2065,13 +2307,15 @@
           const ooGroupSeeded = seedOOGroupPages(state);
           const officialSeeded = seedOfficialPages(state);
           const upgraded = upgradeBiliFeatures(state);
+          const biliChrome = ensureBiliSpaceChrome(state);
           const repaired = repairFullWidthBlocks(state);
           const topicLinked = upgradeForumTopicLinks(state);
           const weiboUpgraded = upgradeWeiboFeatures(state);
           const weiboLoginEnsured = ensureWeiboLoginPage(state);
           const ooContactsSynced = syncOOContacts(state);
+          const ooActions = ensureOOActions(state);
           const backLinked = upgradeDetailBackLinks(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured || ooContactsSynced || backLinked) {
+          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || biliChrome || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured || ooContactsSynced || ooActions || backLinked) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -2145,10 +2389,15 @@
     seedOOGroupPages: seedOOGroupPages,
     seedOfficialPages: seedOfficialPages,
     upgradeBiliFeatures: upgradeBiliFeatures,
+    ensureBiliSpaceChrome: ensureBiliSpaceChrome,
+    syncBiliChrome: syncBiliChrome,
     upgradeForumTopicLinks: upgradeForumTopicLinks,
     upgradeWeiboFeatures: upgradeWeiboFeatures,
     ensureWeiboLoginPage: ensureWeiboLoginPage,
     syncOOContacts: syncOOContacts,
+    syncOOContactsFrom: syncOOContactsFrom,
+    syncOOAccountName: syncOOAccountName,
+    ensureOOActions: ensureOOActions,
     upgradeDetailBackLinks: upgradeDetailBackLinks,
     repairFullWidthBlocks: repairFullWidthBlocks,
     saveSoon: saveSoon,

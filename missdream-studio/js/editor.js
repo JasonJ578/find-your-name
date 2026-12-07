@@ -45,10 +45,15 @@
   const selectedContentNode = () => findSourceNode(findNode(selectedId));
   const nodeEl = (id) => (root ? root.querySelector('.md-node[data-node-id="' + id + '"]') : null);
 
+  /* 交互区域 = 组件声明的区域 + 作者在画布上拾取的自定义区域 */
   function getRegions(node) {
     const def = node ? MD.COMPONENTS[node.type] : null;
-    if (!def || !def.regions) return [];
-    return typeof def.regions === 'function' ? def.regions(node) : def.regions;
+    if (!def) return [];
+    const declared = typeof def.regions === 'function' ? def.regions(node) : (def.regions || []);
+    const custom = (node.customRegions || []).map(function (r) {
+      return { key: r.key, label: r.label || '自定义区域', custom: true, broken: !!r._broken };
+    });
+    return declared.concat(custom);
   }
 
   function regionEl(nodeId, regionKey) {
@@ -139,6 +144,11 @@
 
   function bindCanvas() {
     shadow.addEventListener('pointerdown', onCanvasDown, true);
+    shadow.addEventListener('pointermove', function (e) {
+      if (!pickState) return;
+      const el = e.target;
+      setPickHover(el && el !== root && el.classList && el.closest && el.closest('.md-node') ? el : null);
+    }, true);
     shadow.addEventListener('dblclick', onCanvasDblClick, true);
     shadow.addEventListener('dragover', function (e) {
       e.preventDefault();
@@ -167,7 +177,6 @@
     root.style.background = p.background || '#f2f3f5';
     if (MD.reconcileSupertopicPages(s)) MD.Store.saveSoon();
     MD.syncPostRefs(s);
-    if (MD.Store.syncOOContacts && MD.Store.syncOOContacts(s)) MD.Store.saveSoon();
     root.innerHTML = MD.renderPage(p);
     decoratePosts();
     applyPostPanels();
@@ -563,8 +572,110 @@
 
   /* ============ 画布事件 ============ */
 
+  /* ============ 画布拾取：把任意元素变成可点区域 ============ */
+  let pickState = null;
+  let pickHoverEl = null;
+
+  function setPickHover(el) {
+    if (pickHoverEl === el) return;
+    if (pickHoverEl) pickHoverEl.classList.remove('md-pick-hover');
+    pickHoverEl = el;
+    if (pickHoverEl) pickHoverEl.classList.add('md-pick-hover');
+  }
+
+  function stopPick() {
+    pickState = null;
+    if (host) host.classList.remove('picking');
+    setPickHover(null);
+  }
+
+  function startPick(nodeId, key) {
+    if (!nodeId) return;
+    pickState = { nodeId: nodeId, key: key || '' };
+    if (host) host.classList.add('picking');
+    toast(key ? '点新的目标元素重新绑定；Esc 取消' : '点画布上任意元素，把它变成可点区域；Esc 取消');
+  }
+
+  function finishPick(el) {
+    if (!pickState) return;
+    const nodeEl = el && el.closest ? el.closest('.md-node') : null;
+    if (!nodeEl) {
+      toast('请点画布里的组件元素');
+      return;
+    }
+    if (el.closest && el.closest('.md-post-tools')) {
+      toast('这是编辑器工具按钮，不能拾取');
+      return;
+    }
+    const node = findNode(nodeEl.getAttribute('data-node-id'));
+    if (!node) return;
+    const editNode = findSourceNode(node) || node;
+    const existKey = el.getAttribute('data-region');
+    if (!pickState.key && existKey) {
+      stopPick();
+      selectNode(node.id);
+      selectedRegion = existKey;
+      renderInspector();
+      toast('这个元素本来就有交互区域，已为你打开它');
+      return;
+    }
+    const path = MD.pathWithin(nodeEl, el);
+    if (!path || !path.length) {
+      toast('这个位置不能拾取，换一个元素试试');
+      return;
+    }
+    const text = MD.pickTextOf(el);
+    const hint = {
+      tag: el.tagName,
+      cls: el.className && el.className.split ? String(el.className).split(' ')[0] : '',
+      text: text.slice(0, 24),
+    };
+    const label = text ? '自定义 · ' + text.slice(0, 12) : '自定义 · <' + String(el.tagName).toLowerCase() + '>';
+    const key = pickState.key;
+    pushUndo(JSON.stringify(state()));
+    editNode.customRegions = editNode.customRegions || [];
+    let targetKey = key;
+    if (targetKey) {
+      const r = editNode.customRegions.filter(function (x) { return x.key === targetKey; })[0];
+      if (r) {
+        r.path = path;
+        r.hint = hint;
+        r._broken = false;
+      }
+    } else {
+      targetKey = 'pick_' + Math.random().toString(36).slice(2, 7);
+      editNode.customRegions.push({ key: targetKey, label: label, path: path, hint: hint });
+    }
+    MD.Store.saveNow();
+    stopPick();
+    selectNode(node.id);
+    selectedRegion = targetKey;
+    renderCanvas();
+    renderInspector();
+    toast('已绑定可点区域，右侧可以配动作了');
+  }
+
+  function deleteCustomRegion(key) {
+    const node = selectedContentNode();
+    if (!node) return;
+    pushUndo(JSON.stringify(state()));
+    node.customRegions = (node.customRegions || []).filter(function (r) { return r.key !== key; });
+    if (node.regionActions) delete node.regionActions[key];
+    if (selectedRegion === key) selectedRegion = null;
+    MD.Store.saveNow();
+    renderCanvas();
+    renderInspector();
+    toast('已删除自定义区域');
+  }
+
   function onCanvasDown(e) {
     if (e.button !== 0) return;
+    if (pickState) {
+      e.preventDefault();
+      e.stopPropagation();
+      finishPick(e.target);
+      return;
+    }
     const t = e.target;
     if (!t) return;
     if (t.closest && t.closest('.md-post-tools')) return;
@@ -1480,6 +1591,117 @@
     updateStatus();
   }
 
+  let pageMenuEl = null;
+
+  function closePageMenu() {
+    if (pageMenuEl && pageMenuEl.parentNode) pageMenuEl.parentNode.removeChild(pageMenuEl);
+    pageMenuEl = null;
+  }
+
+  /* 页面右键/⋯ 菜单：标签栏与右侧页面列表共用 */
+  function openPageMenu(x, y, id) {
+    closePageMenu();
+    const s = state();
+    const p = s.pages.find(function (x2) { return x2.id === id; });
+    if (!p) return;
+    const box = document.createElement('div');
+    box.className = 'page-menu';
+    box.innerHTML =
+      '<button data-menu-rename>重命名</button>' +
+      '<button data-menu-copy>复制页面</button>' +
+      '<button class="danger" data-menu-del>删除页面</button>';
+    document.body.appendChild(box);
+    const r = box.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+    box.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    pageMenuEl = box;
+    box.addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (!b) return;
+      e.stopPropagation();
+      closePageMenu();
+      if (b.hasAttribute('data-menu-rename')) return renamePageById(id);
+      if (b.hasAttribute('data-menu-copy')) return duplicatePage(id);
+      if (b.hasAttribute('data-menu-del')) return deletePage(id);
+    });
+    setTimeout(function () {
+      document.addEventListener('click', closePageMenu, { once: true });
+    }, 0);
+  }
+
+  function renamePageById(id) {
+    const s = state();
+    const p = s.pages.find(function (x) { return x.id === id; });
+    if (!p) return;
+    const name = prompt('页面名称', p.name);
+    if (name && name.trim()) {
+      pushUndo(JSON.stringify(s));
+      p.name = name.trim();
+      MD.Store.saveSoon();
+      renderTabs();
+      renderInspector();
+      toast('页面已重命名');
+    }
+  }
+
+  function uniquePageName(base) {
+    const s = state();
+    let name = base;
+    let i = 2;
+    while (s.pages.some(function (p) { return p.name === name; })) {
+      name = base + ' (' + i + ')';
+      i++;
+    }
+    return name;
+  }
+
+  function newNodeId() {
+    return 'n_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  /* 复制页面：节点 id 全部重生成；详情页复制后转成独立普通页（去掉 refId / detailRef /
+     返回原帖），避免一张帖子出现两个详情页，破坏 ensureDetailPage 与删帖联动。 */
+  function duplicatePage(id) {
+    const s = state();
+    const src = s.pages.find(function (p) { return p.id === id; });
+    if (!src) return;
+    pushUndo(JSON.stringify(s));
+    const page = JSON.parse(JSON.stringify(src));
+    const isDetail =
+      String(src.id).indexOf('d_') === 0 ||
+      (src.nodes || []).some(function (n) { return n.detailRef; });
+    page.id = 'p_' + Math.random().toString(36).slice(2, 8);
+    const baseName = isDetail ? String(src.name).replace(/^详情\s*·\s*/, '') : String(src.name);
+    page.name = uniquePageName(baseName + ' 副本');
+    const url = String(src.url || '');
+    const dot = url.lastIndexOf('.');
+    page.url = dot > 0 ? url.slice(0, dot) + '-copy' + url.slice(dot) : url + '-copy';
+    (page.nodes || []).forEach(function (n) {
+      n.id = newNodeId();
+      if (!isDetail) return;
+      delete n.refId;
+      delete n.detailRef;
+      if (n.regionActions) {
+        delete n.regionActions.back;
+        delete n.regionActions.detail;
+      }
+    });
+    const at = s.pages.indexOf(src);
+    s.pages.splice(at + 1, 0, page);
+    s.activePage = page.id;
+    s.activeSection = page.section;
+    selectedId = null;
+    selectedRegion = null;
+    MD.Store.saveNow();
+    buildPalette();
+    renderSectionBar();
+    renderTabs();
+    renderInspector();
+    renderCanvas();
+    updateStatus();
+    toast('已复制页面「' + page.name + '」');
+  }
+
   function setPageWidth(value) {
     const s = state();
     const old = s.width;
@@ -1591,7 +1813,7 @@
                     return (
                       '<div class="page-row' + (x.id === s.activePage ? ' on' : '') + '">' +
                       '<button class="page-open" data-page-switch="' + x.id + '">' + MD.esc(x.name) + '</button>' +
-                      '<button class="mini" data-page-del="' + x.id + '" ' + (s.pages.length <= 1 ? 'disabled' : '') + '>删除</button>' +
+                      '<button class="mini" data-page-menu="' + x.id + '" title="重命名 / 复制 / 删除">⋯</button>' +
                       '</div>'
                     );
                   })
@@ -1672,11 +1894,9 @@
     if (!def) return '<div class="insp-section">未知组件</div>';
     const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props, '')).join('');
     const regions = getRegions(content);
-    const interaction = regions.length
-      ? regionsHTML(content, regions)
-      : content.type === 'hotspot'
-        ? actionsHTML(content, null)
-        : '<div class="insp-section"><h4>交互</h4><div class="empty">该组件没有交互区域，玩家点击不会触发动作。</div></div>';
+    const interaction = content.type === 'hotspot'
+      ? actionsHTML(content, null)
+      : regionsHTML(content, regions);
     const title = view.refId
       ? view.autoSupertopic
         ? '超话页面卡片（与源帖子同步）'
@@ -1699,26 +1919,37 @@
   }
 
   function regionsHTML(node, regions) {
+    const customBtns = function (r) {
+      if (!r.custom) return '';
+      return (
+        '<button class="mini" data-region-repick="' + MD.esc(r.key) + '">重拾取</button>' +
+        '<button class="mini danger" data-region-del="' + MD.esc(r.key) + '">删除</button>'
+      );
+    };
+    const cards = regions.length
+      ? regions.map(function (r) {
+        const acts = (node.regionActions && node.regionActions[r.key]) || [];
+        const open = selectedRegion === r.key;
+        return (
+          '<div class="region-card' + (open ? ' open' : '') + (r.broken ? ' broken' : '') + '">' +
+          '<div class="region-head" data-region-toggle="' + MD.esc(r.key) + '">' +
+          '<span class="region-dot"></span>' +
+          '<b>' + MD.esc(r.label) + '</b>' +
+          '<span class="region-count">' + (acts.length ? acts.length + ' 个动作' : '未配置') + '</span>' +
+          '<button class="mini" data-region-locate="' + MD.esc(r.key) + '">定位</button>' +
+          customBtns(r) +
+          '</div>' +
+          (r.broken ? '<div class="region-broken">元素已找不到，点「重拾取」重新绑定</div>' : '') +
+          (open ? '<div class="region-body">' + actionsHTML(node, r.key) + '</div>' : '') +
+          '</div>'
+        );
+      }).join('')
+      : '<div class="empty">还没有交互区域。点下面的「拾取元素」，再到画布上点一下要能点的位置。</div>';
     return (
       '<div class="insp-section">' +
       '<h4>交互区域 <span class="h4-sub">只有配置了动作的区域，玩家才能点击</span></h4>' +
-      regions
-        .map(function (r) {
-          const acts = (node.regionActions && node.regionActions[r.key]) || [];
-          const open = selectedRegion === r.key;
-          return (
-            '<div class="region-card' + (open ? ' open' : '') + '">' +
-            '<div class="region-head" data-region-toggle="' + MD.esc(r.key) + '">' +
-            '<span class="region-dot"></span>' +
-            '<b>' + MD.esc(r.label) + '</b>' +
-            '<span class="region-count">' + (acts.length ? acts.length + ' 个动作' : '未配置') + '</span>' +
-            '<button class="mini" data-region-locate="' + MD.esc(r.key) + '">定位</button>' +
-            '</div>' +
-            (open ? '<div class="region-body">' + actionsHTML(node, r.key) + '</div>' : '') +
-            '</div>'
-          );
-        })
-        .join('') +
+      cards +
+      '<button class="add-btn" data-region-pick>+ 拾取元素（点画布）</button>' +
       '</div>'
     );
   }
@@ -1726,7 +1957,8 @@
   function controlHTML(field, value, path, props, objPath) {
     const label = MD.esc(field.label || field.key);
     if (field.rich) {
-      const fmt = props && props.contentFormat === 'html' ? 'html' : 'text';
+      const fmtKey = (field.key || 'content') + 'Format';
+      const fmt = props && props[fmtKey] === 'html' ? 'html' : 'text';
       const preview = MD.postContentHTML({ content: value || '', contentFormat: fmt });
       const body =
         fmt === 'html'
@@ -1960,30 +2192,80 @@
     }
   }
 
+  /* 属性面板重绘会把输入框整个换掉，连续输入/中文输入法会断。
+     这里记下正在编辑的控件与光标位置，重绘后原样恢复。 */
+  function captureFieldFocus(el) {
+    if (!el || !el.getAttribute) return null;
+    const attrs = ['data-path', 'data-page', 'data-proj', 'data-act-field', 'data-kw'];
+    for (let i = 0; i < attrs.length; i++) {
+      if (!el.hasAttribute(attrs[i])) continue;
+      let start = null;
+      let end = null;
+      try {
+        start = el.selectionStart;
+        end = el.selectionEnd;
+      } catch (e) {
+        /* number / color 等控件没有选区 */
+      }
+      return {
+        attr: attrs[i],
+        value: el.getAttribute(attrs[i]),
+        tag: el.tagName,
+        type: el.type || '',
+        start: start,
+        end: end,
+      };
+    }
+    return null;
+  }
+
+  function restoreFieldFocus(snap) {
+    if (!snap) return;
+    const list = Array.prototype.slice.call(document.querySelectorAll('#inspector [' + snap.attr + ']'));
+    const el = list.find(function (x) {
+      return x.tagName === snap.tag && x.getAttribute(snap.attr) === snap.value;
+    });
+    if (!el) return;
+    try {
+      el.focus();
+      if (snap.start != null && el.setSelectionRange && el.type !== 'color' && el.type !== 'number') {
+        el.setSelectionRange(snap.start, snap.end);
+      }
+    } catch (e) {
+      /* 控件不支持选区就不恢复 */
+    }
+  }
+
   function onInspectorInput(e) {
     const t = e.target;
     if (!t.matches) return;
     if (t.matches('[data-page="width"]')) return;
-    handleInspectorField(t);
+    handleInspectorField(t, true);
   }
 
   function onInspectorChange(e) {
     const t = e.target;
     if (!t.matches) return;
-    handleInspectorField(t);
+    handleInspectorField(t, false);
   }
 
-  function handleInspectorField(t) {
-    if (t.matches('[data-path]')) return setProp(t);
-    if (t.matches('[data-geom]')) return setGeom(t);
-    if (t.matches('[data-proj]')) return setProj(t);
-    if (t.matches('[data-page]')) return setPageField(t);
-    if (t.matches('[data-act-field]')) return setActField(t);
-    if (t.matches('[data-act-type]')) return setActType(t);
-    if (t.matches('[data-kw]')) return setKeyword(t);
+  function handleInspectorField(t, live) {
+    const snap = captureFieldFocus(t);
+    try {
+      if (t.matches('[data-path]')) return setProp(t, live);
+      if (t.matches('[data-geom]')) return setGeom(t);
+      if (t.matches('[data-proj]')) return setProj(t);
+      if (t.matches('[data-page]')) return setPageField(t, live);
+      if (t.matches('[data-act-field]')) return setActField(t);
+      if (t.matches('[data-act-type]')) return setActType(t);
+      if (t.matches('[data-kw]')) return setKeyword(t);
+    } finally {
+      restoreFieldFocus(snap);
+    }
   }
 
-  function setProp(t) {
+  /* live=true 表示还在敲字（input 事件），此时不重绘面板，避免打断连续输入。 */
+  function setProp(t, live) {
     const node = selectedContentNode();
     if (!node) return;
     ensureChange(t);
@@ -1992,11 +2274,33 @@
     else if (t.type === 'number') v = Number(t.value);
     const path = t.getAttribute('data-path');
     MD.setPath(node.props, path, v);
+    /* 主控账号名：标题栏「当前用户」/ 登录页「初始账号显示名」/ 联系人栏「我的昵称」三处联动 */
+    if (
+      (node.type === 'ooTitlebar' && path === 'user') ||
+      (node.type === 'ooLogin' && path === 'initialName') ||
+      (node.type === 'ooContacts' && path === 'meName')
+    ) {
+      if (MD.Store.syncOOAccountName) MD.Store.syncOOAccountName(state(), node, path, v);
+    }
+    if (node.type === 'ooContacts') {
+      if (MD.Store.syncOOContactsFrom) MD.Store.syncOOContactsFrom(state(), node);
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      if (!live) renderInspector();
+      return;
+    }
+    if (node.type === 'biliSpaceBanner' || node.type === 'biliSpaceTabs') {
+      if (MD.Store.syncBiliChrome) MD.Store.syncBiliChrome(state(), node);
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      if (!live) renderInspector();
+      return;
+    }
     if (node.type === 'post' && (path === 'supertopic' || path === 'supertopicPage')) {
       syncSupertopicAction(node);
       MD.Store.saveSoon();
       renderCanvasSoon();
-      if (path === 'supertopicPage') renderInspector();
+      if (path === 'supertopicPage' && !live) renderInspector();
       return;
     }
     const topicField = node.type === 'forumTopicList' ? path.match(/^items\.(\d+)\.(link|targetPage)$/) : null;
@@ -2069,7 +2373,7 @@
     MD.Store.saveSoon();
   }
 
-  function setPageField(t) {
+  function setPageField(t, live) {
     const s = state();
     const p = activePage();
     if (!p) return;
@@ -2095,7 +2399,7 @@
       renderSectionBar();
       renderTabs();
       renderCanvas();
-      renderInspector();
+      if (!live) renderInspector();
       return;
     }
     p[key] = t.value;
@@ -2164,7 +2468,7 @@
 
   function onInspectorClick(e) {
     const t = e.target.closest(
-      '[data-region-locate],[data-region-toggle],[data-kw-add],[data-kw-del],[data-node-del],[data-dup],[data-layer],[data-act-add],[data-act-del],[data-list-add],[data-list-del],[data-list-up],[data-list-down],[data-pick],[data-clear],[data-page-switch],[data-page-del],[data-page-add],[data-rich-edit],#focusNode'
+      '[data-region-locate],[data-region-toggle],[data-region-pick],[data-region-repick],[data-region-del],[data-kw-add],[data-kw-del],[data-node-del],[data-dup],[data-layer],[data-act-add],[data-act-del],[data-list-add],[data-list-del],[data-list-up],[data-list-down],[data-pick],[data-clear],[data-page-switch],[data-page-menu],[data-page-del],[data-page-add],[data-rich-edit],#focusNode'
     );
     if (!t) return;
     if (t.id === 'focusNode') return scrollToNode();
@@ -2179,6 +2483,17 @@
     }
     if (t.hasAttribute('data-region-locate')) return locateRegion(t.getAttribute('data-region-locate'));
     if (t.hasAttribute('data-region-toggle')) return toggleRegion(t.getAttribute('data-region-toggle'));
+    if (t.hasAttribute('data-region-pick')) {
+      const node = selectedContentNode();
+      if (node) startPick(node.id);
+      return;
+    }
+    if (t.hasAttribute('data-region-repick')) {
+      const node = selectedContentNode();
+      if (node) startPick(node.id, t.getAttribute('data-region-repick'));
+      return;
+    }
+    if (t.hasAttribute('data-region-del')) return deleteCustomRegion(t.getAttribute('data-region-del'));
     if (t.hasAttribute('data-kw-add')) return addKeyword();
     if (t.hasAttribute('data-kw-del')) return delKeyword(Number(t.getAttribute('data-kw-del')));
     if (t.hasAttribute('data-node-del')) return deleteNode();
@@ -2193,6 +2508,7 @@
     if (t.hasAttribute('data-pick')) return pickImage(t.getAttribute('data-pick'));
     if (t.hasAttribute('data-clear')) return clearImage(t.getAttribute('data-clear'));
     if (t.hasAttribute('data-page-switch')) return switchPage(t.getAttribute('data-page-switch'));
+    if (t.hasAttribute('data-page-menu')) return openPageMenu(e.clientX, e.clientY, t.getAttribute('data-page-menu'));
     if (t.hasAttribute('data-page-del')) return deletePage(t.getAttribute('data-page-del'));
     if (t.hasAttribute('data-page-add')) return addPage();
   }
@@ -2299,7 +2615,13 @@
     const t = resolveListTarget(path);
     if (!t) return;
     pushUndo(JSON.stringify(state()));
-    t.list.push(JSON.parse(JSON.stringify(t.field.itemDefaults || {})));
+    const item = JSON.parse(JSON.stringify(t.field.itemDefaults || {}));
+    /* 联系人栏：新增会话置顶 */
+    if (t.node.type === 'ooContacts') t.list.unshift(item);
+    else t.list.push(item);
+    if (t.node.type === 'ooContacts' && MD.Store.syncOOContactsFrom) {
+      MD.Store.syncOOContactsFrom(state(), t.node);
+    }
     MD.Store.saveSoon();
     renderInspector();
     renderCanvas();
@@ -2312,6 +2634,9 @@
     if (!t || !t.list[idx]) return;
     pushUndo(JSON.stringify(state()));
     t.list.splice(idx, 1);
+    if (t.node.type === 'ooContacts' && MD.Store.syncOOContactsFrom) {
+      MD.Store.syncOOContactsFrom(state(), t.node);
+    }
     MD.Store.saveSoon();
     renderInspector();
     renderCanvas();
@@ -2328,6 +2653,9 @@
     const tmp = t.list[idx];
     t.list[idx] = t.list[j];
     t.list[j] = tmp;
+    if (t.node.type === 'ooContacts' && MD.Store.syncOOContactsFrom) {
+      MD.Store.syncOOContactsFrom(state(), t.node);
+    }
     MD.Store.saveSoon();
     renderInspector();
     renderCanvas();
@@ -2384,21 +2712,6 @@
     let dragPageId = null;
     let justDragged = false;
 
-    function renamePage(id) {
-      const s = state();
-      const p = s.pages.find(function (x) { return x.id === id; });
-      if (!p) return;
-      const name = prompt('页面名称', p.name);
-      if (name && name.trim()) {
-        pushUndo(JSON.stringify(s));
-        p.name = name.trim();
-        MD.Store.saveSoon();
-        renderTabs();
-        renderInspector();
-        toast('页面已重命名');
-      }
-    }
-
     function reorderPage(fromId, toId, after) {
       if (fromId === toId) return;
       const s = state();
@@ -2430,7 +2743,7 @@
         const now = Date.now();
         if (lastTab.id === id && now - lastTab.t < 380) {
           lastTab = { id: null, t: 0 };
-          renamePage(id);
+          renamePageById(id);
           return;
         }
         lastTab = { id: id, t: now };
@@ -2440,7 +2753,15 @@
       if (e.target.closest('[data-tab-add]')) addPage();
     });
 
+    tabs.addEventListener('contextmenu', function (e) {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      e.preventDefault();
+      openPageMenu(e.clientX, e.clientY, b.getAttribute('data-tab'));
+    });
+
     tabs.addEventListener('dragstart', function (e) {
+      closePageMenu();
       const b = e.target.closest('[data-tab]');
       if (!b) return;
       dragPageId = b.getAttribute('data-tab');
@@ -2738,6 +3059,12 @@
   /* ============ 键盘 ============ */
 
   function onKey(e) {
+    if (pickState && e.key === 'Escape') {
+      e.preventDefault();
+      stopPick();
+      toast('已退出拾取');
+      return;
+    }
     const path = e.composedPath ? e.composedPath() : [];
     const t = (path && path[0]) || e.target || {};
     const tag = (t.tagName || '').toLowerCase();
