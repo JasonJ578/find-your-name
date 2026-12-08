@@ -2,19 +2,15 @@
  *
  * 用途：落实「上线保护约定」——改了代码后，确认已经导出的网页没有发生非预期变化。
  *
+ * 注意：导出里的详情页 id、节点 id 都是随机的（d_n_xxxxx / 随机后缀），
+ * 所以指纹必须忽略 id，只比语义结构：
+ *   页面名 + 分区 + 有序节点类型 + 区域 key 集合 + 去 id 后的内容 hash
+ *
  * 用法：
  *   node dev/compat-check.js           对比当前 示例导出-微界.html 与 dev/baseline/baseline.json
  *   node dev/compat-check.js --update  用当前样例重建基线（只有确认是有意改动时才用）
  *
- * 检查内容：
- *   1. 样例仍能解析出导出 payload（结构没坏）
- *   2. 自包含：没有引用外部 http(s) 资源
- *   3. 页面清单（id / 名称）与基线一致
- *   4. 每页节点（id / 类型）与基线一致
- *   5. 每页交互区域的 key 与基线一致
- *   6. 基线里记录的运行时常量函数仍存在
- *
- * 不一致时退出码 1，并列出差异。有意改动请更新基线并在 docs/变更记录.md 写明原因。
+ * 退出码：0 通过；1 有差异 / 有失效项。
  */
 const fs = require('fs');
 const path = require('path');
@@ -59,66 +55,83 @@ function extractPayload(html) {
     if (k >= 0 && (end < 0 || k < end)) end = k;
   }
   if (end < 0) throw new Error('样例里找不到 payload 结束标记');
-  return { payload: JSON.parse(rest.slice(0, end)), raw: rest.slice(0, end) };
+  return rest.slice(0, end);
 }
 
-function nodesOfHtml(html) {
-  const out = [];
-  const re = /class="md-node" data-node-id="([^"]*)" data-type="([^"]*)"/g;
+function normHash(html) {
+  /* 去掉随机 id 与自定义区域 key，只留稳定内容 */
+  const s = String(html || '')
+    .replace(/data-node-id="[^"]*"/g, 'data-node-id=""')
+    .replace(/data-region="pick_[^"]*"/g, '');
+  return djb2(s);
+}
+
+function pageSig(payload, id) {
+  const p = payload.pages[id];
+  const ids = [];
+  const types = [];
+  const re = /data-node-id="([^"]*)" data-type="([^"]*)"/g;
   let m;
-  while ((m = re.exec(html))) out.push([m[1], m[2]]);
-  return out;
+  while ((m = re.exec(p.html))) {
+    ids.push(m[1]);
+    types.push(m[2]);
+  }
+  const keys = [];
+  ids.forEach(function (nid) {
+    const r = payload.regions && payload.regions[nid];
+    if (!r) return;
+    Object.keys(r).forEach(function (k) {
+      if (k.indexOf('pick_') !== 0) keys.push(k);
+    });
+  });
+  return {
+    name: p.name,
+    section: p.section || '',
+    types: types,
+    keys: keys.sort(),
+    hash: normHash(p.html),
+  };
 }
 
 function signature(payload) {
-  const pages = Object.keys(payload.pages).map(function (id) {
-    const p = payload.pages[id];
-    const regions = {};
-    Object.keys(payload.regions || {}).forEach(function (nid) {
-      if (payload.regions[nid] && Object.keys(payload.regions[nid]).length) regions[nid] = Object.keys(payload.regions[nid]).sort();
-    });
-    return {
-      id: id,
-      name: p.name,
-      section: p.section || '',
-      hash: djb2(p.html || ''),
-      nodes: nodesOfHtml(p.html || ''),
-      regions: regions,
-    };
-  }).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
-  return { pages: pages, v: payload.v || 1, mode: payload.mode || 'game' };
+  const pages = Object.keys(payload.pages).map(function (id) { return pageSig(payload, id); });
+  return { v: payload.v || 1, mode: payload.mode || 'game', pages: pages };
+}
+
+function pageKey(p) {
+  return (p.section || '') + '|' + p.name;
 }
 
 function compare(cur, base) {
   const problems = [];
-  const curIds = cur.pages.map(function (p) { return p.id; });
-  const baseIds = base.pages.map(function (p) { return p.id; });
-  if (curIds.join(',') !== baseIds.join(',')) {
-    problems.push('页面清单不一致：基线 [' + baseIds.join(', ') + '] / 当前 [' + curIds.join(', ') + ']');
-    return problems;
-  }
-  cur.pages.forEach(function (cp, i) {
-    const bp = base.pages[i];
-    if (cp.name !== bp.name) problems.push(cp.id + ' 页面名变化：' + bp.name + ' → ' + cp.name);
-    if (cp.section !== bp.section) problems.push(cp.id + ' 分区变化：' + bp.section + ' → ' + cp.section);
-    if (cp.nodes.length !== bp.nodes.length) {
-      problems.push(cp.id + ' 节点数变化：' + bp.nodes.length + ' → ' + cp.nodes.length);
-    } else {
-      cp.nodes.forEach(function (n, j) {
-        if (n[0] !== bp.nodes[j][0] || n[1] !== bp.nodes[j][1]) {
-          problems.push(cp.id + ' 第 ' + (j + 1) + ' 个节点变化：' + bp.nodes[j].join('/') + ' → ' + n.join('/'));
-        }
-      });
+  const bm = {};
+  const cm = {};
+  base.pages.forEach(function (p) { bm[pageKey(p)] = p; });
+  cur.pages.forEach(function (p) { cm[pageKey(p)] = p; });
+
+  Object.keys(cm).forEach(function (k) {
+    const c = cm[k];
+    const b = bm[k];
+    if (!b) {
+      problems.push('新增页面：' + c.name + '（' + c.section + '）');
+      return;
     }
-    const curRegions = Object.keys(cp.regions).sort().join(',');
-    const baseRegions = Object.keys(bp.regions).sort().join(',');
-    if (curRegions !== baseRegions) problems.push(cp.id + ' 区域节点变化：' + baseRegions + ' → ' + curRegions);
-    Object.keys(bp.regions).forEach(function (nid) {
-      const a = bp.regions[nid].join(',');
-      const b = (cp.regions[nid] || []).join(',');
-      if (a !== b) problems.push(cp.id + ' / ' + nid + ' 区域 key 变化：' + a + ' → ' + b);
-    });
+    if (b.types.join(',') !== c.types.join(',')) {
+      problems.push(c.name + ' 节点序列变化：' + b.types.join(',') + ' → ' + c.types.join(','));
+    }
+    if (b.keys.join(',') !== c.keys.join(',')) {
+      problems.push(c.name + ' 区域 key 变化：[' + b.keys.join(',') + '] → [' + c.keys.join(',') + ']');
+    }
+    if (b.hash !== c.hash) {
+      problems.push(c.name + ' 去 id 后内容变化（hash ' + b.hash + ' → ' + c.hash + '）');
+    }
   });
+  Object.keys(bm).forEach(function (k) {
+    if (!cm[k]) problems.push('页面消失：' + bm[k].name + '（' + bm[k].section + '）');
+  });
+  if (cur.pages.length !== base.pages.length) {
+    problems.push('页面数量：基线 ' + base.pages.length + ' / 当前 ' + cur.pages.length);
+  }
   return problems;
 }
 
@@ -128,11 +141,9 @@ function main() {
     process.exit(1);
   }
   const html = fs.readFileSync(SAMPLE, 'utf8');
-  let payload, raw;
+  let payload;
   try {
-    const r = extractPayload(html);
-    payload = r.payload;
-    raw = r.raw;
+    payload = JSON.parse(extractPayload(html));
   } catch (e) {
     console.log('FAIL 样例结构异常：' + e.message);
     process.exit(1);
@@ -147,15 +158,16 @@ function main() {
     fs.mkdirSync(path.dirname(BASELINE), { recursive: true });
     const base = {
       frozenAt: new Date().toISOString(),
-      note: '上线保护基线：页面结构 / 节点 / 区域 key 的指纹。有意改动时用 --update 重建并写变更记录。',
-      sample: { file: '示例导出-微界.html', size: size, sha256: sha, payloadBytes: raw.length },
+      schema: 2,
+      note: '上线保护基线（忽略随机 id）：页面名 / 分区 / 有序节点类型 / 区域 key / 去 id 内容 hash。有意改动时用 --update 重建并写变更记录。',
+      sample: { file: '示例导出-微界.html', size: size, sha256: sha },
       formatVersion: cur.v,
       runtime: RUNTIME_MARKERS,
       pages: cur.pages,
     };
     fs.writeFileSync(BASELINE, JSON.stringify(base, null, 2) + '\n', 'utf8');
     console.log('OK 已重建基线：' + path.relative(ROOT, BASELINE));
-    console.log('   页面 ' + cur.pages.length + ' 个，节点 ' + cur.pages.reduce(function (n, p) { return n + p.nodes.length; }, 0) + ' 个，样例 ' + size + ' 字节');
+    console.log('   页面 ' + cur.pages.length + ' 个，节点 ' + cur.pages.reduce(function (n, p) { return n + p.types.length; }, 0) + ' 个，样例 ' + size + ' 字节');
     process.exit(0);
   }
 
@@ -170,14 +182,10 @@ function main() {
       if (html.indexOf(m) < 0) problems.push('基线运行时函数已消失：' + m);
     });
     compare(cur, base).forEach(function (p) { problems.push(p); });
-    if (sha === base.sample.sha256) {
-      console.log('PASS 样例与基线完全一致（sha256 ' + sha.slice(0, 12) + '…）');
-    } else {
-      console.log('INFO 样例文件已变化（' + base.sample.size + ' → ' + size + ' 字节，sha256 不同），继续比对页面结构…');
-    }
+    console.log('INFO 样例文件 sha256 ' + sha.slice(0, 12) + '…（随机 id 不同不影响判定）');
   }
 
-  console.log('INFO 页面 ' + cur.pages.length + ' 个，节点 ' + cur.pages.reduce(function (n, p) { return n + p.nodes.length; }, 0) + ' 个');
+  console.log('INFO 页面 ' + cur.pages.length + ' 个，节点 ' + cur.pages.reduce(function (n, p) { return n + p.types.length; }, 0) + ' 个');
   if (problems.length) {
     console.log('\n兼容检查未通过（' + problems.length + ' 项）：');
     problems.forEach(function (p) { console.log('  - ' + p); });

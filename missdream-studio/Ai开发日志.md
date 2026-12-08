@@ -200,6 +200,7 @@
 | 1.65 | 导出只有「整包单文件」一种，无法按页交付 | `exporter.js` 分层：`collect` 收工程 → `buildPayload` → 运行时 `game` / `file` / `single` 三模式共用；新增 `buildPageHTML`（起点页 + goto 可达闭包，仍单文件）、`buildBatchPlan`（每页一文件 + `_manifest.json`，goto 改写为同目录文件链接）、`writeBatch`（File System Access API 写 `html/`，不支持时降级下载）；导出按钮改为下拉菜单 + 页面勾选对话框；批量模式登录态优先 localStorage、不可用退回 sessionStorage；`buildGameHTML` 签名与行为不变（回归依赖） | **289/289 通过（2026-12-08 10:40）** |
 | 1.66 | 没有「上线保护」：改代码可能悄悄改掉已导出网页的行为 | 新增 `dev/compat-check.js`（解析样例 payload，比对页面 / 节点 / 区域 key / 运行时常量函数；`--update` 重建）+ `dev/baseline/baseline.json`；`跑回归.cmd` 末尾自动跑兼容检查并计入退出码；`tools/git/pre-push` 增加导出网页归属（tonariyama / JasonJ578 全权，其他人只能改自己最后提交的网页），配 `tools/git/检查网页归属.ps1`；规则写入 0.9、`docs/协作约定.md`、`AGENTS.md` | **289/289 + 兼容检查通过** |
 | 1.67 | 画布拾取会因计数变化 / 条件块 / 详情页结构差异而失效 | 记录改为「语义锚点」（tag + 稳定 class 集合 + `data-edit`/`data-img`/`data-panel` + 同签名兄弟序号）；解析顺序 锚点 → 旧 path → 归一化文字（去数字）→ 多候选不猜；渲染不再依赖绝对下标；加载 / 渲染 / 导出前跑 `MD.repairCustomRegions` 补锚点并落盘；重拾取到已有区域时明确拒绝（不再静默失效）；自定义区域落在折叠面板里自动展开；导出前提示失效 / 冲突数量 | **291/291 通过（2026-12-08）** |
+| 1.68 | 兼容基线把随机 id 当成结构变化（详情页 `d_n_*` / 节点 id 每次导出都会变），回归误报「页面清单不一致」 | 指纹改为 id 无关：页面名 + 分区 + 有序节点类型 + 区域 key 集合 + 去 `data-node-id` / `pick_` 后的内容 hash；基线重建为 schema 2。以后只报真实结构 / 内容变化 | **兼容检查通过（2026-12-08）** |
 
 - 组件不能自由摆位/缩放；只能按栏目和“插入到选中之后”控制顺序。
 - 跨栏目“插入到选中之后”仍按栏目流走；同栏目最直观。
