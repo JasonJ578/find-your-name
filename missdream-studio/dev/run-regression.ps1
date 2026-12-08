@@ -96,6 +96,11 @@ try {
 
   & $node (Join-Path $Root 'dev\cdp-test.js') $port 2>&1 | Tee-Object -FilePath $LogPath
   $result = $LASTEXITCODE
+
+  # 兼容基线检查（不依赖浏览器；样例刚被 cdp-test 重新生成）
+  & $node (Join-Path $Root 'dev\compat-check.js') 2>&1 | Tee-Object -FilePath $LogPath -Append
+  $compat = $LASTEXITCODE
+  if ($compat -ne 0 -and $result -eq 0) { $result = 1 }
 } catch {
   Write-Host ''
   Write-Host ("× " + $_.Exception.Message) -ForegroundColor Red
@@ -124,6 +129,9 @@ if ($result -eq 0) {
   Write-Host ("√ 全部通过" + $(if ($line) { "（$line）" } else { '' })) -ForegroundColor Green
 } else {
   Write-Host ("× 有失败：$fails 项" + $(if ($line) { "（$line）" } else { '' })) -ForegroundColor Red
+}
+if ($compat -ne $null -and $compat -ne 0) {
+  Write-Host '× 兼容基线检查未通过（见日志兼容段；有意改动请跑 --update 并在变更记录写明原因）' -ForegroundColor Red
 }
 if (Test-Path $LogPath) {
   Write-Host "完整日志：$LogPath"

@@ -17,7 +17,8 @@ Git 只同步**已经提交、且没有被 `.gitignore` 排除**的文件。
 ## 当前仓库同步什么
 
 - 游戏本体：`missdream-studio/`（`js/`、`css/`、`dev/`、`docs/` 截图、`示例导出-微界.html`）
-- 仓库工具：`上传修改.bat`、`同步线上.bat`
+- 导出产物：`missdream-studio/html/`（每页一个 HTML + `_manifest.json`；生成物，由「导出」写入，不手改）
+- 仓库工具：`上传修改.bat`、`同步线上.bat`、`tools/git/`
 - 文档：`README.md`、`AGENTS.md`、`docs/README.md`、`docs/Git同步策略.md`、`docs/协作约定.md`、`docs/变更记录.md`
 - 规则：`.gitignore`
 

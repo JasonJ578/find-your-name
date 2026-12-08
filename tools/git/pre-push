@@ -1,5 +1,5 @@
 #!/bin/sh
-# 推送前检查：协作者身份证 + Jason 条款
+# 推送前检查：协作者身份证 + Jason 条款 + 导出网页归属
 RED='\033[31m'
 NC='\033[0m'
 
@@ -28,9 +28,10 @@ if ! git ls-files --error-unmatch "$idfile" >/dev/null 2>&1; then
   fail "没有找到已提交的身份证：$idfile。请先运行 tools/git/登记协作者.bat。"
 fi
 
+base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo origin/main)
+changed=$(git -c core.quotePath=false diff --name-only "$base"..HEAD 2>/dev/null || true)
+
 if [ "$name" != "JasonJ578" ]; then
-  base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo origin/main)
-  changed=$(git -c core.quotePath=false diff --name-only "$base"..HEAD 2>/dev/null || true)
   bad=""
   if printf '%s\n' "$changed" | grep -q '^Jason条款/'; then
     bad="Jason条款/"
@@ -43,5 +44,27 @@ if [ "$name" != "JasonJ578" ]; then
     fail "$bad 只有 Jason 能改（本人身份证除外）。"
   fi
 fi
+
+# 导出网页归属（2026-12-08 决定）：
+#   tonariyama / JasonJ578 可以改全部；
+#   其他人只能改自己提交过（最后提交者是自己）的网页。
+case "$name" in
+  tonariyama|JasonJ578) : ;;
+  *)
+    htmls=$(printf '%s\n' "$changed" | grep '^missdream-studio/html/.*\.html$' || true)
+    if [ -n "$htmls" ]; then
+      violations=$(printf '%s\n' "$htmls" | while IFS= read -r f; do
+        last=$(git log -1 --format='%an' -- "$f" 2>/dev/null || true)
+        if [ -n "$last" ] && [ "$last" != "$name" ]; then
+          printf '%s（最后提交者：%s）\n' "$f" "$last"
+        fi
+      done)
+      if [ -n "$violations" ]; then
+        fail "导出网页只能由作者本人改。以下网页不是你提交的：
+$violations"
+      fi
+    fi
+    ;;
+esac
 
 exit 0

@@ -5,6 +5,8 @@
 3. `docs/archive/2026-10-手写样板/` 是旧手写样板资料，只读，不作为工作入口。
 4. 收工：更新 `missdream-studio/Ai开发日志.md`（按它的归档规则）；仓库级变更追加 `docs/变更记录.md`。
 5. 不在 `docs/` 下新建游戏内部教程；游戏内部流程写进 `missdream-studio/`。
+6. 上线保护：改动不得影响已导出 / 已保存的网页。收工前跑 `跑回归.cmd`（已内置兼容基线检查）；页面结构或导出格式有意变化时，先确认已发布网页仍正常，再 `node dev/compat-check.js --update`，并在 `docs/变更记录.md` 写明原因。
+7. 导出网页归属：`missdream-studio/html/` 下，`tonariyama` / `JasonJ578` 可改全部；其他人只能改自己提交过的网页，由 `tools/git/pre-push` 检查。
 
 ## 治理条款（只有 Jason 能改）
 
