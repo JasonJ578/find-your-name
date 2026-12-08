@@ -3423,8 +3423,35 @@
   /* ---------- 自定义交互区域（画布拾取） ----------
      作者在画布上点中的元素，渲染时按记录的 path 补 data-region；
      路径对不上就用 hint（标签 + 文字前缀）在节点内找唯一匹配，并回写 path。 */
+  const MD_DYN_CLASS = { on: 1, 'is-rich': 1, 'is-guest': 1, open: 1, active: 1, 'md-pick-hover': 1, 'page-in': 1, 'md-hot': 1 };
+
   function mdPickText(el) {
     return String((el && el.textContent) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  /* 文字兜底用：去掉空白和数字（评论数/点赞数一变就不该失配） */
+  function mdNormText(t) {
+    return String(t || '').replace(/\s+/g, '').replace(/[0-9０-９]/g, '');
+  }
+
+  function mdClassesOf(el) {
+    if (!el.classList) return '';
+    const arr = [];
+    for (let i = 0; i < el.classList.length; i++) {
+      const c = el.classList[i];
+      if (!MD_DYN_CLASS[c]) arr.push(c);
+    }
+    arr.sort();
+    return arr.join(' ');
+  }
+
+  /* 稳定属性：data-edit / data-img / data-panel 比 class 更能定位到具体元素 */
+  function mdKeyOf(el) {
+    const names = ['data-edit', 'data-img', 'data-panel'];
+    for (let i = 0; i < names.length; i++) {
+      if (el.hasAttribute(names[i])) return names[i] + '=' + el.getAttribute(names[i]);
+    }
+    return '';
   }
 
   function mdHintMatch(el, hint) {
@@ -3432,8 +3459,9 @@
     if (hint.tag && el.tagName !== hint.tag) return false;
     if (hint.cls && el.classList && !el.classList.contains(hint.cls)) return false;
     if (hint.text) {
-      const t = mdPickText(el);
-      if (!t || t.indexOf(hint.text) !== 0) return false;
+      const t = mdNormText(el.textContent);
+      const want = mdNormText(hint.text);
+      if (want && (!t || t.indexOf(want) !== 0)) return false;
     }
     return true;
   }
@@ -3473,6 +3501,59 @@
     return cur === rootEl ? path : null;
   }
 
+  /* 语义锚点：从节点根往下的每一步记录 标签 + 稳定 class 集合 + 稳定属性 +
+     同签名兄弟里的序号。条件块（超话行 / 图片 / 返回原帖 / 可见性条）增删不影响；
+     列表里"同签名兄弟"增删才会影响（已知边界，见 2.6）。 */
+  function mdStepMatch(el, step) {
+    if (el.tagName.toLowerCase() !== step.t) return false;
+    if (mdClassesOf(el) !== step.c) return false;
+    const k = mdKeyOf(el);
+    if (step.k) return k === step.k;
+    return k === '';
+  }
+
+  function mdAnchorOf(rootEl, el) {
+    if (!rootEl || !el) return null;
+    const chain = [];
+    let cur = el;
+    while (cur && cur !== rootEl) {
+      const parent = cur.parentElement;
+      if (!parent) return null;
+      const step = { t: cur.tagName.toLowerCase(), c: mdClassesOf(cur), k: mdKeyOf(cur), o: 0 };
+      let ord = 0;
+      let found = false;
+      for (let i = 0; i < parent.children.length; i++) {
+        const sib = parent.children[i];
+        if (sib === cur) { found = true; break; }
+        if (mdStepMatch(sib, step)) ord++;
+      }
+      if (!found) return null;
+      step.o = ord;
+      chain.unshift(step);
+      cur = parent;
+    }
+    return cur === rootEl ? chain : null;
+  }
+
+  function mdResolveAnchor(rootEl, anchor) {
+    if (!anchor || !anchor.length) return null;
+    let cur = rootEl;
+    for (let s = 0; s < anchor.length; s++) {
+      const step = anchor[s];
+      let ord = 0;
+      let hit = null;
+      for (let i = 0; i < cur.children.length; i++) {
+        const sib = cur.children[i];
+        if (!mdStepMatch(sib, step)) continue;
+        if (ord === step.o) { hit = sib; break; }
+        ord++;
+      }
+      if (!hit) return null;
+      cur = hit;
+    }
+    return cur !== rootEl ? cur : null;
+  }
+
   function mdApplyCustomRegions(html, regs) {
     if (!regs || !regs.length) return html;
     if (typeof document === 'undefined' || !document.createElement) return html;
@@ -3480,28 +3561,93 @@
     box.innerHTML = html;
     regs.forEach(function (r) {
       if (!r || !r.key) return;
-      let el = mdElPath(box, r.path);
+      let el = r.anchor ? mdResolveAnchor(box, r.anchor) : null;
       if (el && !mdHintMatch(el, r.hint)) el = null;
       if (!el) {
+        el = mdElPath(box, r.path);
+        if (el && !mdHintMatch(el, r.hint)) el = null;
+      }
+      if (!el) {
         const found = mdFindByHint(box, r.hint);
-        const p = found ? mdPathOfLeaf(box, found) : null;
-        if (p) {
-          r.path = p;
-          el = found;
-        }
+        if (found) el = found;
       }
       if (!el) {
         r._broken = true;
         return;
       }
       r._broken = false;
-      if (!el.hasAttribute('data-region')) el.setAttribute('data-region', r.key);
+      const anchor = mdAnchorOf(box, el);
+      const path = mdPathOfLeaf(box, el);
+      if (anchor && JSON.stringify(r.anchor) !== JSON.stringify(anchor)) {
+        r.anchor = anchor;
+        r._dirty = true;
+      }
+      if (path && JSON.stringify(r.path) !== JSON.stringify(path)) {
+        r.path = path;
+        r._dirty = true;
+      }
+      if (el.hasAttribute('data-region')) {
+        const occupied = el.getAttribute('data-region');
+        r._conflict = occupied === r.key ? null : occupied;
+        return;
+      }
+      r._conflict = null;
+      el.setAttribute('data-region', r.key);
     });
     return box.innerHTML;
   }
 
+  /* 导出 / 试玩 / 保存前跑一遍：解析所有自定义区域，修复 anchor/path，统计失效与冲突 */
+  MD.repairCustomRegions = function (state) {
+    let changed = 0;
+    let broken = 0;
+    let conflict = 0;
+    if (typeof document === 'undefined' || !document.createElement) return { changed: 0, broken: 0, conflict: 0 };
+    (state.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        if (!n.customRegions || !n.customRegions.length) return;
+        const def = registry[n.type];
+        if (!def || typeof def.render !== 'function') return;
+        const box = document.createElement('div');
+        box.innerHTML = def.render(n);
+        n.customRegions.forEach(function (r) {
+          if (!r || !r.key) return;
+          const before = JSON.stringify([r.anchor, r.path, r._broken, r._conflict]);
+          let el = r.anchor ? mdResolveAnchor(box, r.anchor) : null;
+          if (el && !mdHintMatch(el, r.hint)) el = null;
+          if (!el) {
+            el = mdElPath(box, r.path);
+            if (el && !mdHintMatch(el, r.hint)) el = null;
+          }
+          if (!el) {
+            const found = mdFindByHint(box, r.hint);
+            if (found) el = found;
+          }
+          if (!el) {
+            r._broken = true;
+          } else {
+            r._broken = false;
+            const a = mdAnchorOf(box, el);
+            const pa = mdPathOfLeaf(box, el);
+            if (a) r.anchor = a;
+            if (pa) r.path = pa;
+            const occupied = el.hasAttribute('data-region') ? el.getAttribute('data-region') : '';
+            r._conflict = occupied && occupied !== r.key ? occupied : null;
+          }
+          if (JSON.stringify([r.anchor, r.path, r._broken, r._conflict]) !== before) changed++;
+          if (r._broken) broken++;
+          if (r._conflict) conflict++;
+        });
+        n.customRegions.forEach(function (r) { r._dirty = false; });
+      });
+    });
+    return { changed: changed, broken: broken, conflict: conflict };
+  };
+
   MD.pathWithin = mdPathOfLeaf;
   MD.pickTextOf = mdPickText;
+  MD.anchorWithin = mdAnchorOf;
+  MD.resolveAnchor = mdResolveAnchor;
 
   MD.renderNode = function (node) {
     const d = registry[node.type];

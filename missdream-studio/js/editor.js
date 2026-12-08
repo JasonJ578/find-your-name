@@ -51,7 +51,7 @@
     if (!def) return [];
     const declared = typeof def.regions === 'function' ? def.regions(node) : (def.regions || []);
     const custom = (node.customRegions || []).map(function (r) {
-      return { key: r.key, label: r.label || '自定义区域', custom: true, broken: !!r._broken };
+      return { key: r.key, label: r.label || '自定义区域', custom: true, broken: !!r._broken, conflict: r._conflict || '' };
     });
     return declared.concat(custom);
   }
@@ -65,6 +65,11 @@
 
   function boot() {
     MD.Store.load();
+    /* 老工程的自定义区域只有 path/hint：加载时补一次语义锚点并保存 */
+    if (MD.repairCustomRegions) {
+      const rep = MD.repairCustomRegions(state());
+      if (rep && rep.changed) MD.Store.saveSoon();
+    }
     MD.Store.onSave(onSaveState);
     onSaveState(MD.Store.canPersist() ? 'saved' : 'readonly');
 
@@ -181,8 +186,26 @@
     root.innerHTML = MD.renderPage(p);
     decoratePosts();
     applyPostPanels();
+    persistRegionRepairs();
     requestAnimationFrame(reflow);
     setTimeout(reflow, 180);
+  }
+
+  /* 渲染时解析自定义区域可能补上 anchor/path；统一在这里落盘一次 */
+  function persistRegionRepairs() {
+    const s = state();
+    let dirty = false;
+    (s.pages || []).forEach(function (p) {
+      (p.nodes || []).forEach(function (n) {
+        (n.customRegions || []).forEach(function (r) {
+          if (r._dirty) {
+            r._dirty = false;
+            dirty = true;
+          }
+        });
+      });
+    });
+    if (dirty) MD.Store.saveSoon();
   }
 
   function renderEmptySection() {
@@ -240,6 +263,12 @@
       panels.forEach(function (panel) {
         panel.hidden = panel.getAttribute('data-panel') !== show;
       });
+      /* 自定义区域落在折叠面板里时，保持面板展开，否则拾取后看不见 */
+      if (isSel && selectedRegion && node && (node.customRegions || []).some(function (r) { return r.key === selectedRegion; })) {
+        const reg = el.querySelector('[data-region="' + selectedRegion + '"]');
+        const panel = reg ? reg.closest('[data-panel]') : null;
+        if (panel) panel.hidden = false;
+      }
     });
   }
 
@@ -620,11 +649,16 @@
       toast('这个元素本来就有交互区域，已为你打开它');
       return;
     }
+    if (pickState.key && existKey) {
+      toast('这个元素已经有交互区域「' + existKey + '」，不能再叠一个；请换一个元素');
+      return;
+    }
     const path = MD.pathWithin(nodeEl, el);
     if (!path || !path.length) {
       toast('这个位置不能拾取，换一个元素试试');
       return;
     }
+    const anchor = MD.anchorWithin ? MD.anchorWithin(nodeEl, el) : null;
     const text = MD.pickTextOf(el);
     const hint = {
       tag: el.tagName,
@@ -641,11 +675,13 @@
       if (r) {
         r.path = path;
         r.hint = hint;
+        r.anchor = anchor;
         r._broken = false;
+        r._conflict = null;
       }
     } else {
       targetKey = 'pick_' + Math.random().toString(36).slice(2, 7);
-      editNode.customRegions.push({ key: targetKey, label: label, path: path, hint: hint });
+      editNode.customRegions.push({ key: targetKey, label: label, path: path, hint: hint, anchor: anchor });
     }
     MD.Store.saveNow();
     stopPick();
@@ -1948,6 +1984,7 @@
           customBtns(r) +
           '</div>' +
           (r.broken ? '<div class="region-broken">元素已找不到，点「重拾取」重新绑定</div>' : '') +
+          (r.conflict ? '<div class="region-broken">该元素已被区域「' + MD.esc(r.conflict) + '」占用，动作不会生效；请重拾取到别的元素</div>' : '') +
           (open ? '<div class="region-body">' + actionsHTML(node, r.key) + '</div>' : '') +
           '</div>'
         );
@@ -2914,9 +2951,21 @@
 
   function exportGame() {
     const s = state();
+    checkRegionsBeforeExport();
     const html = MD.Exporter.buildGameHTML(s, s.pages[0].id);
     MD.Exporter.download(MD.Exporter.safeName(s.name) + '.html', html, 'text/html;charset=utf-8');
     toast('已导出单文件游戏 HTML');
+  }
+
+  /* 导出前自检：解析全部自定义区域；失效/冲突只提示，不阻塞导出 */
+  function checkRegionsBeforeExport() {
+    if (!MD.repairCustomRegions) return null;
+    const rep = MD.repairCustomRegions(state());
+    if (rep && rep.changed) MD.Store.saveNow();
+    if (rep && (rep.broken || rep.conflict)) {
+      toast('有 ' + (rep.broken + rep.conflict) + ' 个自定义区域失效或被占用，导出里可能点不到；请先在右侧「交互区域」重拾取');
+    }
+    return rep;
   }
 
   /* ============ 导出：单页 / 批量（2026-12-08 新增） ============ */
@@ -3014,6 +3063,7 @@
         toast('先勾选要导出的页面');
         return;
       }
+      checkRegionsBeforeExport();
       if (exportMode === 'single') {
         const pageId = ids[0];
         const p = s.pages.find(function (x) { return x.id === pageId; });
@@ -3101,6 +3151,7 @@
     $('#pvClose').addEventListener('click', closePreview);
     $('#pvNew').addEventListener('click', function () {
       const s = state();
+      checkRegionsBeforeExport();
       const html = MD.Exporter.buildGameHTML(s, previewStartId(s));
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const w = window.open(url, '_blank');
@@ -3119,6 +3170,7 @@
 
   function openPreview() {
     const s = state();
+    checkRegionsBeforeExport();
     const html = MD.Exporter.buildGameHTML(s, previewStartId(s));
     $('#pvFrame').srcdoc = html;
     $('#previewOverlay').hidden = false;

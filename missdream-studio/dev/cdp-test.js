@@ -2526,6 +2526,51 @@ async function getTarget() {
   check('单页对话框：单选框且默认选中当前页', dlgSingle.type === 'radio' && dlgSingle.checked === 1 && dlgSingle.radios > 0, JSON.stringify(dlgSingle));
   await evalJS("document.getElementById('xdCancel').click(); true");
 
+  /* ---------- 画布拾取：语义锚点（2026-12-08） ---------- */
+  const anchorRes = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages[0];
+    var post = (p.nodes || []).filter(function (n) { return n.type === 'post' && !n.refId; })[0];
+    if (!post || typeof MD.anchorWithin !== 'function') return { ok: false, why: 'no post or helper' };
+    function mk(props) {
+      var n = JSON.parse(JSON.stringify(post));
+      n.props = props;
+      n.customRegions = [];
+      var box = document.createElement('div');
+      box.innerHTML = MD.renderNode(n);
+      return box;
+    }
+    var box = mk(post.props);
+    var el = box.querySelector('.wj-post-actions [data-region="comment"]');
+    if (!el) return { ok: false, why: 'no comment el' };
+    var anchor = MD.anchorWithin(box, el);
+    var again = MD.resolveAnchor(box, anchor) === el;
+    var props2 = JSON.parse(JSON.stringify(post.props));
+    props2.comments = '9999';
+    props2.supertopic = '测试超话';
+    var box2 = mk(props2);
+    var hit = MD.resolveAnchor(box2, anchor);
+    return { ok: again && !!hit && hit.getAttribute('data-region') === 'comment', again: again, hit: !!hit };
+  })()`);
+  check('拾取锚点：评论数 / 超话行变化后仍解析到原按钮', anchorRes.ok === true, JSON.stringify(anchorRes));
+
+  const anchorRepair = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages[0];
+    var post = (p.nodes || []).filter(function (n) { return n.type === 'post' && !n.refId; })[0];
+    if (!post) return { ok: false };
+    post.customRegions = post.customRegions || [];
+    var text = String((post.props || {}).content || '').split('\\n')[0].slice(0, 4);
+    post.customRegions.push({ key: 'pick_repair', label: '修复测试', path: [], hint: { tag: 'DIV', cls: 'wj-post-body', text: text } });
+    var res = MD.repairCustomRegions(s);
+    var r = post.customRegions.filter(function (x) { return x.key === 'pick_repair'; })[0];
+    var out = { anchor: !!r.anchor, broken: !!r._broken, changed: res.changed };
+    post.customRegions = post.customRegions.filter(function (x) { return x.key !== 'pick_repair'; });
+    MD.Store.saveNow();
+    return out;
+  })()`);
+  check('老区域（只有 path/hint）修复后补上语义锚点', anchorRepair.anchor === true && anchorRepair.broken === false, JSON.stringify(anchorRepair));
+
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();
