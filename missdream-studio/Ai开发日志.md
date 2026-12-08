@@ -186,6 +186,7 @@
 | 1.62 | 列表项不能单独配交互；OO 消息不能改颜色/字重 | ① 新增「列表项区域」：`getRegions` 在组件没有专门列表项区域时，按 `items` / 嵌套列表生成 `cell:<对象路径>`（如 `cell:items.2`、`cell:history.0.items.1`），运行时点击在 `[data-edit]`/`[data-img]` 上反查同一个键触发动作；`regionEl` 支持定位 `cell:` 键。② OO 单聊/群聊气泡与历史消息的 `text` 字段加 `rich: true`，渲染改 `richTextHTML(text, textFormat)`；`controlHTML` 的格式键改为按字段派生；历史消息用 `<div class="oo-h-text">` 避免 div 嵌在 p 里 | 272 项（**待跑**） |
 | 1.63 | 交互方案改为「画布拾取」：列表项自动区域不符合预期 | 移除 1.62 的 `cell:` 自动区域与其运行时兜底，改为：节点新增 `customRegions`（key / label / path / hint）；`MD.renderNode` 渲染时把组件 HTML 解析成 DOM，按 path 给元素补 `data-region`（路径失效时用 tag + class + 文字前缀找唯一匹配并回写 path，找不到标 `_broken`）；编辑器「+ 拾取元素」进入拾取态（hover 虚线框、点击绑定、Esc 取消），面板支持重拾取/删除；详情页拾取写到源节点，随 `syncPostRefs` 复制给引用节点 | 277/277 通过（2026-12-08） |
 | 1.64 | 页面菜单第二次打开会立刻消失：改名、复制详情页点了没反应 | 根因：`openPageMenu` 用 `document click {once:true}` 收菜单；菜单项点击里的 `stopPropagation` 让这个一次性监听永不触发、一直挂在 document 上，**下一次**打开菜单的点击冒泡到 document 就被它立刻关掉。改为 `pointerdown`（capture）+ 具名监听，`closePageMenu` 里显式移除。另修正回归断言：导出文件里页面 HTML 是 JSON 字符串，属性引号是 `\"`，原来找 `data-region="pick_` 永远不命中 | **277/277 通过（2026-12-08 00:32）** |
+| 1.65 | 导出只有「整包单文件」一种，无法按页交付 | `exporter.js` 分层：`collect` 收工程 → `buildPayload` → 运行时 `game` / `file` / `single` 三模式共用；新增 `buildPageHTML`（起点页 + goto 可达闭包，仍单文件）、`buildBatchPlan`（每页一文件 + `_manifest.json`，goto 改写为同目录文件链接）、`writeBatch`（File System Access API 写 `html/`，不支持时降级下载）；导出按钮改为下拉菜单 + 页面勾选对话框；批量模式登录态优先 localStorage、不可用退回 sessionStorage；`buildGameHTML` 签名与行为不变（回归依赖） | 289 项（**待跑**） |
 
 - 组件不能自由摆位/缩放；只能按栏目和“插入到选中之后”控制顺序。
 - 跨栏目“插入到选中之后”仍按栏目流走；同栏目最直观。
@@ -289,7 +290,7 @@ missdream-studio/
 ├─ index.html                 编辑器入口、顶栏、页面栏、组件库、属性面板、画布容器
 ├─ 打开网页工坊.cmd          双击启动编辑器
 ├─ 打开导出样例.cmd          双击打开导出样例
-├─ 跑回归.cmd                双击跑全部自动回归（起无头 Chrome → 277 项 → 关 Chrome → 写日志）
+├─ 跑回归.cmd                双击跑全部自动回归（起无头 Chrome → 289 项 → 关 Chrome → 写日志）
 ├─ 示例导出-微界.html        当前导出样例（33 页：微界 10 + OO 5 + 噼哩 4 + 论坛 5 + 官网 9，单文件）
 ├─ 网页工坊使用手册.md                  使用者说明
 ├─ Ai开发日志.md             本文档（原名 20261130.md → 20261203-0103.md → 20261204-0100.md → 20261205-0020.md → 20261205-0100.md → 20261205-0110.md → 20261205-1615.md → 20261205-2255.md → 20261205-2355.md → 20261206-0045.md → 20261206-0055.md → 20261206-0120.md → 20261206-0135.md → 20261206-0150.md → 20261206-0205.md → 20261206-0215.md → 20261206-0230.md → 20261206-0245.md → 20261206-0305.md → 20261206-0315.md → 当前名）
@@ -299,10 +300,11 @@ missdream-studio/
 │  ├─ page-css.js             页面 CSS（PAGE_CSS）、编辑器标注/帖子工具（EDITOR_CSS）、游戏弹层（GAME_CSS）
 │  ├─ components.js           56 个组件注册表（微界 13 + 噼哩 16 + 论坛 11 + OO 6 + 官网 6）、渲染、交互区域、computeFlow、syncPostRefs、超话协调、富文本净化/渲染/纯文本化
 │  ├─ store.js                默认工程（3 主 + 6 详情 + 微界登录 + OO 5 + 噼哩 4 + 论坛 5 + 官网 9）、localStorage 持久化、makeNode、旧工程升级/补页/通栏修复
-│  ├─ exporter.js             单文件导出、运行时（show/toggle/search/dynsearch/forumlogin/oologin/ooenter/ooselect/oologout/lightbox/reflow）
+│  ├─ exporter.js             三种导出（整包 / 单页闭包 / 批量多文件 + manifest）、统一运行时（show/toggle/search/dynsearch/forumlogin/oologin/lightbox/reflow）
 │  └─ editor.js               编辑器主逻辑（画布、选中、属性、帖子工具、详情页、页面栏、通用富文本弹窗、试玩）
+├─ html/                      导出产物：每页一个 HTML + _manifest.json（说明见该目录 README；生成物，不手改）
 ├─ dev/
-│  ├─ cdp-test.js             Chrome CDP 自动点测（277 项）
+│  ├─ cdp-test.js             Chrome CDP 自动点测（289 项）
 │  ├─ run-regression.ps1      一键回归：找 Chrome/Node → 起无头 Chrome → 跑 cdp-test → 关 Chrome → 写日志
 │  └─ cdp-shots.js            交付截图脚本
 └─ 效果图/

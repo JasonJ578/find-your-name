@@ -78,6 +78,7 @@
     bindInspector();
     bindRichEditor();
     bindMenu();
+    bindExportUI();
     bindPreview();
     bindModalInputs();
 
@@ -2685,7 +2686,10 @@
     $('#btnUndo').addEventListener('click', undo);
     $('#btnRedo').addEventListener('click', redo);
     $('#btnPreview').addEventListener('click', openPreview);
-    $('#btnExport').addEventListener('click', exportGame);
+    $('#btnExport').addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleExportMenu();
+    });
     $('#btnMenu').addEventListener('click', function (e) {
       e.stopPropagation();
       const m = $('#menu');
@@ -2913,6 +2917,141 @@
     const html = MD.Exporter.buildGameHTML(s, s.pages[0].id);
     MD.Exporter.download(MD.Exporter.safeName(s.name) + '.html', html, 'text/html;charset=utf-8');
     toast('已导出单文件游戏 HTML');
+  }
+
+  /* ============ 导出：单页 / 批量（2026-12-08 新增） ============ */
+  let exportMode = '';
+
+  function toggleExportMenu() {
+    const m = $('#exportMenu');
+    if (!m) return;
+    m.hidden = !m.hidden;
+  }
+
+  function bindExportUI() {
+    const menu = $('#exportMenu');
+    const dlg = $('#exportDlg');
+    if (menu) {
+      menu.addEventListener('click', function (e) {
+        const item = e.target.closest('[data-exp]');
+        if (!item) return;
+        menu.hidden = true;
+        const mode = item.getAttribute('data-exp');
+        if (mode === 'game') return exportGame();
+        openExportDialog(mode);
+      });
+    }
+    document.addEventListener('click', function (e) {
+      if (menu && !menu.hidden && !e.target.closest('#exportMenu') && !e.target.closest('#btnExport')) menu.hidden = true;
+    });
+    if ($('#xdClose')) $('#xdClose').addEventListener('click', closeExportDialog);
+    if ($('#xdCancel')) $('#xdCancel').addEventListener('click', closeExportDialog);
+    if ($('#xdAll')) {
+      $('#xdAll').addEventListener('change', function () {
+        const on = this.checked;
+        const box = $('#xdList');
+        if (!box) return;
+        box.querySelectorAll('input[data-page-id]').forEach(function (i) { i.checked = on; });
+      });
+    }
+    if ($('#xdGo')) $('#xdGo').addEventListener('click', runExport);
+    if (dlg) {
+      dlg.addEventListener('click', function (e) {
+        if (e.target === dlg) closeExportDialog();
+      });
+    }
+  }
+
+  function openExportDialog(mode) {
+    exportMode = mode;
+    const s = state();
+    const bySec = {};
+    s.pages.forEach(function (p) {
+      const k = p.section || 'weijie';
+      (bySec[k] = bySec[k] || []).push(p);
+    });
+    const order = (s.sections || []).map(function (x) { return x.id; });
+    const secName = function (id) {
+      const sec = (s.sections || []).find(function (x) { return x.id === id; });
+      return sec ? sec.name : (id || '其他');
+    };
+    const groups = order.concat(Object.keys(bySec).filter(function (k) { return order.indexOf(k) < 0; }));
+    let html = '';
+    groups.forEach(function (sid) {
+      const list = bySec[sid];
+      if (!list) return;
+      html += '<div class="xd-group"><b>' + MD.esc(secName(sid)) + '</b><div class="xd-rows">';
+      list.forEach(function (p) {
+        const cur = (s.activePage || s.pages[0].id) === p.id;
+        const checked = mode === 'single' ? (cur ? ' checked' : '') : ' checked';
+        html += '<label class="xd-row"><input type="' + (mode === 'single' ? 'radio' : 'checkbox') + '" name="xdPick"' +
+          ' data-page-id="' + MD.esc(p.id) + '"' + checked + '><span>' + MD.esc(p.name) + '</span><small>' + MD.esc(p.id) + '</small></label>';
+      });
+      html += '</div></div>';
+    });
+    $('#xdList').innerHTML = html;
+    $('#xdTitle').textContent = mode === 'single' ? '单页导出（含可达页面）' : '批量导出到 html/ 文件夹';
+    $('#xdHint').textContent = mode === 'single'
+      ? '选一个起点页：导出文件包含它和沿跳转可达的页面，仍是单个 HTML。'
+      : '勾选要导出的页面：每个页面写成一个独立 HTML，跳转自动链接到同目录文件。';
+    $('#xdAll').parentNode.hidden = mode === 'single';
+    $('#xdAll').checked = true;
+    $('#xdGo').textContent = mode === 'single' ? '导出单页' : '写入 html/';
+    $('#exportDlg').hidden = false;
+  }
+
+  function closeExportDialog() {
+    const dlg = $('#exportDlg');
+    if (dlg) dlg.hidden = true;
+  }
+
+  async function runExport() {
+    try {
+      const s = state();
+      const picked = Array.prototype.slice.call(document.querySelectorAll('#xdList input[data-page-id]:checked'));
+      const ids = picked.map(function (i) { return i.getAttribute('data-page-id'); });
+      if (!ids.length) {
+        toast('先勾选要导出的页面');
+        return;
+      }
+      if (exportMode === 'single') {
+        const pageId = ids[0];
+        const p = s.pages.find(function (x) { return x.id === pageId; });
+        const out = MD.Exporter.buildPageHTML(s, pageId);
+        const file = MD.Exporter.safeName(pageId + '-' + (p ? p.name : pageId)) + '.html';
+        await saveExportFiles([{ id: pageId, name: p ? p.name : pageId, file: file, html: out.html }], null, '单页');
+        return;
+      }
+      const plan = MD.Exporter.buildBatchPlan(s, ids);
+      await saveExportFiles(plan.files, plan.manifest, '批量');
+    } catch (e) {
+      toast('导出失败：' + (e && e.message ? e.message : e));
+    }
+  }
+
+  async function saveExportFiles(files, manifest, label) {
+    const go = $('#xdGo');
+    if (go) go.disabled = true;
+    try {
+      const r = await MD.Exporter.writeBatch(files, manifest);
+      if (r.status === 'ok') {
+        toast(label + '：已写入 ' + r.written + ' 个文件到 ' + r.dir + '/');
+        closeExportDialog();
+        return;
+      }
+      if (r.status === 'cancel') return;
+      if (r.status === 'unsupported') {
+        MD.Exporter.downloadBatch(files);
+        toast(label + '：浏览器不支持直接写文件夹，已下载 ' + files.length + ' 个文件，请放进 missdream-studio/html/');
+        closeExportDialog();
+        return;
+      }
+      toast(label + '失败：' + (r.error || '未知错误'));
+    } catch (e) {
+      toast(label + '失败：' + (e && e.message));
+    } finally {
+      if (go) go.disabled = false;
+    }
   }
 
   function exportProject() {

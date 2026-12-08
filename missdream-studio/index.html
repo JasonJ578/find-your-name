@@ -100,6 +100,29 @@
     <div class="menu-item" data-menu="clearLocal">清除本地缓存</div>
   </div>
 
+  <div id="exportMenu" hidden>
+    <div class="menu-item" data-exp="game">整包单文件 HTML（全部页面）</div>
+    <div class="menu-item" data-exp="single">单页导出…（含可达页面）</div>
+    <div class="menu-item" data-exp="batch">批量导出到 html/ 文件夹…</div>
+  </div>
+
+  <div id="exportDlg" hidden>
+    <div class="xd-card">
+      <div class="xd-head">
+        <b id="xdTitle">导出页面</b>
+        <button id="xdClose" class="icon-btn" title="关闭">×</button>
+      </div>
+      <p class="xd-hint" id="xdHint"></p>
+      <div id="xdList" class="xd-list"></div>
+      <div class="xd-foot">
+        <label class="xd-all"><input type="checkbox" id="xdAll" checked> 全选</label>
+        <span class="spacer"></span>
+        <button id="xdCancel" class="btn">取消</button>
+        <button id="xdGo" class="btn primary">写入 html/</button>
+      </div>
+    </div>
+  </div>
+
   <div id="previewOverlay" hidden>
     <div class="pv-bar">
       <b>试玩预览</b>

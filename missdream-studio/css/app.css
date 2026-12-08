@@ -429,6 +429,43 @@ button:disabled { opacity: 0.35; cursor: default; }
 .menu-item:hover { background: var(--panel-2); }
 .menu-sep { height: 1px; background: var(--line); margin: 6px 4px; }
 
+/* ---------------- 导出菜单 / 对话框 ---------------- */
+#exportMenu {
+  position: fixed; top: 49px; right: 56px; width: 246px;
+  background: #1b1e25; border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  z-index: 60;
+}
+#exportDlg {
+  position: fixed; inset: 0; z-index: 1200;
+  background: rgba(8, 9, 12, 0.72);
+  display: flex; align-items: center; justify-content: center;
+}
+#exportDlg[hidden] { display: none; }
+.xd-card {
+  width: 620px; max-width: 92vw; max-height: 80vh;
+  display: flex; flex-direction: column;
+  background: #1b1e25; border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.xd-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-bottom: 1px solid var(--line);
+}
+.xd-head b { font-size: 13px; }
+.xd-hint { margin: 10px 14px 0; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.xd-list { padding: 8px 14px; overflow: auto; flex: 1; }
+.xd-group { margin: 8px 0 12px; }
+.xd-group > b { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.04em; }
+.xd-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.xd-row { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 4px 6px; border-radius: 6px; }
+.xd-row:hover { background: var(--panel-2); }
+.xd-row small { color: var(--muted); font-size: 10px; margin-left: auto; }
+.xd-foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.xd-all { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.xd-foot .spacer { flex: 1; }
+
 /* ---------------- Toast / 崩溃 ---------------- */
 #toastHost {
   position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%);

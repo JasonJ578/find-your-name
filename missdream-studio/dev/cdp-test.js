@@ -2451,6 +2451,81 @@ async function getTarget() {
   await sleep(800);
   check('OO 导出里点联系人「牧星者」回主界面', (await evalJS("document.title")) === 'OO 主界面');
 
+  /* ---------- 导出：单页 / 批量 / 对话框（2026-12-08） ---------- */
+  /* 前面的测试最后停在导出文件，先回编辑器 */
+  await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href });
+  await sleep(1800);
+  const expApi = await evalJS(`(function(){
+    var E = MD.Exporter;
+    var st = MD.Store.get();
+    var page = st.pages[0].id;
+    var single = E.buildPageHTML(st, page);
+    var plan = E.buildBatchPlan(st, [st.pages[0].id, st.pages[1].id]);
+    var f0 = plan.files[0];
+    return {
+      api: typeof E.buildPageHTML === 'function' && typeof E.buildBatchPlan === 'function' && typeof E.writeBatch === 'function',
+      singleOk: single.pages.length >= 1 && single.html.indexOf('"start":"' + page + '"') >= 0 && single.html.indexOf('data-node-id') >= 0,
+      files: plan.files.length,
+      names: plan.files.map(function(f){return f.file;}),
+      unique: (plan.files[0].file !== plan.files[1].file),
+      manifest: plan.manifest.pages.length === 2 && plan.manifest.formatVersion === 2 && plan.manifest.mode === 'batch',
+      ownPages: f0.html.indexOf('"pages":{"' + st.pages[0].id + '":') >= 0,
+      link: f0.html.indexOf(encodeURIComponent(plan.files[1].file)) >= 0,
+      noOtherPage: f0.html.indexOf('"pages":{"' + st.pages[1].id + '":') < 0
+    };
+  })()`);
+  check('导出 API：单页 / 批量 / 写入都存在', expApi.api === true, JSON.stringify(expApi));
+  check('单页导出：含起点页与可达闭包', expApi.singleOk === true, JSON.stringify(expApi));
+  check('批量导出：每页一个文件且文件名唯一', expApi.files === 2 && expApi.unique === true, JSON.stringify(expApi.names));
+  check('批量导出：manifest 记录格式版本与页面', expApi.manifest === true, JSON.stringify(expApi));
+  check('批量导出：单文件只含自己的页面', expApi.ownPages === true && expApi.noOtherPage === true, JSON.stringify(expApi));
+  check('批量导出：跳转链接指向同目录文件', expApi.link === true, JSON.stringify(expApi));
+
+  const fallback = await evalJS(`(function(){
+    var old = window.showDirectoryPicker;
+    var had = typeof old === 'function';
+    try { delete window.showDirectoryPicker; } catch (e) { window.showDirectoryPicker = undefined; }
+    return MD.Exporter.writeBatch([{ file: 'x.html', html: '<i>x</i>' }], null).then(function (r) {
+      if (had) window.showDirectoryPicker = old;
+      return { status: r.status, had: had };
+    });
+  })()`);
+  check('写入不支持时降级为下载（unsupported）', fallback.status === 'unsupported', JSON.stringify(fallback));
+
+  await evalJS("document.getElementById('btnExport').click(); true");
+  await sleep(150);
+  check('导出按钮弹出三种导出方式', (await evalJS("(function(){var m=document.getElementById('exportMenu');return !!m && !m.hidden;})()")) === true);
+  await evalJS("(function(){var it=document.querySelector('#exportMenu [data-exp=\\\"batch\\\"]');if(!it)return false;it.click();return true;})()");
+  await sleep(150);
+  const dlgBatch = await evalJS(`(function(){
+    var d = document.getElementById('exportDlg');
+    var rows = document.querySelectorAll('#xdList input[data-page-id]');
+    return {
+      open: !!d && !d.hidden,
+      rows: rows.length,
+      checked: document.querySelectorAll('#xdList input[data-page-id]:checked').length,
+      total: MD.Store.get().pages.length,
+      go: document.getElementById('xdGo').textContent
+    };
+  })()`);
+  check('批量对话框：列出全部页面并默认全选', dlgBatch.open && dlgBatch.rows === dlgBatch.total && dlgBatch.checked === dlgBatch.total, JSON.stringify(dlgBatch));
+  check('批量对话框：按钮为「写入 html/」', dlgBatch.go.indexOf('html/') >= 0, dlgBatch.go);
+  await evalJS("document.getElementById('xdCancel').click(); true");
+  await sleep(100);
+  check('导出对话框可关闭', (await evalJS("document.getElementById('exportDlg').hidden")) === true);
+
+  await evalJS("document.getElementById('btnExport').click(); true");
+  await sleep(120);
+  await evalJS("(function(){var it=document.querySelector('#exportMenu [data-exp=\\\"single\\\"]');if(!it)return false;it.click();return true;})()");
+  await sleep(150);
+  const dlgSingle = await evalJS(`(function(){
+    var r = document.querySelectorAll('#xdList input[data-page-id]');
+    var c = document.querySelectorAll('#xdList input[data-page-id]:checked');
+    return { radios: r.length, checked: c.length, type: r[0] ? r[0].type : '' };
+  })()`);
+  check('单页对话框：单选框且默认选中当前页', dlgSingle.type === 'radio' && dlgSingle.checked === 1 && dlgSingle.radios > 0, JSON.stringify(dlgSingle));
+  await evalJS("document.getElementById('xdCancel').click(); true");
+
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();
