@@ -1990,6 +1990,83 @@ async function getTarget() {
   })()`);
   await sleep(400);
 
+  /* ---------- 空间侧栏：账号标识 / 同账号同步 ---------- */
+  const sideInfo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'b_space'; })[0];
+    var n = p && p.nodes.filter(function(x){ return x.type === 'biliSpaceSidebar'; })[0];
+    var def = MD.COMPONENTS.biliSpaceSidebar;
+    var hasField = (def.fields || []).some(function(f){ return f.key === 'space'; });
+    return { space: n && n.props.space, hasField: hasField, id: n && n.id };
+  })()`);
+  check('空间侧栏默认带账号标识字段', sideInfo.space === 'linwan' && sideInfo.hasField === true, JSON.stringify(sideInfo));
+
+  const sideSync = await evalJS(`(function(){
+    var s = { pages: [
+      { id: 'sx1', section: 'bili', nodes: [{ id: 's1', type: 'biliSpaceSidebar', props: { space: 'linwan', uid: '111', school: 'A' } }] },
+      { id: 'sx2', section: 'bili', nodes: [{ id: 's2', type: 'biliSpaceSidebar', props: { space: 'linwan', uid: '222', school: 'B' } }] },
+      { id: 'sx3', section: 'bili', nodes: [{ id: 's3', type: 'biliSpaceSidebar', props: { space: 'other', uid: '333', school: 'C' } }] }
+    ] };
+    s.pages[0].nodes[0].props.uid = '999';
+    var changed = MD.Store.syncBiliChrome(s, s.pages[0].nodes[0]);
+    return { changed: changed, same: s.pages[1].nodes[0].props.uid, other: s.pages[2].nodes[0].props.uid };
+  })()`);
+  check('侧栏同账号同步、不同账号不串', sideSync.changed === 1 && sideSync.same === '999' && sideSync.other === '333', JSON.stringify(sideSync));
+
+  await evalJS(`(function(){
+    var s = MD.Store.get();
+    var sp = s.pages.filter(function(x){ return x.id === 'b_space'; })[0];
+    var dyn = s.pages.filter(function(x){ return x.id === 'b_dynamic'; })[0];
+    var src = sp.nodes.filter(function(x){ return x.type === 'biliSpaceSidebar'; })[0];
+    var clone = JSON.parse(JSON.stringify(src));
+    clone.id = 'n_test_side';
+    clone.x = 760;
+    clone.y = 330;
+    clone.w = 220;
+    clone.props.uid = '000';
+    dyn.nodes.push(clone);
+    MD.Store.saveNow();
+    return true;
+  })()`);
+  await evalJS(`(function(){
+    var root = document.getElementById('stage').__md.root;
+    var el = root.querySelector('.md-node[data-node-id="${sideInfo.id}"]');
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, button: 0, pointerId: 44, pointerType: 'mouse',
+      clientX: r.left + 10, clientY: r.top + 10, screenX: r.left + 10, screenY: r.top + 10
+    }));
+    return true;
+  })()`);
+  await sleep(300);
+  await evalJS(`(function(){
+    var i = document.querySelector('#inspector [data-path="uid"]');
+    if (!i) return false;
+    i.focus();
+    i.value = '20261208';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(500);
+  const sideHook = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var dyn = s.pages.filter(function(x){ return x.id === 'b_dynamic'; })[0];
+    var n = dyn.nodes.filter(function(x){ return x.id === 'n_test_side'; })[0];
+    return { uid: n && n.props.uid, space: n && n.props.space };
+  })()`);
+  check('编辑器改侧栏 UID → 同账号侧栏同步', sideHook.uid === '20261208', JSON.stringify(sideHook));
+  await evalJS(`(function(){
+    var s = MD.Store.get();
+    var dyn = s.pages.filter(function(x){ return x.id === 'b_dynamic'; })[0];
+    dyn.nodes = dyn.nodes.filter(function(x){ return x.id !== 'n_test_side'; });
+    var sp = s.pages.filter(function(x){ return x.id === 'b_space'; })[0];
+    var src = sp.nodes.filter(function(x){ return x.id === '${sideInfo.id}'; })[0];
+    if (src) src.props.uid = '174384877';
+    MD.Store.saveNow();
+    return true;
+  })()`);
+
   /* ---------- 页面复制 / 重命名：标签栏右键 + 侧栏 ⋯ ---------- */
   /* 上面噼哩测试把分区切到了 bili；标签栏只显示当前分区，先切回微界再点 p1 */
   await evalJS("document.querySelector('[data-section=\"weijie\"]').click(); true");

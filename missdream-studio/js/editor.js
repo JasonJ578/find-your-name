@@ -2334,7 +2334,7 @@
       if (!live) renderInspector();
       return;
     }
-    if (node.type === 'biliSpaceBanner' || node.type === 'biliSpaceTabs') {
+    if (node.type === 'biliSpaceBanner' || node.type === 'biliSpaceTabs' || node.type === 'biliSpaceSidebar') {
       if (MD.Store.syncBiliChrome) MD.Store.syncBiliChrome(state(), node);
       MD.Store.saveSoon();
       renderCanvasSoon();

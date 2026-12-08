@@ -1487,6 +1487,7 @@
       { key: 'live', label: 'TA 的直播间' },
     ],
     fields: [
+      { key: 'space', label: '账号标识（同账号同步）', type: 'text' },
       { key: 'uid', label: 'UID', type: 'text' },
       { key: 'birthday', label: '生日', type: 'text' },
       { key: 'school', label: '学校', type: 'text' },
@@ -1496,6 +1497,7 @@
       { key: 'liveText', label: '直播间文案', type: 'textarea' },
     ],
     defaults: {
+      space: 'linwan',
       uid: '174384877',
       birthday: '06-22',
       school: '南城大学',

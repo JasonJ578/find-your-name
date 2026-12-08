@@ -1606,7 +1606,7 @@
     pages.forEach(function (p) {
       if (p.section !== 'bili') return;
       (p.nodes || []).forEach(function (n) {
-        if (n.type !== 'biliSpaceBanner' && n.type !== 'biliSpaceTabs') return;
+        if (n.type !== 'biliSpaceBanner' && n.type !== 'biliSpaceTabs' && n.type !== 'biliSpaceSidebar') return;
         n.props = n.props || {};
         if (n.props.space == null) {
           n.props.space = 'linwan';
