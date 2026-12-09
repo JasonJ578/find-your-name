@@ -1836,9 +1836,11 @@ async function getTarget() {
   const ooPvClose = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
   check('👥 动作可反复切换（逻辑层；抽屉盖住图标时用空白处收起）', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
   await sleep(600);
+  const ooPvTitleBefore = await pvTitle();
   const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.indexOf('高三')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
-  check('试玩：群页点联系人里的群可切换', (await pvTitle()) === '群聊 · 高三（3）班', JSON.stringify({ clicked: ooPvSwitch, title: await pvTitle() }));
+  const ooPvSwitched = await pvEval("var t=d.querySelector('.oo-gchat-title b');var m=d.querySelector('.oo-gm-card b');return { chat: t?t.textContent:'', member: m?m.textContent:'' };");
+  check('试玩：群页点联系人里的群原地切换', ooPvSwitch === true && ooPvSwitched.chat === '高三（3）班 · 毕业前夜' && ooPvSwitched.member === '高三（3）班 · 毕业前夜' && (await pvTitle()) === ooPvTitleBefore, JSON.stringify({ clicked: ooPvSwitch, before: ooPvTitleBefore, after: await pvTitle(), chat: ooPvSwitched.chat, member: ooPvSwitched.member }));
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 
@@ -2528,6 +2530,32 @@ async function getTarget() {
   await sleep(800);
   check('OO 导出里点联系人「牧星者」回主界面', (await evalJS("document.title")) === 'OO 主界面');
 
+  /* ---------- OO 群：原地切换 + 历史搜索（2026-12-08） ---------- */
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='高三（3）班 · 毕业前夜'){cs[i].click();return true;}}return false;})()");
+  await sleep(900);
+  const beforeSwitch = await evalJS("(function(){return { title: document.title, url: location.href };})()");
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='南城大学 · 动画社'){cs[i].click();return true;}}return false;})()");
+  await sleep(800);
+  const afterSwitch = await evalJS("(function(){var c=document.querySelector('.oo-gchat-title b');var m=document.querySelector('.oo-gm-card b');return { title: document.title, url: location.href, chat: c ? c.textContent : '', member: m ? m.textContent : '' };})()");
+  check('群间切换：聊天/成员原地换、页面不跳', afterSwitch.title === beforeSwitch.title && afterSwitch.url === beforeSwitch.url && afterSwitch.chat === '南城大学 · 动画社' && afterSwitch.member === '南城大学 · 动画社', JSON.stringify(afterSwitch));
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='捕梦网筹备组'){cs[i].click();return true;}}return false;})()");
+  await sleep(800);
+  const backGroup = await evalJS("(function(){var c=document.querySelector('.oo-gchat-title b');return { title: document.title, chat: c ? c.textContent : '' };})()");
+  check('群间切换：可切回原群', backGroup.chat === '捕梦网筹备组' && backGroup.title === beforeSwitch.title, JSON.stringify(backGroup));
+
+  await evalJS("document.querySelector('.oo-gchat [data-region=\"history\"]').click(); true");
+  await sleep(400);
+  const histBase = await evalJS("(function(){var p=document.querySelector('.oo-history');var msgs=p.querySelectorAll('.oo-h-msg');var vis=0;for(var i=0;i<msgs.length;i++){if(!msgs[i].hidden)vis++;}return { panel: !p.hidden, vis: vis, input: !!p.querySelector('.oo-h-search-input'), empty: p.querySelector('.oo-h-empty') ? p.querySelector('.oo-h-empty').hidden : null };})()");
+  check('群历史：搜索框是真输入框、面板可打开', histBase.panel === true && histBase.input === true && histBase.vis > 0, JSON.stringify(histBase));
+  await evalJS("(function(){var i=document.querySelector('.oo-history .oo-h-search-input');if(!i)return false;i.value='海报';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
+  await sleep(400);
+  const histHit = await evalJS("(function(){var p=document.querySelector('.oo-history');var msgs=p.querySelectorAll('.oo-h-msg');var vis=0,hit=0;for(var i=0;i<msgs.length;i++){if(!msgs[i].hidden){vis++;if(msgs[i].textContent.indexOf('海报')>=0)hit++;}}var e=p.querySelector('.oo-h-empty');return { vis: vis, hit: hit, emptyHidden: e ? e.hidden : null };})()");
+  check('群历史：关键词过滤命中', histHit.vis > 0 && histHit.hit === histHit.vis, JSON.stringify(histHit));
+  await evalJS("(function(){var i=document.querySelector('.oo-history .oo-h-search-input');if(!i)return false;i.value='不存在的关键词xyz';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
+  await sleep(400);
+  const histEmpty = await evalJS("(function(){var p=document.querySelector('.oo-history');var msgs=p.querySelectorAll('.oo-h-msg');var vis=0;for(var i=0;i<msgs.length;i++){if(!msgs[i].hidden)vis++;}var e=p.querySelector('.oo-h-empty');return { vis: vis, emptyHidden: e ? e.hidden : null };})()");
+  check('群历史：无命中显示空状态', histEmpty.vis === 0 && histEmpty.emptyHidden === false, JSON.stringify(histEmpty));
+
   /* ---------- 导出：单页 / 批量 / 对话框（2026-12-08） ---------- */
   /* 前面的测试最后停在导出文件，先回编辑器 */
   await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href });
@@ -2557,6 +2585,27 @@ async function getTarget() {
   check('批量导出：manifest 记录格式版本与页面', expApi.manifest === true, JSON.stringify(expApi));
   check('批量导出：单文件只含自己的页面', expApi.ownPages === true && expApi.noOtherPage === true, JSON.stringify(expApi));
   check('批量导出：跳转链接指向同目录文件', expApi.link === true, JSON.stringify(expApi));
+
+  const ooGroupData = await evalJS(`(function(){
+    var s = MD.Store.get();
+    function act(id, key){
+      var p = s.pages.filter(function (x) { return x.id === id; })[0];
+      var c = p && p.nodes.filter(function (n) { return n.type === 'ooContacts'; })[0];
+      var a = c && c.regionActions && c.regionActions[key];
+      return a && a[0] ? a[0].type : '';
+    }
+    var html = MD.Exporter.buildGameHTML(s, 'o_main');
+    var single = MD.Exporter.buildPageHTML(s, 'o_group');
+    return {
+      group: act('o_group', 'conv.2'),
+      main: act('o_main', 'conv.2'),
+      hasGroups: html.indexOf('"ooGroups"') >= 0,
+      single: single.pages
+    };
+  })()`);
+  check('群页联系人用 oogroupswitch、主界面仍是 goto', ooGroupData.group === 'oogroupswitch' && ooGroupData.main === 'goto', JSON.stringify(ooGroupData));
+  check('导出 payload 含 ooGroups', ooGroupData.hasGroups === true, String(ooGroupData.hasGroups));
+  check('单页闭包包含群切换目标', ['o_group', 'o_group_class', 'o_group_club'].every(function (id) { return ooGroupData.single.indexOf(id) >= 0; }), JSON.stringify(ooGroupData.single));
 
   const fallback = await evalJS(`(function(){
     var old = window.showDirectoryPicker;
@@ -2647,6 +2696,51 @@ async function getTarget() {
     return out;
   })()`);
   check('老区域（只有 path/hint）修复后补上语义锚点', anchorRepair.anchor === true && anchorRepair.broken === false, JSON.stringify(anchorRepair));
+
+  /* ---------- 转发帖：内嵌原帖（2026-12-09） ---------- */
+  const fwData = await evalJS(`(function(){
+    var base = { avatar: 'x', name: '转发者', time: '1 小时前 · 来自 微界网页版', content: '转发评论', reposts: '1', comments: '2', likes: '3', verified: false };
+    function box(extra){
+      var p = Object.assign({}, base, extra);
+      var d = document.createElement('div');
+      d.innerHTML = MD.renderNode({ id: 'n_fw', type: 'post', x: 0, y: 0, w: 600, props: p });
+      return d;
+    }
+    var off = box({ fwOn: false });
+    var text = box({ fwOn: true, fwName: '原作者', fwTime: '昨天', fwContent: '原帖正文', fwMedia: 'none' });
+    var img = box({ fwOn: true, fwName: '原作者', fwContent: '原帖正文', fwMedia: 'image', fwImage: 'data:image/png;base64,AA' });
+    var vid = box({ fwOn: true, fwName: '原作者', fwContent: '原帖正文', fwMedia: 'video', fwImage: 'data:image/png;base64,AA', fwVideoDuration: '03:21' });
+    return {
+      off: off.querySelectorAll('.wj-embed').length,
+      text: text.querySelectorAll('.wj-embed').length,
+      textBody: text.querySelector('.wj-embed-body') ? text.querySelector('.wj-embed-body').textContent : '',
+      imgMedia: img.querySelectorAll('.wj-embed-media img').length,
+      vidBox: vid.querySelectorAll('.wj-embed-video').length,
+      vidPlay: vid.querySelectorAll('.wj-embed-play').length,
+      vidDur: vid.querySelector('.wj-embed-dur') ? vid.querySelector('.wj-embed-dur').textContent : '',
+      regions: text.querySelectorAll('.wj-embed [data-region], .wj-embed [data-panel]').length,
+      more: text.querySelectorAll('.wj-embed .wj-more').length
+    };
+  })()`);
+  check('转发帖：未开启时与旧帖输出一致', fwData.off === 0, JSON.stringify(fwData));
+  check('转发帖：开启后显示内嵌原帖作者/正文', fwData.text === 1 && fwData.textBody === '原帖正文', JSON.stringify(fwData));
+  check('转发帖：内嵌卡片没有交互区域和详情入口', fwData.regions === 0 && fwData.more === 0, JSON.stringify(fwData));
+  check('转发帖：图片媒体渲染', fwData.imgMedia === 1, JSON.stringify(fwData));
+  check('转发帖：视频媒体渲染为黑底 + 播放键 + 时长', fwData.vidBox === 1 && fwData.vidPlay === 1 && fwData.vidDur === '03:21', JSON.stringify(fwData));
+
+  const fwDemo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'p1'; })[0];
+    var list = p.nodes.filter(function(n){ return n.type === 'post' && n.props && n.props.fwOn; });
+    var src = list[0];
+    var ref = null;
+    s.pages.forEach(function(pg){ (pg.nodes||[]).forEach(function(n){ if (n.refId && src && n.refId === src.id) ref = n; }); });
+    return { count: list.length, fwName: src ? src.props.fwName : '', pages: s.pages.length, detailFw: ref ? !!ref.props.fwOn : false, embed: src ? src.props.fwContent : '' };
+  })()`);
+  check('默认工程含一条转发帖示例', fwDemo.count === 1 && fwDemo.fwName === '林晚', JSON.stringify(fwDemo));
+  check('转发帖详情页引用同步内嵌原帖', fwDemo.detailFw === true, JSON.stringify(fwDemo));
+  const fwExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
+  check('导出文件包含转发帖内嵌卡片', fwExport.indexOf('wj-embed') >= 0);
 
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);

@@ -1936,7 +1936,11 @@
   function nodeInspectorHTML(view, content) {
     const def = MD.COMPONENTS[content.type];
     if (!def) return '<div class="insp-section">未知组件</div>';
-    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props, '')).join('');
+    const fields = (def.fields || []).filter(function (f) {
+      if (!f.dependsOn) return true;
+      const p = content.props || {};
+      return typeof f.dependsOn === 'function' ? !!f.dependsOn(p) : !!p[f.dependsOn];
+    }).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props, '')).join('');
     const regions = getRegions(content);
     const interaction = content.type === 'hotspot'
       ? actionsHTML(content, null)
@@ -2123,6 +2127,7 @@
       '<option value="setVar">设置变量</option>' +
       '<option value="search">打开搜索</option>' +
       '<option value="dynsearch">搜索动态</option>' +
+      '<option value="oogroupswitch">群间切换（OO 群）</option>' +
       '<option value="forumlogin">登录校验（论坛）</option>' +
       '<option value="oologin">OO 登录校验</option>' +
       '<option value="ooenter">OO 初始账号进入</option>' +
@@ -2162,6 +2167,11 @@
                 '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
                 pageOptionsHTML(a.page) +
                 '</select><span class="act-hint">命中后只显示相关动态</span>';
+            } else if (a.type === 'oogroupswitch') {
+              params =
+                '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
+                pageOptionsHTML(a.page) +
+                '</select><span class="act-hint">在同一页原地切换 OO 群聊</span>';
             } else if (a.type === 'forumlogin') {
               params = '<span class="act-hint">校验论坛顶栏的账号密码，成功后解锁论坛</span>';
             } else if (a.type === 'oologin') {
@@ -2348,6 +2358,12 @@
       if (path === 'supertopicPage' && !live) renderInspector();
       return;
     }
+    if (node.type === 'post' && (path === 'fwOn' || path === 'fwMedia')) {
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      renderInspector();
+      return;
+    }
     const topicField = node.type === 'forumTopicList' ? path.match(/^items\.(\d+)\.(link|targetPage)$/) : null;
     if (topicField) {
       syncForumTopicAction(node, Number(topicField[1]));
@@ -2485,6 +2501,13 @@
         return (p.nodes || []).some(function (n) { return n.type === 'biliDynamicCard'; });
       });
       return { type: 'dynsearch', page: dyn ? dyn.id : (state().pages[0] || {}).id };
+    }
+    if (type === 'oogroupswitch') {
+      const g = state().pages.find(function (p) { return p.id === 'o_group'; }) ||
+        state().pages.find(function (p) {
+          return p.section === 'oo' && (p.nodes || []).some(function (n) { return n.type === 'ooGroupChat'; });
+        });
+      return { type: 'oogroupswitch', page: g ? g.id : '' };
     }
     if (type === 'forumlogin') return { type: 'forumlogin' };
     if (type === 'oologin') {
@@ -3131,6 +3154,7 @@
           if (MD.Store.repairFullWidthBlocks) MD.Store.repairFullWidthBlocks(s);
           if (MD.Store.seedOOPages) MD.Store.seedOOPages(s);
           if (MD.Store.seedOfficialPages) MD.Store.seedOfficialPages(s);
+          if (MD.Store.upgradeOOGroupSwitch) MD.Store.upgradeOOGroupSwitch(s);
           if (!s.pages.some((p) => p.id === s.activePage)) s.activePage = s.pages[0].id;
           MD.Store.replace(s);
           undoStack.length = 0;

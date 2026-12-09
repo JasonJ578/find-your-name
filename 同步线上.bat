@@ -1,4 +1,5 @@
 @echo off
+chcp 936 >nul
 cd /d "%~dp0"
 title 同步线上版本
 echo ========================================
@@ -26,13 +27,16 @@ echo [1/2] 拉取线上最新...
 git fetch origin
 if errorlevel 1 goto error
 
+powershell -NoProfile -ExecutionPolicy Bypass -File "tools\git\版本署名.ps1" -From HEAD -To origin/main -Title "线上新版本"
+echo.
+
 echo [2/2] 覆盖本地...
 git reset --hard origin/main
 if errorlevel 1 goto error
 
 echo.
-echo 完成。当前版本：
-git log --oneline -1
+echo 完成。
+powershell -NoProfile -ExecutionPolicy Bypass -File "tools\git\版本署名.ps1" -Current
 echo.
 pause
 exit /b 0

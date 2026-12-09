@@ -173,12 +173,23 @@
           avatar: AV.night,
           name: '夜航星',
           time: '5 小时前 · 来自 微界网页版',
-          content: '新小样的鼓组重做了三版，还是不对。\n有人听过原版吗？',
+          content: '重听了林晚昨晚那条，消防通道那句还是起鸡皮疙瘩。',
           image: '',
           reposts: '24',
           comments: '118',
           likes: '912',
           verified: false,
+          fwOn: true,
+          fwMedia: 'image',
+          fwAvatar: AV.lin,
+          fwName: '林晚',
+          fwVerified: true,
+          fwTime: '3 小时前 · 来自 微界网页版',
+          fwSupertopic: '捕梦网',
+          fwContent: '昨晚 23:40 我还在办公室，整层楼只剩我一个。\n走的时候，消防通道的门是从里面反锁的。\n\n《捕梦网》还差最后一段，明天见。',
+          fwContentFormat: 'text',
+          fwImage: studioCover,
+          fwVideoDuration: '',
           commentList: C2,
           repostList: R2,
         },
@@ -1123,15 +1134,17 @@
         const x = opt && typeof opt.x === 'number' ? opt.x : 620;
         const w = opt && typeof opt.w === 'number' ? opt.w : 380;
         const singleTo = opt && opt.singleTo;
+        const switchGroups = !!(opt && opt.switchGroups);
+        const gAct = function (page) { return [{ type: switchGroups ? 'oogroupswitch' : 'goto', page: page }]; };
         const acts = {
           me: [{ type: 'toast', text: '示例：个人资料' }],
           search: [{ type: 'toast', text: '示例：搜索' }],
           'conv.0': singleTo
             ? [{ type: 'goto', page: singleTo }]
             : [{ type: 'toast', text: '示例：牧星者' }],
-          'conv.1': [{ type: 'goto', page: 'o_group' }],
-          'conv.2': [{ type: 'goto', page: 'o_group_class' }],
-          'conv.3': [{ type: 'goto', page: 'o_group_club' }],
+          'conv.1': gAct('o_group'),
+          'conv.2': gAct('o_group_class'),
+          'conv.3': gAct('o_group_club'),
           'conv.4': [{ type: 'toast', text: '示例：切换会话' }],
           'conv.5': [{ type: 'toast', text: '示例：切换会话' }],
         };
@@ -1170,13 +1183,19 @@
         });
       }
       function groupPage(id, name, url, chat, members) {
+        const memberCfg = Object.assign({
+          groupName: chat.title,
+          groupNo: chat.groupNo,
+          announce: chat.announce,
+          count: chat.memberCount,
+        }, members || {});
         return {
           id: id, section: 'oo', name: name, url: url, background: '#eef3fa',
           nodes: [
             ooTitlebarNode(),
             groupChatNode(chat),
-            groupMembersNode(members),
-            ooContactsNode({ x: 620, w: 380, singleTo: 'o_main' }),
+            groupMembersNode(memberCfg),
+            ooContactsNode({ x: 620, w: 380, singleTo: 'o_main', switchGroups: true }),
           ],
         };
       }
@@ -1830,9 +1849,9 @@
     return (n && n.props && n.props.account) || 'chujuan';
   }
 
-  function ooDefaultConvAction(name, isMain) {
+  function ooDefaultConvAction(name, isMain, isGroupPage) {
     const page = OO_GROUP_TARGETS[name];
-    if (page) return [{ type: 'goto', page: page }];
+    if (page) return [{ type: isGroupPage ? 'oogroupswitch' : 'goto', page: page }];
     if (name === '牧星者') {
       return isMain
         ? [{ type: 'toast', text: '示例：牧星者' }]
@@ -1901,7 +1920,7 @@
         const keep = own[name];
         t.node.regionActions['conv.' + i] = keep
           ? JSON.parse(JSON.stringify(keep))
-          : ooDefaultConvAction(name, isMain);
+          : ooDefaultConvAction(name, isMain, t.page.id.indexOf('o_group') === 0);
       });
       const after = JSON.stringify({
         items: t.node.props.items,
@@ -2090,6 +2109,44 @@
 
   const OO_GROUP_PAGE_IDS = ['o_group', 'o_group_class', 'o_group_club'];
 
+  /* 群页联系人栏：群会话的 goto 改成 oogroupswitch（原地切换），幂等。 */
+  function upgradeOOGroupSwitch(s) {
+    let changed = 0;
+    (s.pages || []).forEach(function (p) {
+      if (p.section !== 'oo' || p.id.indexOf('o_group') !== 0) return;
+      const chat = (p.nodes || []).find(function (n) { return n.type === 'ooGroupChat'; });
+      const members = (p.nodes || []).find(function (n) { return n.type === 'ooGroupMembers'; });
+      if (chat && members) {
+        const cp = chat.props || {};
+        const mp = members.props || (members.props = {});
+        const defs = (MD.COMPONENTS.ooGroupMembers || {}).defaults || {};
+        [['groupName', cp.title], ['groupNo', cp.groupNo], ['announce', cp.announce], ['count', cp.memberCount]].forEach(function (pair) {
+          const k = pair[0];
+          const v = pair[1];
+          if (v == null) return;
+          if (mp[k] != null && mp[k] !== '' && mp[k] !== defs[k]) return;
+          if (mp[k] !== v) {
+            mp[k] = v;
+            changed++;
+          }
+        });
+      }
+      (p.nodes || []).forEach(function (n) {
+        if (n.type !== 'ooContacts' || !n.regionActions) return;
+        Object.keys(n.regionActions).forEach(function (k) {
+          if (k.indexOf('conv.') !== 0) return;
+          (n.regionActions[k] || []).forEach(function (a) {
+            if (a && a.type === 'goto' && OO_GROUP_PAGE_IDS.indexOf(a.page) >= 0) {
+              a.type = 'oogroupswitch';
+              changed++;
+            }
+          });
+        });
+      });
+    });
+    return changed;
+  }
+
   /* 旧工程 OO 群消息升级（幂等，只补一次）：
      v2：群不再单独列成页面 —— 群会话并进联系人栏，标题栏「群聊」改为群聊页的「消息」。
      - 补 3 个群聊页（没有才补）
@@ -2184,7 +2241,7 @@
           list.forEach(function (it, i) {
             const g = groups.find(function (x) { return x.name === ((it && it.name) || ''); });
             n.regionActions['conv.' + i] = g
-              ? [{ type: 'goto', page: g.page }]
+              ? [{ type: isGroupPage ? 'oogroupswitch' : 'goto', page: g.page }]
               : [{ type: 'toast', text: '示例：切换会话' }];
           });
           changed++;
@@ -2305,6 +2362,7 @@
           const forumSeeded = seedForumPages(state);
           const ooSeeded = seedOOPages(state);
           const ooGroupSeeded = seedOOGroupPages(state);
+          const ooSwitch = upgradeOOGroupSwitch(state);
           const officialSeeded = seedOfficialPages(state);
           const upgraded = upgradeBiliFeatures(state);
           const biliChrome = ensureBiliSpaceChrome(state);
@@ -2315,7 +2373,7 @@
           const ooContactsSynced = syncOOContacts(state);
           const ooActions = ensureOOActions(state);
           const backLinked = upgradeDetailBackLinks(state);
-          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || officialSeeded || upgraded || biliChrome || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured || ooContactsSynced || ooActions || backLinked) {
+          if (cleaned || seeded || forumSeeded || ooSeeded || ooGroupSeeded || ooSwitch || officialSeeded || upgraded || biliChrome || repaired || topicLinked || weiboUpgraded || weiboLoginEnsured || ooContactsSynced || ooActions || backLinked) {
             try {
               if (!localStorage.getItem(KEY + '.cleanup.bak')) localStorage.setItem(KEY + '.cleanup.bak', raw);
             } catch (e) {
@@ -2398,6 +2456,7 @@
     syncOOContactsFrom: syncOOContactsFrom,
     syncOOAccountName: syncOOAccountName,
     ensureOOActions: ensureOOActions,
+    upgradeOOGroupSwitch: upgradeOOGroupSwitch,
     upgradeDetailBackLinks: upgradeDetailBackLinks,
     repairFullWidthBlocks: repairFullWidthBlocks,
     saveSoon: saveSoon,

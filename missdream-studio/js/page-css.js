@@ -120,6 +120,23 @@ button{cursor:pointer}
 .wj-c-liked{display:inline-block;margin-right:10px;color:#eb7350}
 .wj-post-media img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
 .wj-post-actions{display:flex;align-items:center;gap:28px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+/* 转发帖内嵌原帖卡片（只读、无交互） */
+.wj-embed{margin-top:12px;border:1px solid #e3e8f0;border-radius:10px;background:#f7f9fc;padding:12px 14px}
+.wj-embed-head{display:flex;align-items:center;gap:8px}
+.wj-embed-head .wj-avatar{width:28px;height:28px;border-radius:50%}
+.wj-embed-user{font-size:13px;font-weight:600;color:#1f5f9e}
+.wj-embed-time{margin-left:auto;font-size:11px;color:#8a94a2}
+.wj-embed-topic{margin-top:8px;font-size:12px;color:#eb7350}
+.wj-embed-body{margin-top:8px;font-size:14px;line-height:1.7;color:#333;word-break:break-word}
+.wj-embed-media{margin-top:10px;border-radius:8px;overflow:hidden;background:#eef0f3;display:grid;grid-template-columns:1fr;gap:2px}
+.wj-embed-media img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
+.wj-embed-media.is-multi{grid-template-columns:repeat(3,1fr)}
+.wj-embed-media.is-multi img{aspect-ratio:1/1}
+.wj-embed-video{position:relative;display:flex;align-items:center;justify-content:center;background:#000;aspect-ratio:16/9}
+.wj-embed-video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;aspect-ratio:auto}
+.wj-embed-play{position:relative;z-index:1;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.8)}
+.wj-embed-play:before{content:"";position:absolute;left:20px;top:15px;border-top:11px solid transparent;border-bottom:11px solid transparent;border-left:17px solid #fff}
+.wj-embed-dur{position:absolute;right:10px;bottom:8px;z-index:1;color:#fff;font-size:11px}
 .wj-act{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .wj-act svg{width:15px;height:15px}
 .wj-act-locked{color:#c2c7d0;cursor:not-allowed}
@@ -619,7 +636,9 @@ button{cursor:pointer}
 .oo-h-close{color:#8a94a2;font-size:16px}
 .oo-h-tabs{display:flex;gap:12px;padding:8px 14px;font-size:11px;color:#6b7887;border-bottom:1px solid #eef3f8}
 .oo-h-tabs .on{color:#3d9df0;font-weight:700}
-.oo-h-search{margin:10px 12px;background:#f2f5f9;border-radius:6px;padding:7px 10px;font-size:11px;color:#9aa4b2}
+.oo-h-search{margin:10px 12px;background:#f2f5f9;border-radius:6px;padding:7px 10px;font-size:11px;color:#9aa4b2;display:flex;align-items:center;gap:6px}
+.oo-h-search-input{flex:1;min-width:0;border:0;background:transparent;outline:none;font:inherit;color:#3f4a57}
+.oo-h-empty{padding:20px 12px;text-align:center;font-size:11px;color:#a3adba}
 .oo-h-filter{display:flex;align-items:center;gap:8px;padding:0 12px 8px;font-size:10.5px;color:#8a94a2}
 .oo-date-select{font-size:10.5px;border:1px solid #d5dfe9;border-radius:4px;padding:3px 4px;color:#3f4a57;background:#fff}
 .oo-h-days{flex:1;overflow:auto;padding:4px 12px 12px}

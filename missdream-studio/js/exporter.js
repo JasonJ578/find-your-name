@@ -45,12 +45,16 @@
     let forum = null;
     let oo = null;
     let weibo = null;
+    const ooGroups = {};
 
     state.pages.forEach(function (p) {
       nodeIds[p.id] = [];
       const dynItems = [];
+      const groupNodes = {};
       (p.nodes || []).forEach(function (n) {
         nodeIds[p.id].push(n.id);
+        if (n.type === 'ooGroupChat') groupNodes.chat = n;
+        if (n.type === 'ooGroupMembers') groupNodes.members = n;
         if (n.type === 'biliDynamicCard') {
           dynItems.push({ id: n.id, text: MD.plainText((n.props || {}).content) });
         }
@@ -96,6 +100,12 @@
         }
       });
       if (dynItems.length) dyn[p.id] = dynItems;
+      if (groupNodes.chat) {
+        ooGroups[p.id] = {
+          chat: { id: groupNodes.chat.id, html: MD.renderNode(groupNodes.chat) },
+          members: groupNodes.members ? { id: groupNodes.members.id, html: MD.renderNode(groupNodes.members) } : null,
+        };
+      }
       pages[p.id] = {
         name: p.name,
         section: p.section || '',
@@ -114,6 +124,7 @@
       dyn: dyn,
       keywords: state.searchKeywords || [],
       users: users,
+      ooGroups: ooGroups,
       forum: forum,
       oo: oo,
       weibo: weibo,
@@ -126,9 +137,11 @@
     const actions = {};
     const regions = {};
     const dyn = {};
+    const ooGroups = {};
     ids.forEach(function (pid) {
       if (!col.pages[pid]) return;
       pages[pid] = col.pages[pid];
+      if (col.ooGroups && col.ooGroups[pid]) ooGroups[pid] = col.ooGroups[pid];
       (col.nodeIds[pid] || []).forEach(function (nid) {
         if (col.actions[nid]) actions[nid] = col.actions[nid];
         if (col.regions[nid]) regions[nid] = col.regions[nid];
@@ -145,6 +158,7 @@
       keywords: col.keywords,
       users: col.users || {},
       dyn: dyn,
+      ooGroups: ooGroups,
       forum: col.forum || { account: '', password: '' },
       oo: col.oo || { account: '', password: '', loginPage: '', mainPage: '', initialName: '', targetName: '' },
       weibo: col.weibo || { account: '', password: '', userName: '', loginPage: '', targetPage: '' },
@@ -181,11 +195,13 @@
       'function ooSelectTarget(){var u=root.querySelector(".oo-user");if(u)u.value=(D.oo&&D.oo.account)||"";var panel=root.querySelector(".oo-accounts");if(panel)panel.hidden=true;var p=root.querySelector(".oo-pass");if(p)p.focus();toast("请输入该账号的密码");reflow();}' +
       'function ooLogout(){ooAuthed=false;ooAccount="";try{SS.setItem("mdoo","none");}catch(e){}toast("已退出登录");show((D.oo&&D.oo.loginPage)||"");}' +
       'function ooLogin(action){var u=root.querySelector(".oo-user");var p=root.querySelector(".oo-pass");var acc=(D.oo&&D.oo.account)||"";var pw=(D.oo&&D.oo.password)||"";if(u&&p&&String(u.value||"").trim()===acc&&String(p.value||"")===pw){ooAuthed=true;ooAccount="target";try{SS.setItem("mdoo","target");}catch(e){}toast("登录成功");show((action&&action.page)||(D.oo&&D.oo.mainPage)||(D.oo&&D.oo.loginPage));ooSetUser(D.oo&&D.oo.targetName);}else{toast("账号或密码不正确");}}' +
-      'function filterOOHistory(sel){var panel=sel.closest(".oo-history");if(!panel)return;var v=sel.value;var days=panel.querySelectorAll(".oo-day");for(var i=0;i<days.length;i++){days[i].hidden=!!v&&days[i].getAttribute("data-date")!==v;}reflow();}' +
+      'function applyOOHistoryFilter(panel){if(!panel)return;var dateSel=panel.querySelector(".oo-date-select");var date=dateSel?dateSel.value:"";var input=panel.querySelector(".oo-h-search-input");var q=input?String(input.value||"").trim().toLowerCase():"";var days=panel.querySelectorAll(".oo-day");var total=0;for(var i=0;i<days.length;i++){var day=days[i];var msgs=day.querySelectorAll(".oo-h-msg");var shown=0;for(var j=0;j<msgs.length;j++){var hit=(!date||day.getAttribute("data-date")===date)&&(!q||String(msgs[j].textContent||"").toLowerCase().indexOf(q)>=0);msgs[j].hidden=!hit;if(hit)shown++;}day.hidden=shown===0;total+=shown;}var empty=panel.querySelector(".oo-h-empty");if(empty)empty.hidden=total>0;reflow();}' +
+      'function filterOOHistory(sel){applyOOHistoryFilter(sel.closest(".oo-history"));}' +
       'function openLightbox(src){if(!src)return;var ov=document.createElement("div");ov.className="md-lightbox";ov.id="md-lightbox";ov.innerHTML=\'<button class="md-lightbox-close">×</button><img src="\'+String(src).replace(/"/g,"&quot;")+\'" alt="">\';document.body.appendChild(ov);function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);document.removeEventListener("keydown",onKey);}function onKey(e){if(e.key==="Escape")close();}ov.addEventListener("click",function(e){if(e.target===ov||e.target.closest(".md-lightbox-close"))close();});document.addEventListener("keydown",onKey);}' +
       'function togglePanel(regionEl,panelName){var nodeEl=regionEl?regionEl.closest("[data-node-id]"):null;if(!nodeEl)return;var target=nodeEl.querySelector(\'[data-panel="\'+panelName+\'"]\');if(!target)return;var panels=nodeEl.querySelectorAll("[data-panel]");for(var i=0;i<panels.length;i++){if(panels[i]!==target)panels[i].hidden=true;}target.hidden=!target.hidden;reflow();}' +
-      'function run(a,regionEl){if(!a||!a.type)return;if(a.type==="goto"){if(D.pages[a.page])show(a.page);else if(D.links&&D.links[a.page])location.href=D.links[a.page];else toast("该页面没有包含在本次导出里");}else if(a.type==="toast"){toast(a.text||"");}else if(a.type==="setVar"){vars[a.name]=a.value;toast(a.text||("已记录："+(a.name||"变量")));}else if(a.type==="search"){openSearch(a.scope||"all");}else if(a.type==="dynsearch"){openDynSearch(a);}else if(a.type==="forumlogin"){forumLogin();}else if(a.type==="oologin"){ooLogin(a);}else if(a.type==="ooenter"){ooEnterInitial(a);}else if(a.type==="ooselect"){ooSelectTarget();}else if(a.type==="oologout"){ooLogout();}else if(a.type==="weibologin"){weiboLogin(a);}else if(a.type==="weibologout"){weiboLogout(a);}else if(a.type==="oomembers"){var gm=root.querySelectorAll("[data-type=ooGroupMembers]");for(var gi2=0;gi2<gm.length;gi2++){gm[gi2].hidden=!gm[gi2].hidden;}reflow();}else if(a.type==="lightbox"){var src=regionEl?regionEl.getAttribute("data-lightbox-src"):"";if(!src&&regionEl){var im=regionEl.querySelector("img");if(im)src=im.src;}openLightbox(src);}else if(a.type==="toggle"){var wantRepost=(a.panel||"comment")==="repost";var visPost=regionEl&&regionEl.closest?regionEl.closest("[data-visibility]"):null;if(wantRepost&&visPost){var vk=visPost.getAttribute("data-visibility");toast(({fans:"仅粉丝可见",friends:"好友圈",self:"仅自己可见"}[vk]||"非公开")+"的内容不能转发");return;}togglePanel(regionEl,a.panel||"comment");}}' +
+      'function run(a,regionEl){if(!a||!a.type)return;if(a.type==="goto"){if(D.pages[a.page])show(a.page);else if(D.links&&D.links[a.page])location.href=D.links[a.page];else toast("该页面没有包含在本次导出里");}else if(a.type==="toast"){toast(a.text||"");}else if(a.type==="setVar"){vars[a.name]=a.value;toast(a.text||("已记录："+(a.name||"变量")));}else if(a.type==="search"){openSearch(a.scope||"all");}else if(a.type==="dynsearch"){openDynSearch(a);}else if(a.type==="oogroupswitch"){ooSwitchGroup(a.page);}else if(a.type==="forumlogin"){forumLogin();}else if(a.type==="oologin"){ooLogin(a);}else if(a.type==="ooenter"){ooEnterInitial(a);}else if(a.type==="ooselect"){ooSelectTarget();}else if(a.type==="oologout"){ooLogout();}else if(a.type==="weibologin"){weiboLogin(a);}else if(a.type==="weibologout"){weiboLogout(a);}else if(a.type==="oomembers"){var gm=root.querySelectorAll("[data-type=ooGroupMembers]");for(var gi2=0;gi2<gm.length;gi2++){gm[gi2].hidden=!gm[gi2].hidden;}reflow();}else if(a.type==="lightbox"){var src=regionEl?regionEl.getAttribute("data-lightbox-src"):"";if(!src&&regionEl){var im=regionEl.querySelector("img");if(im)src=im.src;}openLightbox(src);}else if(a.type==="toggle"){var wantRepost=(a.panel||"comment")==="repost";var visPost=regionEl&&regionEl.closest?regionEl.closest("[data-visibility]"):null;if(wantRepost&&visPost){var vk=visPost.getAttribute("data-visibility");toast(({fans:"仅粉丝可见",friends:"好友圈",self:"仅自己可见"}[vk]||"非公开")+"的内容不能转发");return;}togglePanel(regionEl,a.panel||"comment");}}' +
       'function ooConvName(el){var b=el.querySelector(".oo-conv-body b");return b?String(b.textContent||"").trim():"";}' +
+      'function ooSwitchGroup(id){var g=D.ooGroups&&D.ooGroups[id];if(!g){if(D.links&&D.links[id]){location.href=D.links[id];return;}toast("该群没有包含在本次导出里");return;}var chat=root.querySelector(".oo-gchat");var cw=chat?chat.closest(".md-node"):null;if(cw&&g.chat&&g.chat.html){cw.outerHTML=g.chat.html;}var mem=root.querySelector(".oo-group-members");var mw=mem?mem.closest(".md-node"):null;if(mw&&g.members&&g.members.html){mw.outerHTML=g.members.html;}var ps=root.querySelectorAll("[data-panel]");for(var i=0;i<ps.length;i++)ps[i].hidden=true;var gm=root.querySelectorAll("[data-type=ooGroupMembers]");for(var j=0;j<gm.length;j++)gm[j].hidden=true;reflow();markHot();}' +
       'function ooClearBadge(el){if(!el)return;var i=el.querySelector(".oo-conv-meta i");if(i&&i.parentNode)i.parentNode.removeChild(i);}' +
       'function markOORead(id){var cs=root.querySelectorAll(\'[data-type="ooContacts"]\');for(var i=0;i<cs.length;i++){var nid=cs[i].getAttribute("data-node-id");var rg=D.regions[nid]||{};var items=cs[i].querySelectorAll(".oo-conv");for(var t=0;t<items.length;t++){var act=rg["conv."+t]&&rg["conv."+t][0];if(act&&act.type==="goto"&&act.page===id){var nm=ooConvName(items[t]);if(nm)ooRead[nm]=1;}if(ooRead[ooConvName(items[t])])ooClearBadge(items[t]);}}}' +
       'function show(id){var p=D.pages[id];if(!p){if(D.links&&D.links[id]){location.href=D.links[id];return;}if(D.mode==="file")toast("该页面没有包含在本次导出里");return;}closeSearch();root.innerHTML=p.html;var gmd=root.querySelectorAll(\'.md-node[data-type="ooGroupMembers"]\');for(var gx=0;gx<gmd.length;gx++){gmd[gx].hidden=true;}markOORead(id);root.style.width=p.width+"px";root.style.background=p.bg||"#f2f3f5";document.title=p.name||"微界";current=id;window.scrollTo(0,0);reflow();forumGate(p);markHot();weiboSetUser();applyWeiboVisibility();if(p.section==="oo"&&ooAuthed&&ooAccount==="target")ooSetUser((D.oo&&D.oo.targetName)||"");setTimeout(reflow,120);root.classList.remove("page-in");void root.offsetWidth;root.classList.add("page-in");}' +
@@ -193,6 +209,7 @@
       'root.addEventListener("click",function(e){var a=e.target.closest?e.target.closest(".wj-at"):null;if(!a)return;var nm=a.getAttribute("data-at");var tp=(D.users||{})[nm];if(!tp)return;e.preventDefault();e.stopPropagation();show(tp);},false);' +
       'root.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;if(t.closest("[data-region]"))return;if(t.closest("[data-type=ooGroupMembers]"))return;var chat=t.closest(".oo-gchat");if(!chat)return;var gm=root.querySelectorAll("[data-type=ooGroupMembers]");var closed=false;for(var i=0;i<gm.length;i++){if(!gm[i].hidden){gm[i].hidden=true;closed=true;}}if(closed)reflow();},false);' +
       'root.addEventListener("change",function(e){if(!e.target||!e.target.classList)return;if(e.target.classList.contains("fm-filter-select")){filterTopics(e.target);}else if(e.target.classList.contains("oo-date-select")){filterOOHistory(e.target);}},false);' +
+      'root.addEventListener("input",function(e){if(e.target&&e.target.classList&&e.target.classList.contains("oo-h-search-input")){applyOOHistoryFilter(e.target.closest(".oo-history"));}},false);' +
       'root.addEventListener("click",function(e){var s=e.target.closest?e.target.closest("[data-fm-sort]"):null;if(!s)return;e.preventDefault();e.stopPropagation();sortTopics(s);},false);' +
       'root.addEventListener("click",function(e){var t=e.target.closest?e.target.closest("[data-mc-tab]"):null;if(t){e.preventDefault();e.stopPropagation();musicTab(t);return;}var b=e.target.closest?e.target.closest("[data-mc-prev],[data-mc-next],[data-mc-dot]"):null;if(b){e.preventDefault();e.stopPropagation();musicCarousel(b);}},false);' +
       'function musicCarousel(el){var hero=el.closest(".mc-hero");if(!hero)return;var slides=hero.querySelectorAll(".mc-slide");var dots=hero.querySelectorAll(".mc-dot");var idx=0;for(var i=0;i<slides.length;i++){if(slides[i].classList.contains("on"))idx=i;}if(el.hasAttribute("data-mc-next")){idx=(idx+1)%slides.length;}else if(el.hasAttribute("data-mc-prev")){idx=(idx-1+slides.length)%slides.length;}else{idx=Number(el.getAttribute("data-mc-dot"))||0;}for(var j=0;j<slides.length;j++){slides[j].classList.toggle("on",j===idx);slides[j].hidden=j!==idx;}for(var k=0;k<dots.length;k++){dots[k].classList.toggle("on",k===idx);}reflow();}' +
@@ -246,7 +263,7 @@
         lists.forEach(function (list) {
           (list || []).forEach(function (a) {
             if (!a) return;
-            if ((a.type === 'goto' || a.type === 'dynsearch') && a.page && byId[a.page] && !seen[a.page]) queue.push(a.page);
+            if ((a.type === 'goto' || a.type === 'dynsearch' || a.type === 'oogroupswitch') && a.page && byId[a.page] && !seen[a.page]) queue.push(a.page);
           });
         });
       });
