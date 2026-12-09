@@ -69,6 +69,14 @@ Git 只同步**已经提交、且没有被 `.gitignore` 排除**的文件。
 - 没有身份证，`pre-push` 拒绝上传；拒绝时把未推送提交备份到 `.git/push-blocked/`。
 - 目标：每次提交的 author 是 GitHub 用户名；离线时由设置脚本记录本机身份。
 
+## 上传者署名（2026-12-09 起）
+
+- `上传修改.bat` 提交时自动在提交说明末尾加一行 `Uploaded-by: <GitHub 用户名>`，把「谁上传的」写进版本本身；没设 `user.name` 时脚本先停下，让你去 `tools/git/登记协作者.bat` 登记。
+- 拉取、上传前后都会显示版本的上传者：`短号 / 上传者 / 时间 / 说明`。
+- 没有 `Uploaded-by:` 行的旧提交，或网页 / 其他工具直接提交的，按提交作者显示，并标「作者」。
+- 单独查：`powershell -NoProfile -ExecutionPolicy Bypass -File tools\git\版本署名.ps1 -Current`。
+- 上传 / 下载本身仍由你手动双击完成；AI 不执行远端操作（见 `AGENTS.md` 第 8、9 条）。
+
 ## 大文件与二进制
 
 - 图片先压缩，单张不超过 300KB。
