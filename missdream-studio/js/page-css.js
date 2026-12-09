@@ -117,6 +117,23 @@ button{cursor:pointer}
 .wj-post-media{margin-top:12px;border-radius:8px;overflow:hidden;background:#eef0f3}
 .wj-post-media img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
 .wj-post-actions{display:flex;align-items:center;gap:28px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+/* 转发帖内嵌原帖卡片（只读、无交互） */
+.wj-embed{margin-top:12px;border:1px solid #e3e8f0;border-radius:10px;background:#f7f9fc;padding:12px 14px}
+.wj-embed-head{display:flex;align-items:center;gap:8px}
+.wj-embed-head .wj-avatar{width:28px;height:28px;border-radius:50%}
+.wj-embed-user{font-size:13px;font-weight:600;color:#1f5f9e}
+.wj-embed-time{margin-left:auto;font-size:11px;color:#8a94a2}
+.wj-embed-topic{margin-top:8px;font-size:12px;color:#eb7350}
+.wj-embed-body{margin-top:8px;font-size:14px;line-height:1.7;color:#333;word-break:break-word}
+.wj-embed-media{margin-top:10px;border-radius:8px;overflow:hidden;background:#eef0f3;display:grid;grid-template-columns:1fr;gap:2px}
+.wj-embed-media img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
+.wj-embed-media.is-multi{grid-template-columns:repeat(3,1fr)}
+.wj-embed-media.is-multi img{aspect-ratio:1/1}
+.wj-embed-video{position:relative;display:flex;align-items:center;justify-content:center;background:#000;aspect-ratio:16/9}
+.wj-embed-video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;aspect-ratio:auto}
+.wj-embed-play{position:relative;z-index:1;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.8)}
+.wj-embed-play:before{content:"";position:absolute;left:20px;top:15px;border-top:11px solid transparent;border-bottom:11px solid transparent;border-left:17px solid #fff}
+.wj-embed-dur{position:absolute;right:10px;bottom:8px;z-index:1;color:#fff;font-size:11px}
 .wj-act{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .wj-act svg{width:15px;height:15px}
 .wj-act-locked{color:#c2c7d0;cursor:not-allowed}

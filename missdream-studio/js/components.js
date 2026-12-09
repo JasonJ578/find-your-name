@@ -428,6 +428,42 @@
     );
   }
 
+  /* 转发帖：内嵌原帖卡片（只读、不带区域、不生成详情页）。
+     媒体字段：fwMedia = none / image / video；单图用 fwImage，
+     以后加多图时给 fwImages 数组即可，渲染已按数组预留。 */
+  function postEmbedHTML(p) {
+    const images = Array.isArray(p.fwImages) && p.fwImages.length
+      ? p.fwImages.filter(Boolean)
+      : (p.fwImage ? [p.fwImage] : []);
+    let media = '';
+    if (p.fwMedia === 'video') {
+      const cover = images[0] ? '<img src="' + esc(images[0]) + '" data-img="fwImage" alt="">' : '';
+      media = '<div class="wj-embed-media wj-embed-video">' + cover +
+        '<span class="wj-embed-play"></span>' +
+        (p.fwVideoDuration ? '<span class="wj-embed-dur" data-edit="fwVideoDuration">' + esc(p.fwVideoDuration) + '</span>' : '') +
+        '</div>';
+    } else if (p.fwMedia === 'image' && images.length) {
+      const multi = Array.isArray(p.fwImages) && p.fwImages.length > 1;
+      media = '<div class="wj-embed-media' + (multi ? ' is-multi' : '') + '">' +
+        images.map(function (src, i) {
+          return '<img src="' + esc(src) + '" data-img="' + (multi ? 'fwImages.' + i : 'fwImage') + '" alt="">';
+        }).join('') + '</div>';
+    }
+    return (
+      '<div class="wj-embed">' +
+      '<div class="wj-embed-head">' +
+      '<img class="wj-avatar sm" src="' + esc(p.fwAvatar || AV.anon) + '" data-img="fwAvatar" alt="">' +
+      '<span class="wj-embed-user" data-edit="fwName">' + esc(p.fwName) + '</span>' +
+      (p.fwVerified ? '<span class="wj-v">V</span>' : '') +
+      '<span class="wj-embed-time" data-edit="fwTime">' + esc(p.fwTime) + '</span>' +
+      '</div>' +
+      (p.fwSupertopic ? '<div class="wj-embed-topic">#<span data-edit="fwSupertopic">' + esc(p.fwSupertopic) + '</span>#</div>' : '') +
+      (p.fwContent ? '<div class="wj-embed-body' + (p.fwContentFormat === 'html' ? ' is-rich' : '') + '" data-edit="fwContent">' + richTextHTML(p.fwContent, p.fwContentFormat) + '</div>' : '') +
+      media +
+      '</div>'
+    );
+  }
+
 
   function postRows(items, base, mode) {
     return (Array.isArray(items) ? items : [])
@@ -497,6 +533,20 @@
       { key: 'comments', label: '评论数（显示）', type: 'text' },
       { key: 'likes', label: '点赞数', type: 'text' },
       { key: 'verified', label: '认证标识', type: 'checkbox' },
+      { key: 'fwOn', label: '显示转发的原帖', type: 'checkbox' },
+      { key: 'fwMedia', label: '原帖媒体', type: 'select', dependsOn: 'fwOn', options: [
+        { value: 'none', label: '无（纯文字）' },
+        { value: 'image', label: '图片' },
+        { value: 'video', label: '视频（不可播放）' },
+      ] },
+      { key: 'fwAvatar', label: '原帖头像', type: 'image', dependsOn: 'fwOn' },
+      { key: 'fwName', label: '原帖作者', type: 'text', dependsOn: 'fwOn' },
+      { key: 'fwVerified', label: '原帖认证标识', type: 'checkbox', dependsOn: 'fwOn' },
+      { key: 'fwTime', label: '原帖时间（含设备）', type: 'text', dependsOn: 'fwOn' },
+      { key: 'fwSupertopic', label: '原帖超话（只展示）', type: 'text', dependsOn: 'fwOn' },
+      { key: 'fwContent', label: '原帖正文', type: 'textarea', rich: true, dependsOn: 'fwOn' },
+      { key: 'fwImage', label: '原帖图片 / 视频封面', type: 'image', dependsOn: function (p) { return p.fwOn && (p.fwMedia === 'image' || p.fwMedia === 'video'); } },
+      { key: 'fwVideoDuration', label: '视频时长', type: 'text', dependsOn: function (p) { return p.fwOn && p.fwMedia === 'video'; } },
       { key: 'commentList', label: '评论列表', type: 'list', itemDefaults: POST_ITEM_DEFAULT, itemFields: POST_ITEM_FIELDS },
       { key: 'repostList', label: '转发列表', type: 'list', itemDefaults: POST_ITEM_DEFAULT, itemFields: POST_ITEM_FIELDS },
     ],
@@ -515,6 +565,17 @@
       comments: '486',
       likes: '3284',
       verified: true,
+      fwOn: false,
+      fwMedia: 'none',
+      fwAvatar: AV.anon,
+      fwName: '',
+      fwVerified: false,
+      fwTime: '',
+      fwSupertopic: '',
+      fwContent: '',
+      fwContentFormat: 'text',
+      fwImage: '',
+      fwVideoDuration: '',
       commentList: [],
       repostList: [],
     },
@@ -545,6 +606,7 @@
         '<div class="wj-post-body' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + postContentHTML(p) + '</div>' +
         '</div>' +
         media +
+        (p.fwOn ? postEmbedHTML(p) : '') +
         '<div class="wj-post-actions">' +
         '<span class="wj-act' + (locked ? ' wj-act-locked' : '') + '" data-region="repost"' + (locked ? ' title="非公开内容不能转发"' : '') + '>' + I.repost + '<span data-edit="reposts">' + esc(p.reposts) + '</span></span>' +
         '<span class="wj-act" data-region="comment">' + I.comment + '<span data-edit="comments">' + esc(p.comments) + '</span></span>' +

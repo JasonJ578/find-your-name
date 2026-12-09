@@ -2697,6 +2697,51 @@ async function getTarget() {
   })()`);
   check('老区域（只有 path/hint）修复后补上语义锚点', anchorRepair.anchor === true && anchorRepair.broken === false, JSON.stringify(anchorRepair));
 
+  /* ---------- 转发帖：内嵌原帖（2026-12-09） ---------- */
+  const fwData = await evalJS(`(function(){
+    var base = { avatar: 'x', name: '转发者', time: '1 小时前 · 来自 微界网页版', content: '转发评论', reposts: '1', comments: '2', likes: '3', verified: false };
+    function box(extra){
+      var p = Object.assign({}, base, extra);
+      var d = document.createElement('div');
+      d.innerHTML = MD.renderNode({ id: 'n_fw', type: 'post', x: 0, y: 0, w: 600, props: p });
+      return d;
+    }
+    var off = box({ fwOn: false });
+    var text = box({ fwOn: true, fwName: '原作者', fwTime: '昨天', fwContent: '原帖正文', fwMedia: 'none' });
+    var img = box({ fwOn: true, fwName: '原作者', fwContent: '原帖正文', fwMedia: 'image', fwImage: 'data:image/png;base64,AA' });
+    var vid = box({ fwOn: true, fwName: '原作者', fwContent: '原帖正文', fwMedia: 'video', fwImage: 'data:image/png;base64,AA', fwVideoDuration: '03:21' });
+    return {
+      off: off.querySelectorAll('.wj-embed').length,
+      text: text.querySelectorAll('.wj-embed').length,
+      textBody: text.querySelector('.wj-embed-body') ? text.querySelector('.wj-embed-body').textContent : '',
+      imgMedia: img.querySelectorAll('.wj-embed-media img').length,
+      vidBox: vid.querySelectorAll('.wj-embed-video').length,
+      vidPlay: vid.querySelectorAll('.wj-embed-play').length,
+      vidDur: vid.querySelector('.wj-embed-dur') ? vid.querySelector('.wj-embed-dur').textContent : '',
+      regions: text.querySelectorAll('.wj-embed [data-region], .wj-embed [data-panel]').length,
+      more: text.querySelectorAll('.wj-embed .wj-more').length
+    };
+  })()`);
+  check('转发帖：未开启时与旧帖输出一致', fwData.off === 0, JSON.stringify(fwData));
+  check('转发帖：开启后显示内嵌原帖作者/正文', fwData.text === 1 && fwData.textBody === '原帖正文', JSON.stringify(fwData));
+  check('转发帖：内嵌卡片没有交互区域和详情入口', fwData.regions === 0 && fwData.more === 0, JSON.stringify(fwData));
+  check('转发帖：图片媒体渲染', fwData.imgMedia === 1, JSON.stringify(fwData));
+  check('转发帖：视频媒体渲染为黑底 + 播放键 + 时长', fwData.vidBox === 1 && fwData.vidPlay === 1 && fwData.vidDur === '03:21', JSON.stringify(fwData));
+
+  const fwDemo = await evalJS(`(function(){
+    var s = MD.Store.get();
+    var p = s.pages.filter(function(x){ return x.id === 'p1'; })[0];
+    var list = p.nodes.filter(function(n){ return n.type === 'post' && n.props && n.props.fwOn; });
+    var src = list[0];
+    var ref = null;
+    s.pages.forEach(function(pg){ (pg.nodes||[]).forEach(function(n){ if (n.refId && src && n.refId === src.id) ref = n; }); });
+    return { count: list.length, fwName: src ? src.props.fwName : '', pages: s.pages.length, detailFw: ref ? !!ref.props.fwOn : false, embed: src ? src.props.fwContent : '' };
+  })()`);
+  check('默认工程含一条转发帖示例', fwDemo.count === 1 && fwDemo.fwName === '林晚', JSON.stringify(fwDemo));
+  check('转发帖详情页引用同步内嵌原帖', fwDemo.detailFw === true, JSON.stringify(fwDemo));
+  const fwExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
+  check('导出文件包含转发帖内嵌卡片', fwExport.indexOf('wj-embed') >= 0);
+
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();

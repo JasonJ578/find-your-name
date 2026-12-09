@@ -1936,7 +1936,11 @@
   function nodeInspectorHTML(view, content) {
     const def = MD.COMPONENTS[content.type];
     if (!def) return '<div class="insp-section">未知组件</div>';
-    const fields = (def.fields || []).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props, '')).join('');
+    const fields = (def.fields || []).filter(function (f) {
+      if (!f.dependsOn) return true;
+      const p = content.props || {};
+      return typeof f.dependsOn === 'function' ? !!f.dependsOn(p) : !!p[f.dependsOn];
+    }).map((f) => controlHTML(f, MD.getPath(content.props, f.key), f.key, content.props, '')).join('');
     const regions = getRegions(content);
     const interaction = content.type === 'hotspot'
       ? actionsHTML(content, null)
@@ -2352,6 +2356,12 @@
       MD.Store.saveSoon();
       renderCanvasSoon();
       if (path === 'supertopicPage' && !live) renderInspector();
+      return;
+    }
+    if (node.type === 'post' && (path === 'fwOn' || path === 'fwMedia')) {
+      MD.Store.saveSoon();
+      renderCanvasSoon();
+      renderInspector();
       return;
     }
     const topicField = node.type === 'forumTopicList' ? path.match(/^items\.(\d+)\.(link|targetPage)$/) : null;

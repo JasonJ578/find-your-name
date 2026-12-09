@@ -1,11 +1,11 @@
 {
-  "frozenAt": "2026-12-09T13:29:56.279Z",
+  "frozenAt": "2026-12-09T15:35:18.680Z",
   "schema": 2,
   "note": "上线保护基线（忽略随机 id）：页面名 / 分区 / 有序节点类型 / 区域 key / 去 id 内容 hash。有意改动时用 --update 重建并写变更记录。",
   "sample": {
     "file": "示例导出-微界.html",
-    "size": 746741,
-    "sha256": "1d8c71c337afdc8ba005f0aca1713fe8967fde1bd085ad4fc248bdaaa48d5011"
+    "size": 754185,
+    "sha256": "e3212bb73307e68af8072c882c495175b4c559f09deffaa01727796db629adfa"
   },
   "formatVersion": 2,
   "runtime": [
@@ -55,7 +55,7 @@
         "repost",
         "search"
       ],
-      "hash": "d2412907"
+      "hash": "e098acf8"
     },
     {
       "name": "个人主页",
@@ -171,7 +171,7 @@
         "repost",
         "search"
       ],
-      "hash": "f4c11eb4"
+      "hash": "8518bd55"
     },
     {
       "name": "详情 · 瓜田速报 3",
