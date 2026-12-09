@@ -2528,6 +2528,32 @@ async function getTarget() {
   await sleep(800);
   check('OO 导出里点联系人「牧星者」回主界面', (await evalJS("document.title")) === 'OO 主界面');
 
+  /* ---------- OO 群：原地切换 + 历史搜索（2026-12-08） ---------- */
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='高三（3）班 · 毕业前夜'){cs[i].click();return true;}}return false;})()");
+  await sleep(900);
+  const beforeSwitch = await evalJS("(function(){return { title: document.title, url: location.href };})()");
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='南城大学 · 动画社'){cs[i].click();return true;}}return false;})()");
+  await sleep(800);
+  const afterSwitch = await evalJS("(function(){var c=document.querySelector('.oo-gchat-title b');var m=document.querySelector('.oo-gm-card b');return { title: document.title, url: location.href, chat: c ? c.textContent : '', member: m ? m.textContent : '' };})()");
+  check('群间切换：聊天/成员原地换、页面不跳', afterSwitch.title === beforeSwitch.title && afterSwitch.url === beforeSwitch.url && afterSwitch.chat === '南城大学 · 动画社' && afterSwitch.member === '南城大学 · 动画社', JSON.stringify(afterSwitch));
+  await evalJS("(function(){var cs=document.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.trim()==='捕梦网筹备组'){cs[i].click();return true;}}return false;})()");
+  await sleep(800);
+  const backGroup = await evalJS("(function(){var c=document.querySelector('.oo-gchat-title b');return { title: document.title, chat: c ? c.textContent : '' };})()");
+  check('群间切换：可切回原群', backGroup.chat === '捕梦网筹备组' && backGroup.title === beforeSwitch.title, JSON.stringify(backGroup));
+
+  await evalJS("document.querySelector('.oo-gchat [data-region=\"history\"]').click(); true");
+  await sleep(400);
+  const histBase = await evalJS("(function(){var p=document.querySelector('.oo-history');var msgs=p.querySelectorAll('.oo-h-msg');var vis=0;for(var i=0;i<msgs.length;i++){if(!msgs[i].hidden)vis++;}return { panel: !p.hidden, vis: vis, input: !!p.querySelector('.oo-h-search-input'), empty: p.querySelector('.oo-h-empty') ? p.querySelector('.oo-h-empty').hidden : null };})()");
+  check('群历史：搜索框是真输入框、面板可打开', histBase.panel === true && histBase.input === true && histBase.vis > 0, JSON.stringify(histBase));
+  await evalJS("(function(){var i=document.querySelector('.oo-history .oo-h-search-input');if(!i)return false;i.value='海报';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
+  await sleep(400);
+  const histHit = await evalJS("(function(){var p=document.querySelector('.oo-history');var msgs=p.querySelectorAll('.oo-h-msg');var vis=0,hit=0;for(var i=0;i<msgs.length;i++){if(!msgs[i].hidden){vis++;if(msgs[i].textContent.indexOf('海报')>=0)hit++;}}var e=p.querySelector('.oo-h-empty');return { vis: vis, hit: hit, emptyHidden: e ? e.hidden : null };})()");
+  check('群历史：关键词过滤命中', histHit.vis > 0 && histHit.hit === histHit.vis, JSON.stringify(histHit));
+  await evalJS("(function(){var i=document.querySelector('.oo-history .oo-h-search-input');if(!i)return false;i.value='不存在的关键词xyz';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
+  await sleep(400);
+  const histEmpty = await evalJS("(function(){var p=document.querySelector('.oo-history');var msgs=p.querySelectorAll('.oo-h-msg');var vis=0;for(var i=0;i<msgs.length;i++){if(!msgs[i].hidden)vis++;}var e=p.querySelector('.oo-h-empty');return { vis: vis, emptyHidden: e ? e.hidden : null };})()");
+  check('群历史：无命中显示空状态', histEmpty.vis === 0 && histEmpty.emptyHidden === false, JSON.stringify(histEmpty));
+
   /* ---------- 导出：单页 / 批量 / 对话框（2026-12-08） ---------- */
   /* 前面的测试最后停在导出文件，先回编辑器 */
   await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href });
@@ -2557,6 +2583,27 @@ async function getTarget() {
   check('批量导出：manifest 记录格式版本与页面', expApi.manifest === true, JSON.stringify(expApi));
   check('批量导出：单文件只含自己的页面', expApi.ownPages === true && expApi.noOtherPage === true, JSON.stringify(expApi));
   check('批量导出：跳转链接指向同目录文件', expApi.link === true, JSON.stringify(expApi));
+
+  const ooGroupData = await evalJS(`(function(){
+    var s = MD.Store.get();
+    function act(id, key){
+      var p = s.pages.filter(function (x) { return x.id === id; })[0];
+      var c = p && p.nodes.filter(function (n) { return n.type === 'ooContacts'; })[0];
+      var a = c && c.regionActions && c.regionActions[key];
+      return a && a[0] ? a[0].type : '';
+    }
+    var html = MD.Exporter.buildGameHTML(s, 'o_main');
+    var single = MD.Exporter.buildPageHTML(s, 'o_group');
+    return {
+      group: act('o_group', 'conv.2'),
+      main: act('o_main', 'conv.2'),
+      hasGroups: html.indexOf('"ooGroups"') >= 0,
+      single: single.pages
+    };
+  })()`);
+  check('群页联系人用 oogroupswitch、主界面仍是 goto', ooGroupData.group === 'oogroupswitch' && ooGroupData.main === 'goto', JSON.stringify(ooGroupData));
+  check('导出 payload 含 ooGroups', ooGroupData.hasGroups === true, String(ooGroupData.hasGroups));
+  check('单页闭包包含群切换目标', ['o_group', 'o_group_class', 'o_group_club'].every(function (id) { return ooGroupData.single.indexOf(id) >= 0; }), JSON.stringify(ooGroupData.single));
 
   const fallback = await evalJS(`(function(){
     var old = window.showDirectoryPicker;

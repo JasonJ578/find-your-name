@@ -616,7 +616,9 @@ button{cursor:pointer}
 .oo-h-close{color:#8a94a2;font-size:16px}
 .oo-h-tabs{display:flex;gap:12px;padding:8px 14px;font-size:11px;color:#6b7887;border-bottom:1px solid #eef3f8}
 .oo-h-tabs .on{color:#3d9df0;font-weight:700}
-.oo-h-search{margin:10px 12px;background:#f2f5f9;border-radius:6px;padding:7px 10px;font-size:11px;color:#9aa4b2}
+.oo-h-search{margin:10px 12px;background:#f2f5f9;border-radius:6px;padding:7px 10px;font-size:11px;color:#9aa4b2;display:flex;align-items:center;gap:6px}
+.oo-h-search-input{flex:1;min-width:0;border:0;background:transparent;outline:none;font:inherit;color:#3f4a57}
+.oo-h-empty{padding:20px 12px;text-align:center;font-size:11px;color:#a3adba}
 .oo-h-filter{display:flex;align-items:center;gap:8px;padding:0 12px 8px;font-size:10.5px;color:#8a94a2}
 .oo-date-select{font-size:10.5px;border:1px solid #d5dfe9;border-radius:4px;padding:3px 4px;color:#3f4a57;background:#fff}
 .oo-h-days{flex:1;overflow:auto;padding:4px 12px 12px}

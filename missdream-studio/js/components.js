@@ -2726,7 +2726,7 @@
         '<div class="oo-history" data-panel="history" hidden>' +
         '<div class="oo-h-head"><b data-edit="historyTitle">' + esc(p.historyTitle) + '</b><span class="oo-h-close" data-region="historyClose">×</span></div>' +
         '<div class="oo-h-tabs"><span class="on">全部</span><span>图片视频</span><span>表情</span><span>文件</span><span>链接</span></div>' +
-        '<div class="oo-h-search">🔍 <span data-edit="historySearch">' + esc(p.historySearch) + '</span></div>' +
+        '<div class="oo-h-search">🔍 <input class="oo-h-search-input" type="search" placeholder="' + esc(p.historySearch || '搜索群消息') + '"></div>' +
         '<div class="oo-h-filter"><span data-edit="dateLabel">' + esc(p.dateLabel) + '</span>' +
         '<select class="oo-date-select"><option value="">全部日期</option>' +
         dates.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('') + '</select></div>' +
@@ -2738,7 +2738,7 @@
                 '<em data-edit="history.' + gi + '.items.' + hi + '.time">' + esc(h.time) + '</em>' +
                 '<div class="oo-h-text' + (h.textFormat === 'html' ? ' is-rich' : '') + '" data-edit="history.' + gi + '.items.' + hi + '.text">' + richTextHTML(h.text, h.textFormat) + '</div></div></div>';
             }).join('') + '</div>';
-        }).join('') + '</div></div>' +
+        }).join('') + '<div class="oo-h-empty" hidden>没有找到相关消息</div></div></div>' +
         '</section>'
       );
     },
@@ -2966,7 +2966,7 @@
         '<div class="oo-history" data-panel="history" hidden>' +
         '<div class="oo-h-head"><b data-edit="historyTitle">' + esc(p.historyTitle) + '</b><span class="oo-h-close" data-region="historyClose">×</span></div>' +
         '<div class="oo-h-tabs"><span class="on">全部</span><span>图片视频</span><span>表情</span><span>文件</span><span>链接</span></div>' +
-        '<div class="oo-h-search">🔍 <span data-edit="historySearch">' + esc(p.historySearch) + '</span></div>' +
+        '<div class="oo-h-search">🔍 <input class="oo-h-search-input" type="search" placeholder="' + esc(p.historySearch || '搜索群消息') + '"></div>' +
         '<div class="oo-h-filter"><span data-edit="dateLabel">' + esc(p.dateLabel) + '</span>' +
         '<select class="oo-date-select"><option value="">全部日期</option>' +
         dates.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('') + '</select></div>' +
@@ -2978,7 +2978,7 @@
                 '<em data-edit="history.' + gi + '.items.' + hi + '.time">' + esc(h.time) + '</em>' +
                 '<div class="oo-h-text' + (h.textFormat === 'html' ? ' is-rich' : '') + '" data-edit="history.' + gi + '.items.' + hi + '.text">' + richTextHTML(h.text, h.textFormat) + '</div></div></div>';
             }).join('') + '</div>';
-        }).join('') + '</div></div>' +
+        }).join('') + '<div class="oo-h-empty" hidden>没有找到相关消息</div></div></div>' +
         '</section>'
       );
     },
@@ -3056,7 +3056,7 @@
             '<div><b data-edit="members.' + i + '.name">' + esc(m.name) + '</b>' +
             '<span data-edit="members.' + i + '.sign">' + esc(m.sign) + '</span></div>' +
             (m.role ? '<em data-edit="members.' + i + '.role">' + esc(m.role) + '</em>' : '') + '</div>';
-        }).join('') + '</div></div>' +
+        }).join('') + '<div class="oo-h-empty" hidden>没有找到相关消息</div></div></div>' +
         '</aside>'
       );
     },
