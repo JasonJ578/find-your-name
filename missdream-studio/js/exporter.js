@@ -41,6 +41,7 @@
     const actions = {};
     const regions = {};
     const dyn = {};
+    const users = {};
     let forum = null;
     let oo = null;
     let weibo = null;
@@ -52,6 +53,13 @@
         nodeIds[p.id].push(n.id);
         if (n.type === 'biliDynamicCard') {
           dynItems.push({ id: n.id, text: MD.plainText((n.props || {}).content) });
+        }
+        if (n.type === 'profileHeader') {
+          const uname = (n.props || {}).name;
+          if (uname) users[uname] = p.id;
+        } else if (n.type === 'biliSpaceBanner') {
+          const uname = (n.props || {}).name;
+          if (uname && !users[uname]) users[uname] = p.id;
         }
         if (!forum && n.type === 'forumHeader') {
           forum = { account: (n.props || {}).account || '', password: (n.props || {}).password || '' };
@@ -105,6 +113,7 @@
       regions: regions,
       dyn: dyn,
       keywords: state.searchKeywords || [],
+      users: users,
       forum: forum,
       oo: oo,
       weibo: weibo,
@@ -134,6 +143,7 @@
       actions: actions,
       regions: regions,
       keywords: col.keywords,
+      users: col.users || {},
       dyn: dyn,
       forum: col.forum || { account: '', password: '' },
       oo: col.oo || { account: '', password: '', loginPage: '', mainPage: '', initialName: '', targetName: '' },
@@ -180,6 +190,7 @@
       'function markOORead(id){var cs=root.querySelectorAll(\'[data-type="ooContacts"]\');for(var i=0;i<cs.length;i++){var nid=cs[i].getAttribute("data-node-id");var rg=D.regions[nid]||{};var items=cs[i].querySelectorAll(".oo-conv");for(var t=0;t<items.length;t++){var act=rg["conv."+t]&&rg["conv."+t][0];if(act&&act.type==="goto"&&act.page===id){var nm=ooConvName(items[t]);if(nm)ooRead[nm]=1;}if(ooRead[ooConvName(items[t])])ooClearBadge(items[t]);}}}' +
       'function show(id){var p=D.pages[id];if(!p){if(D.links&&D.links[id]){location.href=D.links[id];return;}if(D.mode==="file")toast("该页面没有包含在本次导出里");return;}closeSearch();root.innerHTML=p.html;var gmd=root.querySelectorAll(\'.md-node[data-type="ooGroupMembers"]\');for(var gx=0;gx<gmd.length;gx++){gmd[gx].hidden=true;}markOORead(id);root.style.width=p.width+"px";root.style.background=p.bg||"#f2f3f5";document.title=p.name||"微界";current=id;window.scrollTo(0,0);reflow();forumGate(p);markHot();weiboSetUser();applyWeiboVisibility();if(p.section==="oo"&&ooAuthed&&ooAccount==="target")ooSetUser((D.oo&&D.oo.targetName)||"");setTimeout(reflow,120);root.classList.remove("page-in");void root.offsetWidth;root.classList.add("page-in");}' +
       'root.addEventListener("click",function(e){var regionEl=e.target.closest?e.target.closest("[data-region]"):null;var nodeEl=e.target.closest?e.target.closest("[data-node-id]"):null;if(!nodeEl)return;var id=nodeEl.getAttribute("data-node-id");if(regionEl){var key=regionEl.getAttribute("data-region");var acts=D.regions[id]&&D.regions[id][key];if(!acts||!acts.length)return;if(key.indexOf("conv.")===0){ooClearBadge(regionEl);var ooNm=ooConvName(regionEl);if(ooNm)ooRead[ooNm]=1;}e.preventDefault();e.stopPropagation();for(var i=0;i<acts.length;i++)run(acts[i],regionEl);return;}if(nodeEl.getAttribute("data-type")==="hotspot"){var na=D.actions[id];if(na&&na.length){e.preventDefault();for(var j=0;j<na.length;j++)run(na[j],nodeEl);}}},false);' +
+      'root.addEventListener("click",function(e){var a=e.target.closest?e.target.closest(".wj-at"):null;if(!a)return;var nm=a.getAttribute("data-at");var tp=(D.users||{})[nm];if(!tp)return;e.preventDefault();e.stopPropagation();show(tp);},false);' +
       'root.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;if(t.closest("[data-region]"))return;if(t.closest("[data-type=ooGroupMembers]"))return;var chat=t.closest(".oo-gchat");if(!chat)return;var gm=root.querySelectorAll("[data-type=ooGroupMembers]");var closed=false;for(var i=0;i<gm.length;i++){if(!gm[i].hidden){gm[i].hidden=true;closed=true;}}if(closed)reflow();},false);' +
       'root.addEventListener("change",function(e){if(!e.target||!e.target.classList)return;if(e.target.classList.contains("fm-filter-select")){filterTopics(e.target);}else if(e.target.classList.contains("oo-date-select")){filterOOHistory(e.target);}},false);' +
       'root.addEventListener("click",function(e){var s=e.target.closest?e.target.closest("[data-fm-sort]"):null;if(!s)return;e.preventDefault();e.stopPropagation();sortTopics(s);},false);' +

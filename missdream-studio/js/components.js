@@ -89,7 +89,20 @@
   }
 
   function postContentHTML(p) {
-    return richTextHTML(p ? p.content : '', p ? p.contentFormat : 'text');
+    return postBodyHTML(p ? p.content : '', p ? p.contentFormat : 'text');
+  }
+
+  /* @昵称 → 可点区域（data-at 交给运行时跳主页） */
+  function withMentions(html) {
+    if (!html || html.indexOf('@') < 0) return html;
+    return html.replace(/@([\u4e00-\u9fa5A-Za-z0-9_\-\u00b7]{1,24})/g, function (m, name) {
+      return '<span class="wj-at" data-at="' + name + '">@' + name + '</span>';
+    });
+  }
+
+  function postBodyHTML(content, fmt) {
+    const html = richTextHTML(content, fmt);
+    return fmt === 'html' ? html : withMentions(html);
   }
 
   /* 把富文本/纯文本统一转成可搜索的纯文字（动态搜索用）。 */
@@ -410,8 +423,9 @@
     { key: 'time', label: '时间', type: 'text' },
     { key: 'content', label: '内容', type: 'textarea', rich: true },
     { key: 'likes', label: '赞', type: 'text' },
+    { key: 'likedBy', label: '谁赞过（留空不显示）', type: 'text' },
   ];
-  const POST_ITEM_DEFAULT = { avatar: AV.anon, name: '新用户', time: '刚刚', content: '写点什么……', contentFormat: 'text', likes: '0' };
+  const POST_ITEM_DEFAULT = { avatar: AV.anon, name: '新用户', time: '刚刚', content: '写点什么……', contentFormat: 'text', likes: '0', likedBy: '' };
 
   /* 微界帖子的可见范围标注（参考微博：仅粉丝可见 / 好友圈 / 仅自己可见） */
   const POST_VIS = {
@@ -439,8 +453,8 @@
           '<div class="wj-c-body">' +
           '<div class="wj-c-head"><span class="wj-c-name" data-edit="' + k + '.name">' + esc(c.name) + '</span>' +
           '<span class="wj-c-time" data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
-          '<div class="wj-c-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
-          '<div class="wj-c-foot">' + (mode === 'repost' ? '转发 · 赞 ' : '回复 · 赞 ') +
+          '<div class="wj-c-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + postBodyHTML(c.content, c.contentFormat) + '</div>' +
+          '<div class="wj-c-foot">' + (c.likedBy ? '<span class="wj-c-liked">' + esc(c.likedBy) + ' 赞过</span>' : '') + (mode === 'repost' ? '转发 · 赞 ' : '回复 · 赞 ') +
           '<b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div>' +
           '</div></div>'
         );
@@ -1597,7 +1611,7 @@
         '<article class="bl-card bl-dyn">' +
         '<div class="bl-dyn-head"><img class="bl-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
         '<div class="bl-dyn-meta"><b data-edit="name">' + esc(p.name) + '</b><span data-edit="date">' + esc(p.date) + '</span></div></div>' +
-        '<div class="bl-dyn-text' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + richTextHTML(p.content, p.contentFormat) + '</div>' +
+        '<div class="bl-dyn-text' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + postBodyHTML(p.content, p.contentFormat) + '</div>' +
         (p.image ? '<div class="bl-dyn-media"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>' : '') +
         '<div class="bl-dyn-actions">' +
         '<span class="bl-act" data-region="repost">转发 <b data-edit="reposts">' + esc(p.reposts) + '</b></span>' +

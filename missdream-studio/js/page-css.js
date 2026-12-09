@@ -115,6 +115,9 @@ button{cursor:pointer}
 .wj-post-body.is-rich{white-space:normal}
 .wj-post-body.is-rich div,.wj-post-body.is-rich p{margin:0}
 .wj-post-media{margin-top:12px;border-radius:8px;overflow:hidden;background:#eef0f3}
+.wj-at{color:#eb7350;cursor:pointer}
+.wj-at:hover{text-decoration:underline}
+.wj-c-liked{display:inline-block;margin-right:10px;color:#eb7350}
 .wj-post-media img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
 .wj-post-actions{display:flex;align-items:center;gap:28px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 .wj-act{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
