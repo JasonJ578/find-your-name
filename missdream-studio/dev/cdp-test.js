@@ -1836,9 +1836,11 @@ async function getTarget() {
   const ooPvClose = await pvEval("var mem=d.querySelector('.oo-group-members');var wrap=mem&&mem.closest('.md-node');return { hidden: wrap?wrap.hidden:null };");
   check('👥 动作可反复切换（逻辑层；抽屉盖住图标时用空白处收起）', ooPvClose.hidden === true, JSON.stringify(ooPvClose));
   await sleep(600);
+  const ooPvTitleBefore = await pvTitle();
   const ooPvSwitch = await pvEval("var cs=d.querySelectorAll('.oo-contacts .oo-conv');for(var i=0;i<cs.length;i++){var b=cs[i].querySelector('.oo-conv-body b');if(b&&b.textContent.indexOf('高三')>=0){cs[i].click();return true;}}return false;");
   await sleep(900);
-  check('试玩：群页点联系人里的群可切换', (await pvTitle()) === '群聊 · 高三（3）班', JSON.stringify({ clicked: ooPvSwitch, title: await pvTitle() }));
+  const ooPvSwitched = await pvEval("var t=d.querySelector('.oo-gchat-title b');var m=d.querySelector('.oo-gm-card b');return { chat: t?t.textContent:'', member: m?m.textContent:'' };");
+  check('试玩：群页点联系人里的群原地切换', ooPvSwitch === true && ooPvSwitched.chat === '高三（3）班 · 毕业前夜' && ooPvSwitched.member === '高三（3）班 · 毕业前夜' && (await pvTitle()) === ooPvTitleBefore, JSON.stringify({ clicked: ooPvSwitch, before: ooPvTitleBefore, after: await pvTitle(), chat: ooPvSwitched.chat, member: ooPvSwitched.member }));
   await evalJS("document.getElementById('pvClose').click(); true");
   await sleep(300);
 

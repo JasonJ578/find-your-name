@@ -1,11 +1,11 @@
 {
-  "frozenAt": "2026-12-08T03:08:51.832Z",
+  "frozenAt": "2026-12-09T13:29:56.279Z",
   "schema": 2,
   "note": "上线保护基线（忽略随机 id）：页面名 / 分区 / 有序节点类型 / 区域 key / 去 id 内容 hash。有意改动时用 --update 重建并写变更记录。",
   "sample": {
     "file": "示例导出-微界.html",
-    "size": 670597,
-    "sha256": "ae581e338b890c4285b420cb832a58853af9fd6f81051d968b4d5960d537ea13"
+    "size": 746741,
+    "sha256": "1d8c71c337afdc8ba005f0aca1713fe8967fde1bd085ad4fc248bdaaa48d5011"
   },
   "formatVersion": 2,
   "runtime": [
@@ -628,7 +628,7 @@
         "win.max",
         "win.min"
       ],
-      "hash": "199b6257"
+      "hash": "acaa5660"
     },
     {
       "name": "群聊 · 捕梦网筹备组",
@@ -671,7 +671,7 @@
         "win.max",
         "win.min"
       ],
-      "hash": "dd3a3030"
+      "hash": "6537c6ae"
     },
     {
       "name": "群聊 · 高三（3）班",
@@ -713,7 +713,7 @@
         "win.max",
         "win.min"
       ],
-      "hash": "146f2baa"
+      "hash": "8328aec8"
     },
     {
       "name": "群聊 · 动画社",
@@ -755,7 +755,7 @@
         "win.max",
         "win.min"
       ],
-      "hash": "4736d642"
+      "hash": "caa05240"
     },
     {
       "name": "南城大学 · 音乐学院",
