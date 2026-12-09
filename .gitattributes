@@ -1,4 +1,4 @@
-*.bat -text
+*.bat text eol=crlf
 *.cmd -text
 tools/git/pre-push text eol=lf
 tools/git/登记协作者.command text eol=lf

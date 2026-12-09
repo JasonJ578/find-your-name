@@ -18,6 +18,18 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem ---- 上传者：写进提交说明，拉取时会显示 ----
+set "uploader="
+for /f "delims=" %%i in ('git config user.name 2^>nul') do set "uploader=%%i"
+if "%uploader%"=="" (
+  echo 还没有登记上传者身份。
+  echo 请先双击 tools\git\登记协作者.bat 登记，再回来上传。
+  pause
+  exit /b 1
+)
+echo 上传者：%uploader%
+echo.
+
 git add .
 git diff --cached --quiet
 if not errorlevel 1 goto nocommit
@@ -30,7 +42,7 @@ set /p msg=请输入这次改了什么（例如：[微界] 首页：改标题）：
 if "%msg%"=="" set msg=更新页面
 echo.
 echo [1/3] 提交...
-git commit -m "%msg%"
+git commit -m "%msg%" -m "Uploaded-by: %uploader%"
 if errorlevel 1 goto error
 goto checkahead
 
@@ -53,8 +65,10 @@ echo.
 if "%fetchfail%"=="1" (
   echo 没连上 GitHub，无法确认线上是否最新；等网络恢复后再双击一次。
 ) else (
-  echo 本地和线上已经一致，没有需要上传的内容。
+  echo 本地没有需要上传的提交。
 )
+if "%fetchfail%"=="0" powershell -NoProfile -ExecutionPolicy Bypass -File "tools\git\版本署名.ps1" -From HEAD -To origin/main -Title "线上版本"
+echo.
 pause
 exit /b 0
 
@@ -62,6 +76,11 @@ exit /b 0
 echo 待上传的提交：%ahead% 个
 echo.
 echo [2/3] 拉取线上最新...
+set "oldhead="
+for /f "delims=" %%i in ('git rev-parse HEAD') do set "oldhead=%%i"
+set "remotetip="
+for /f "delims=" %%i in ('git rev-parse origin/main') do set "remotetip=%%i"
+if "%fetchfail%"=="0" if not "%oldhead%"=="" if not "%remotetip%"=="" powershell -NoProfile -ExecutionPolicy Bypass -File "tools\git\版本署名.ps1" -From %oldhead% -To %remotetip% -Title "线上已有新版本"
 git pull --rebase origin main
 if errorlevel 1 (
   echo.
@@ -70,13 +89,15 @@ if errorlevel 1 (
   exit /b 1
 )
 
+echo.
 echo [3/3] 推送...
+if "%fetchfail%"=="0" if not "%remotetip%"=="" powershell -NoProfile -ExecutionPolicy Bypass -File "tools\git\版本署名.ps1" -From %remotetip% -To HEAD -Title "本次上传"
 git push
 if errorlevel 1 goto error
 
 echo.
-echo 上传完成。当前版本：
-git log --oneline -1
+echo 上传完成。
+powershell -NoProfile -ExecutionPolicy Bypass -File "tools\git\版本署名.ps1" -Current
 echo.
 pause
 exit /b 0
