@@ -427,6 +427,14 @@
     { key: 'content', label: '内容', type: 'textarea', rich: true },
     { key: 'likes', label: '赞', type: 'text' },
     { key: 'likedBy', label: '谁赞过（留空不显示）', type: 'text' },
+    {
+      key: 'replies', label: '楼中楼（评论的回复）', type: 'list',
+      itemDefaults: { name: '回复者', content: '回复内容' },
+      itemFields: [
+        { key: 'name', label: '昵称', type: 'text' },
+        { key: 'content', label: '内容', type: 'textarea', rich: true },
+      ],
+    },
   ];
   const POST_ITEM_DEFAULT = { avatar: AV.anon, name: '新用户', time: '刚刚', content: '写点什么……', contentFormat: 'text', likes: '0', likedBy: '' };
 
@@ -1190,12 +1198,19 @@
     return (Array.isArray(items) ? items : [])
       .map(function (c, i) {
         const k = base + '.' + i;
+        const reps = replyList(c.replies);
         return (
           '<div class="bl-row">' +
           '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" alt="">' +
           '<div class="bl-row-body"><div class="bl-row-head"><b data-edit="' + k + '.name">' + esc(c.name) + '</b>' +
           '<span data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
           '<div class="bl-row-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
+          (reps.length
+            ? '<div class="bl-replies">' + reps.map(function (r, j) {
+                return '<div class="bl-reply"><b data-edit="' + k + '.replies.' + j + '.name">' + esc(r.name) + '</b>' +
+                  '<span data-edit="' + k + '.replies.' + j + '.content">' + richTextHTML(r.content, r.contentFormat) + '</span></div>';
+              }).join('') + '</div>'
+            : '') +
           '<div class="bl-row-foot">赞 <b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div></div></div>'
         );
       })
@@ -1653,6 +1668,7 @@
       { key: 'avatar', label: '头像', type: 'image' },
       { key: 'name', label: '昵称', type: 'text' },
       { key: 'date', label: '日期', type: 'text' },
+      { key: 'pinned', label: '置顶', type: 'checkbox' },
       { key: 'content', label: '正文', type: 'textarea', rich: true },
       { key: 'image', label: '配图', type: 'image' },
       { key: 'reposts', label: '转发数', type: 'text' },
@@ -1664,6 +1680,7 @@
       avatar: AV.lin,
       name: '林晚',
       date: '12月1日 23:40',
+      pinned: false,
       content: '录音室的灯还亮着。\n《捕梦网》最后一段，今晚一定要把它录完。',
       contentFormat: 'text',
       image: cover('动态配图 · 深夜的录音室', '#2b2f45', '#6b4f8a'),
@@ -1677,7 +1694,9 @@
       return (
         '<article class="bl-card bl-dyn">' +
         '<div class="bl-dyn-head"><img class="bl-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
-        '<div class="bl-dyn-meta"><b data-edit="name">' + esc(p.name) + '</b><span data-edit="date">' + esc(p.date) + '</span></div></div>' +
+        '<div class="bl-dyn-meta"><b data-edit="name">' + esc(p.name) + '</b>' +
+        (p.pinned ? '<span class="bl-pin-badge">置顶</span>' : '') +
+        '<span data-edit="date">' + esc(p.date) + '</span></div></div>' +
         '<div class="bl-dyn-text' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + postBodyHTML(p.content, p.contentFormat) + '</div>' +
         (p.image ? '<div class="bl-dyn-media"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>' : '') +
         '<div class="bl-dyn-actions">' +

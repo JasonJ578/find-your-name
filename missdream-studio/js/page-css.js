@@ -397,6 +397,9 @@ button{cursor:pointer}
 .bl-c-meta b{font-size:12px;color:var(--bl-text)}
 .bl-level{font-size:9px;color:#fff;background:var(--bl-muted);border-radius:3px;padding:1px 4px;font-weight:700}
 .bl-pin-badge{font-size:9px;color:var(--bl-pink);border:1px solid var(--bl-pink);border-radius:3px;padding:0 4px}
+.bl-replies{margin-top:8px;background:#f6f7f9;border-radius:6px;padding:7px 10px}
+.bl-reply{font-size:12px;line-height:1.75;color:#61666d}
+.bl-reply b{color:#00a1d6;font-weight:600;margin-right:6px}
 .bl-c-text{margin-top:4px;font-size:12.5px;line-height:1.7;color:var(--bl-text);white-space:pre-wrap;word-break:break-word}
 .bl-c-text.is-rich{white-space:normal}
 .bl-c-text.is-rich div,.bl-c-text.is-rich p{margin:0}

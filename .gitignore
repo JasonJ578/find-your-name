@@ -14,3 +14,4 @@ __pycache__/
 docs/交接-本地.md
 docs/archive/2026-10-手写样板/交接-本地.md
 /新手教程/
+*.mdproj.bak*.json
