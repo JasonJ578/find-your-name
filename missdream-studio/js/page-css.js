@@ -889,6 +889,14 @@ body{background:#e9ebee}
 .md-lightbox img{max-width:92vw;max-height:88vh;border-radius:6px;box-shadow:0 20px 80px rgba(0,0,0,.5)}
 .md-lightbox-close{position:absolute;top:18px;right:22px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;cursor:pointer}
 
+/* 返回上一页 */
+#md-back-btn{position:fixed;left:18px;bottom:18px;z-index:10000;height:36px;padding:0 16px;border-radius:999px;border:1px solid #e5e6eb;background:rgba(255,255,255,.96);color:#1d2129;font-size:13px;font-family:inherit;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+#md-back-btn:hover{border-color:#ff8200;color:#ff8200}
+#md-back-btn[hidden]{display:none}
+
+.md-userlink{cursor:pointer}
+.md-userlink:hover{color:#eb7350;text-decoration:underline}
+
 @media (max-width:1040px){html,body{overflow-x:auto}}
 `;
 })();

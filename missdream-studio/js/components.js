@@ -496,9 +496,9 @@
         const k = base + '.' + i;
         return (
           '<div class="wj-comment">' +
-          '<img class="wj-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" alt="">' +
+          '<img class="wj-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" data-user="' + esc(c.name) + '" alt="">' +
           '<div class="wj-c-body">' +
-          '<div class="wj-c-head"><span class="wj-c-name" data-edit="' + k + '.name">' + esc(c.name) + '</span>' +
+          '<div class="wj-c-head"><span class="wj-c-name" data-edit="' + k + '.name" data-user="' + esc(c.name) + '">' + esc(c.name) + '</span>' +
           '<span class="wj-c-time" data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
           '<div class="wj-c-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + postBodyHTML(c.content, c.contentFormat) + '</div>' +
           '<div class="wj-c-foot">' + (c.likedBy ? '<span class="wj-c-liked">' + esc(c.likedBy) + ' 赞过</span>' : '') + (mode === 'repost' ? '转发 · 赞 ' : '回复 · 赞 ') +
@@ -695,9 +695,9 @@
           const k = 'items.' + i;
           return (
             '<div class="wj-comment">' +
-            '<img class="wj-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" alt="">' +
+            '<img class="wj-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" data-user="' + esc(c.name) + '" alt="">' +
             '<div class="wj-c-body">' +
-            '<div class="wj-c-head"><span class="wj-c-name" data-edit="' + k + '.name">' + esc(c.name) + '</span>' +
+            '<div class="wj-c-head"><span class="wj-c-name" data-edit="' + k + '.name" data-user="' + esc(c.name) + '">' + esc(c.name) + '</span>' +
             '<span class="wj-c-time" data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
             '<div class="wj-c-text" data-edit="' + k + '.content">' + nl2br(c.content) + '</div>' +
             '<div class="wj-c-foot">' + (p.mode === 'repost' ? '转发 · 赞 ' : '回复 · 赞 ') + '<b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div>' +
