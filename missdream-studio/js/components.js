@@ -274,8 +274,8 @@
         '<div class="wj-search" data-region="search">' + I.search + '<span data-edit="search">' + esc(p.search) + '</span></div>' +
         '<div class="wj-header-user">' +
         '<span class="wj-login" data-region="login" data-weibo-guest><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
-        '<span class="wj-user-name" data-weibo-authed-only data-weibo-user-name><span data-edit="userName">' + esc(p.userName || '林晚') + '</span></span>' +
-        '<img class="wj-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" data-weibo-avatar data-user-src="' + esc(p.avatar) + '" data-guest-src="' + esc(p.guestAvatar || GUEST_AVATAR) + '" alt="">' +
+        '<span class="wj-user-name" data-weibo-user-name><span data-edit="userName">' + esc(p.userName || '未登录') + '</span></span>' +
+        '<img class="wj-avatar sm" src="' + esc(p.guestAvatar || GUEST_AVATAR) + '" data-img="avatar" data-region="avatar" data-weibo-avatar data-user-src="' + esc(p.avatar) + '" data-guest-src="' + esc(p.guestAvatar || GUEST_AVATAR) + '" alt="">' +
         '</div>' +
         '</div></header>'
       );
@@ -1044,7 +1044,7 @@
         '<div class="wj-profile-name"><span data-edit="name">' + esc(p.name) + '</span>' +
         (p.verified ? '<span class="wj-v">V</span>' : '') +
         '</div>' +
-        '<p class="wj-profile-bio" data-edit="bio">' + nl2br(p.bio) + '</p>' +
+        '<p class="wj-profile-bio" data-edit="bio">' + richTextHTML(String(p.bio == null ? '' : p.bio).replace(/\n/g, '<br>'), 'html') + '</p>' +
         '<div class="wj-profile-meta">IP属地：<span data-edit="location">' + esc(p.location) + '</span></div>' +
         '<div class="wj-profile-stats">' +
         '<span><b data-edit="followers">' + esc(p.followers) + '</b> 粉丝</span>' +

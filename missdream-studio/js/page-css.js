@@ -864,6 +864,7 @@ body{background:#e9ebee}
 .wj-supertopic.md-hot:hover{background:#ffe7cc}
 .wj-logo.md-hot:hover,.wj-search.md-hot:hover,.wj-avatar.md-hot:hover{opacity:.92}
 .wj-t-list li.md-hot:hover .wj-t-tag{color:var(--brand)}
+.wj-profile-bio.md-hot:hover{color:var(--brand);text-decoration:underline}
 .wj-profile-search.md-hot:hover{border-color:var(--brand);color:var(--brand)}
 .wj-profile-logout.md-hot:hover{border-color:var(--brand);color:var(--brand)}
 .wj-act-locked.md-hot{cursor:not-allowed}
