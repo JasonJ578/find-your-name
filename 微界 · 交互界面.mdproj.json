@@ -1173,7 +1173,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -1421,7 +1421,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -1745,7 +1745,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -2065,7 +2065,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -2385,7 +2385,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -9448,7 +9448,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -9755,7 +9755,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
@@ -13697,7 +13697,7 @@
             "login": [
               {
                 "type": "forumlogin",
-                "page": "f_me"
+                "page": "f_home"
               }
             ],
             "register": [
