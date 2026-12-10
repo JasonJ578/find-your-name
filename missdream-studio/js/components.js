@@ -70,7 +70,11 @@
         Array.prototype.slice.call(node.attributes).forEach(function (a) {
           if (a.name === 'style') return;
           // 富文本里允许写站内跳转链接：<a data-goto="页面id">…</a>（href 一律丢弃）
-          if (node.tagName === 'A' && a.name === 'data-goto' && /^[A-Za-z0-9_-]{1,40}$/.test(a.value)) return;
+          if (node.tagName === 'A') {
+            if (a.name === 'data-goto' && /^[A-Za-z0-9_-]{1,40}$/.test(a.value)) return;
+            if (a.name === 'data-reward' && a.value) return;
+            if (a.name === 'data-reward-page' && /^[A-Za-z0-9_-]{1,40}$/.test(a.value)) return;
+          }
           node.removeAttribute(a.name);
         });
         cleanRichStyle(node);
@@ -409,7 +413,7 @@
       return (
         '<section class="wj-composer">' +
         '<div class="wj-composer-row">' +
-        '<img class="wj-avatar" src="' + esc(p.avatar) + '" data-img="avatar" alt="">' +
+        '<img class="wj-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-user="' + esc(p.name) + '" alt="">' +
         '<div class="wj-composer-main"><div class="wj-composer-fake" data-edit="placeholder">' + esc(p.placeholder) + '</div></div>' +
         '</div>' +
         '<div class="wj-composer-bar"><span>图片</span><span>视频</span><span>表情</span>' +
@@ -614,7 +618,7 @@
         '<article class="wj-card wj-post">' +
         postVisibilityHTML(p) +
         '<div class="wj-post-head">' +
-        '<img class="wj-avatar" src="' + esc(p.avatar) + '" data-img="avatar" alt="">' +
+        '<img class="wj-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-user="' + esc(p.name) + '" alt="">' +
         '<div class="wj-post-meta">' +
         '<div class="wj-user"><span data-edit="name">' + esc(p.name) + '</span>' +
         (p.verified ? '<span class="wj-v">V</span>' : '') +
@@ -806,8 +810,10 @@
         ],
       },
       { key: 'lineHeight', label: '行高', type: 'number' },
+      { key: 'rich', label: '支持富文本链接', type: 'checkbox' },
     ],
     defaults: {
+      rich: false,
       content: '在这里写一段文字。\n双击画布上的文字可以直接改。',
       size: 15,
       color: '#1f2329',
@@ -823,7 +829,7 @@
         'font-weight:' + esc(p.weight || '400') + ';' +
         'text-align:' + esc(p.align || 'left') + ';' +
         'line-height:' + num(p.lineHeight, 1.7) + ';';
-      return '<div class="wj-text" data-edit="content" style="' + style + '">' + nl2br(p.content) + '</div>';
+      return '<div class="wj-text" data-edit="content" style="' + style + '">' + (p.rich ? richTextHTML(String(p.content == null ? '' : p.content).replace(/\n/g, '<br>'), 'html') : nl2br(p.content)) + '</div>';
     },
   });
 
@@ -876,6 +882,7 @@
           { value: 'primary', label: '主按钮' },
           { value: 'ghost', label: '描边按钮' },
           { value: 'link', label: '文字链接' },
+          { value: 'square', label: '方块按钮（论坛绿）' },
         ],
       },
       {
@@ -892,7 +899,7 @@
     defaults: { label: '查看详情', style: 'primary', align: 'left' },
     render(n) {
       const p = n.props || {};
-      const cls = p.style === 'ghost' ? 'ghost' : p.style === 'link' ? 'link' : 'primary';
+      const cls = p.style === 'ghost' ? 'ghost' : p.style === 'link' ? 'link' : p.style === 'square' ? 'square' : 'primary';
       return (
         '<div style="text-align:' + esc(p.align || 'left') + '">' +
         '<span class="wj-btn ' + cls + '" data-region="button"><span data-edit="label">' + esc(p.label) + '</span></span>' +
@@ -1097,7 +1104,7 @@
         .map(function (it) {
           return (
             '<div class="wj-person-row">' +
-            '<img class="wj-avatar sm" src="' + esc(it.avatar) + '" alt="">' +
+            '<img class="wj-avatar sm" src="' + esc(it.avatar) + '" data-user="' + esc(it.name) + '" alt="">' +
             '<div class="wj-person-info"><strong>' + esc(it.name) + '</strong><span>' + esc(it.desc) + '</span></div>' +
             '<span class="wj-follow">+关注</span>' +
             '</div>'
@@ -1201,8 +1208,8 @@
         const reps = replyList(c.replies);
         return (
           '<div class="bl-row">' +
-          '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" alt="">' +
-          '<div class="bl-row-body"><div class="bl-row-head"><b data-edit="' + k + '.name">' + esc(c.name) + '</b>' +
+          '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="' + k + '.avatar" data-bili-user="' + esc(c.name) + '" alt="">' +
+          '<div class="bl-row-body"><div class="bl-row-head"><b data-edit="' + k + '.name" data-bili-user="' + esc(c.name) + '">' + esc(c.name) + '</b>' +
           '<span data-edit="' + k + '.time">' + esc(c.time) + '</span></div>' +
           '<div class="bl-row-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="' + k + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
           (reps.length
@@ -1693,7 +1700,7 @@
       const p = n.props || {};
       return (
         '<article class="bl-card bl-dyn">' +
-        '<div class="bl-dyn-head"><img class="bl-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
+        '<div class="bl-dyn-head"><img class="bl-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" data-bili-user="' + esc(p.name) + '" alt="">' +
         '<div class="bl-dyn-meta"><b data-edit="name">' + esc(p.name) + '</b>' +
         (p.pinned ? '<span class="bl-pin-badge">置顶</span>' : '') +
         '<span data-edit="date">' + esc(p.date) + '</span></div></div>' +
@@ -1950,7 +1957,7 @@
           const replies = replyList(c.replies);
           const rc = replyCountOf(c);
           return '<div class="bl-comment">' +
-            '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="items.' + i + '.avatar" data-region="avatar.' + i + '" alt="">' +
+            '<img class="bl-avatar sm" src="' + esc(c.avatar) + '" data-img="items.' + i + '.avatar" data-region="avatar.' + i + '" data-bili-user="' + esc(c.name) + '" alt="">' +
             '<div class="bl-c-body">' +
             '<div class="bl-c-meta"><b data-edit="items.' + i + '.name">' + esc(c.name) + '</b>' +
             '<span class="bl-level sm" data-edit="items.' + i + '.level">' + esc(c.level) + '</span>' +
@@ -2051,6 +2058,7 @@
     regions: [
       { key: 'logo', label: '站名（回论坛首页）' },
       { key: 'login', label: '登录按钮' },
+      { key: 'logout', label: '退出登录（登录后显示）' },
       { key: 'register', label: '注册链接' },
     ],
     fields: [
@@ -2089,13 +2097,14 @@
         '<div class="fm-header-top">' +
         '<div class="fm-brand" data-region="logo"><span class="fm-brand-mark">东</span>' +
         '<b data-edit="site">' + esc(p.site) + '</b><em data-edit="sub">' + esc(p.sub) + '</em></div>' +
-        '<div class="fm-login">' +
+        '<div class="fm-login" data-forum-guest>' +
         '<span class="fm-login-field"><label>账号</label><input class="fm-user" type="text" autocomplete="off" placeholder="' + esc(p.userPlaceholder) + '"></span>' +
         '<span class="fm-login-field"><label>密码</label><input class="fm-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '"></span>' +
         '<span class="fm-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
         '<span class="fm-register" data-region="register" data-edit="registerText">' + esc(p.registerText) + '</span>' +
-        '</div></div>' +
-        '<nav class="fm-nav"><div class="fm-nav-in">' + nav + '</div><span class="fm-nav-right">快捷导航 ▾</span></nav>' +
+        '</div>' +
+        '<div class="fm-userchip" data-forum-authed hidden><b data-forum-user-name></b>' +
+        '<span class="fm-logout" data-region="logout">退出登录</span></div></div>' +
         '</header>'
       );
     },
@@ -2452,6 +2461,8 @@
       WEIGHT_FIELD,
       { key: 'signature', label: '签名', type: 'text' },
       { key: 'quote', label: '引用内容（可空）', type: 'textarea' },
+      { key: 'rewardText', label: '点头像/名字弹出的提示（留空不触发）', type: 'text' },
+      { key: 'rewardPage', label: '提示按钮跳转到哪一页', type: 'page' },
     ],
     defaults: {
       no: '1', host: true, avatar: AV.lin, author: '陈屿', level: 'Lv.5', time: '2026-12-03 21:12',
@@ -2462,8 +2473,8 @@
       const p = n.props || {};
       return (
         '<article class="fm-floor fm-card">' +
-        '<aside class="fm-floor-side"><img class="fm-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
-        '<b data-edit="author">' + esc(p.author) + '</b><span class="fm-level" data-edit="level">' + esc(p.level) + '</span>' +
+        '<aside class="fm-floor-side"><img class="fm-avatar" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar"' + (p.rewardText ? ' data-reward="' + esc(p.rewardText) + '" data-reward-page="' + esc(p.rewardPage || '') + '"' : '') + ' alt="">' +
+        '<b data-edit="author"' + (p.rewardText ? ' data-reward="' + esc(p.rewardText) + '" data-reward-page="' + esc(p.rewardPage || '') + '"' : '') + '>' + esc(p.author) + '</b><span class="fm-level" data-edit="level">' + esc(p.level) + '</span>' +
         (p.host ? '<span class="fm-host-badge">楼主</span>' : '') + '</aside>' +
         '<div class="fm-floor-main">' +
         '<div class="fm-floor-head"><span class="fm-floor-no"><em data-edit="no">' + esc(p.no) + '</em>楼</span>' +
@@ -2548,8 +2559,10 @@
       const items = Array.isArray(p.items) ? p.items : [];
       return (
         '<aside class="fm-side">' +
-        '<div class="fm-card fm-side-card"><div class="fm-card-title">版主</div>' +
-        '<div class="fm-mod"><span class="fm-mod-avatar">江</span><b data-edit="modName">' + esc(p.modName) + '</b><em data-edit="modNote">' + esc(p.modNote) + '</em></div></div>' +
+        (String(p.modName || '').trim()
+          ? '<div class="fm-card fm-side-card"><div class="fm-card-title">版主</div>' +
+            '<div class="fm-mod"><span class="fm-mod-avatar">江</span><b data-edit="modName">' + esc(p.modName) + '</b><em data-edit="modNote">' + esc(p.modNote) + '</em></div></div>'
+          : '') +
         '<div class="fm-card fm-side-card"><div class="fm-card-title"><span data-edit="relatedTitle">' + esc(p.relatedTitle) + '</span></div>' +
         '<div class="fm-link-list">' + items.map(function (t, i) {
           return '<div class="fm-link-row slim" data-region="related.' + i + '"><b data-edit="items.' + i + '.title">' + esc(t.title) + '</b></div>';

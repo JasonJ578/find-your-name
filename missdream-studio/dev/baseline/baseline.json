@@ -1,11 +1,11 @@
 {
-  "frozenAt": "2026-12-09T15:35:18.680Z",
+  "frozenAt": "2026-12-10T18:24:54.139Z",
   "schema": 2,
   "note": "上线保护基线（忽略随机 id）：页面名 / 分区 / 有序节点类型 / 区域 key / 去 id 内容 hash。有意改动时用 --update 重建并写变更记录。",
   "sample": {
     "file": "示例导出-微界.html",
-    "size": 754185,
-    "sha256": "e3212bb73307e68af8072c882c495175b4c559f09deffaa01727796db629adfa"
+    "size": 760091,
+    "sha256": "5110a97fc97aa8c46f8aa4acfd7505749aa275c8f63145515923269c7d6a39f7"
   },
   "formatVersion": 2,
   "runtime": [
@@ -55,7 +55,7 @@
         "repost",
         "search"
       ],
-      "hash": "e098acf8"
+      "hash": "4bb4742d"
     },
     {
       "name": "个人主页",
@@ -91,7 +91,7 @@
         "search",
         "searchMine"
       ],
-      "hash": "674a9b98"
+      "hash": "94a40be2"
     },
     {
       "name": "热搜词条",
@@ -117,7 +117,7 @@
         "repost",
         "search"
       ],
-      "hash": "9df6116e"
+      "hash": "e17ad60d"
     },
     {
       "name": "微界登录",
@@ -152,7 +152,7 @@
         "repost",
         "search"
       ],
-      "hash": "8315def6"
+      "hash": "d9b4b371"
     },
     {
       "name": "详情 · 夜航星 2",
@@ -171,7 +171,7 @@
         "repost",
         "search"
       ],
-      "hash": "8518bd55"
+      "hash": "67dea162"
     },
     {
       "name": "详情 · 瓜田速报 3",
@@ -190,7 +190,7 @@
         "repost",
         "search"
       ],
-      "hash": "c6036868"
+      "hash": "b6142380"
     },
     {
       "name": "详情 · 林晚 4",
@@ -210,7 +210,7 @@
         "repost",
         "search"
       ],
-      "hash": "7dbaea2f"
+      "hash": "f3ce6a26"
     },
     {
       "name": "详情 · 林晚 5",
@@ -229,7 +229,7 @@
         "repost",
         "search"
       ],
-      "hash": "8315def6"
+      "hash": "d9b4b371"
     },
     {
       "name": "详情 · 夜航星 6",
@@ -248,7 +248,7 @@
         "repost",
         "search"
       ],
-      "hash": "f4c11eb4"
+      "hash": "2abb2521"
     },
     {
       "name": "个人主页 · 林晚",
@@ -329,7 +329,7 @@
         "upload",
         "video"
       ],
-      "hash": "2ae94c38"
+      "hash": "2bf3d4ac"
     },
     {
       "name": "视频 · 捕梦网",
@@ -371,7 +371,7 @@
         "video.2",
         "video.3"
       ],
-      "hash": "c6a55013"
+      "hash": "948f66e0"
     },
     {
       "name": "合集 · 捕梦网·幕后",
@@ -432,7 +432,7 @@
         "topic.3",
         "topic.4"
       ],
-      "hash": "1fbeb28e"
+      "hash": "dba87534"
     },
     {
       "name": "最新发帖",
@@ -461,7 +461,7 @@
         "topic.8",
         "topic.9"
       ],
-      "hash": "97c731d1"
+      "hash": "86f98b7"
     },
     {
       "name": "帖子 · 打群架口号",
@@ -500,7 +500,7 @@
         "reply",
         "submit"
       ],
-      "hash": "93bb9672"
+      "hash": "578a6b58"
     },
     {
       "name": "帖子 · 二手吉他",
@@ -539,7 +539,7 @@
         "reply",
         "submit"
       ],
-      "hash": "5933d043"
+      "hash": "30bec4a9"
     },
     {
       "name": "停站公告",
@@ -577,7 +577,7 @@
         "reply",
         "submit"
       ],
-      "hash": "862f816c"
+      "hash": "53a84012"
     },
     {
       "name": "OO 登录",
