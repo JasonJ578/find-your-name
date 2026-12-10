@@ -3751,6 +3751,17 @@
    * 绑定依据：帖子 props.supertopicPage 指向的页面。
    * 该页面会为每张“挂了本页超话”的源帖子维护一张引用卡片（autoSupertopic）。
    * 只增量维护自动卡片；页面里手动放的组件不动。返回变更条数。 */
+  // 帖子 props.time 是给人看的字符串（“2025-02-25 21:40 · 来自 微界网页版”），
+  // 这里转成可以比较的大小，用于把超话页的帖子按时间从新到旧排。
+  function postTimeKey(s) {
+    s = String(s || '');
+    let m = s.match(/(\d{4})-(\d{2})-(\d{2})\D+(\d{2}):(\d{2})/);
+    if (m) return m[1] + m[2] + m[3] + m[4] + m[5];
+    m = s.match(/(\d{2})-(\d{2})\D+(\d{2}):(\d{2})/);
+    if (m) return '9999' + m[1] + m[2] + m[3] + m[4];
+    return '0000';
+  }
+
   MD.reconcileSupertopicPages = function (state, opts) {
     const onlyPage = opts && opts.pageId;
     const sources = new Map();
@@ -3773,6 +3784,18 @@
     let changed = 0;
     state.pages.forEach(function (page) {
       if (onlyPage && page.id !== onlyPage) return;
+      // 页面可以关掉「超话自动收集」：page.topicAuto === false 时不再生成自动卡片，
+      // 已经存在的自动卡片也一并清掉，这个页面的帖子完全由作者手动摆放。
+      if (page.topicAuto === false) {
+        const stale = (page.nodes || []).filter(function (n) {
+          return n.type === 'post' && n.refId && n.autoSupertopic;
+        });
+        if (stale.length) {
+          page.nodes = (page.nodes || []).filter(function (n) { return !n.autoSupertopic; });
+          changed += stale.length;
+        }
+        return;
+      }
       const want = desired.get(page.id) || new Set();
       const before = (page.nodes || []).filter(function (n) {
         return n.type === 'post' && n.refId && n.autoSupertopic;
@@ -3812,6 +3835,27 @@
         have.add(id);
         changed++;
       });
+    });
+    // 自动卡片统一收尾：内容跟源帖子保持一致，并按发帖时间「新 → 旧」从上往下排。
+    state.pages.forEach(function (page) {
+      if (onlyPage && page.id !== onlyPage) return;
+      if (page.topicAuto === false) return;
+      const cards = (page.nodes || []).filter(function (n) {
+        return n.type === 'post' && n.refId && n.autoSupertopic;
+      });
+      if (!cards.length) return;
+      cards.forEach(function (c) {
+        const src = sources.get(c.refId);
+        if (src) c.props = JSON.parse(JSON.stringify(src.node.props));
+      });
+      cards.sort(function (a, b) {
+        return postTimeKey(b.props && b.props.time).localeCompare(postTimeKey(a.props && a.props.time));
+      });
+      let top = 260;
+      (page.nodes || []).forEach(function (n) {
+        if (n.type === 'post' && !n.autoSupertopic) top = Math.max(top, num(n.y, 0) + 400);
+      });
+      cards.forEach(function (c, i) { c.y = top + i * 400; });
     });
     return changed;
   };
