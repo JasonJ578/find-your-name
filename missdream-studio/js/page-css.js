@@ -117,6 +117,9 @@ button{cursor:pointer}
 .wj-post-media{margin-top:12px;border-radius:8px;overflow:hidden;background:#eef0f3}
 .wj-at{color:#eb7350;cursor:pointer}
 .wj-at:hover{text-decoration:underline}
+.md-node a[data-goto]{color:#00a1d6;cursor:pointer;text-decoration:none;border-bottom:1px solid rgba(0,161,214,.45)}
+.md-node a[data-goto]:hover{text-decoration:underline}
+.md-node .wj-post-body a[data-goto],.md-node .wj-c-text a[data-goto]{color:#eb7350;border-bottom-color:rgba(235,115,80,.45)}
 .wj-c-liked{display:inline-block;margin-right:10px;color:#eb7350}
 .wj-post-media img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
 .wj-post-actions{display:flex;align-items:center;gap:28px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}

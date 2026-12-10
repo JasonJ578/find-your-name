@@ -16,7 +16,7 @@
   /* ---------- 富文本净化 ----------
    * 正文允许的富文本只有：段落 / 换行 / span / 粗体斜体下划线，
    * 样式只放行字重、字号、颜色、对齐、行高。其余标签、属性一律剥离。 */
-  const RICH_TAGS = { DIV: 1, P: 1, SPAN: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1 };
+  const RICH_TAGS = { DIV: 1, P: 1, SPAN: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1, A: 1 };
   const RICH_STYLE_OK = {
     'font-weight': (v) => /^(normal|bold|[1-9]00)$/.test(v),
     'font-size': (v) => /^\d{1,2}(\.\d+)?px$/.test(v) && parseFloat(v) >= 10 && parseFloat(v) <= 40,
@@ -68,7 +68,10 @@
           return;
         }
         Array.prototype.slice.call(node.attributes).forEach(function (a) {
-          if (a.name !== 'style') node.removeAttribute(a.name);
+          if (a.name === 'style') return;
+          // 富文本里允许写站内跳转链接：<a data-goto="页面id">…</a>（href 一律丢弃）
+          if (node.tagName === 'A' && a.name === 'data-goto' && /^[A-Za-z0-9_-]{1,40}$/.test(a.value)) return;
+          node.removeAttribute(a.name);
         });
         cleanRichStyle(node);
         if (node.tagName === 'SPAN' && !node.getAttribute('style')) {
@@ -1589,7 +1592,9 @@
         '<div class="bl-side-card"><div class="bl-side-title">个人资料</div>' +
         '<div class="bl-side-row">UID <span data-edit="uid">' + esc(p.uid) + '</span></div>' +
         '<div class="bl-side-row">生日 <span data-edit="birthday">' + esc(p.birthday) + '</span></div>' +
-        '<div class="bl-side-row">学校 <span class="bl-link" data-region="school" data-edit="school">' + esc(p.school) + '</span></div>' +
+        (String(p.school || '').trim()
+          ? '<div class="bl-side-row">学校 <span class="bl-link" data-region="school" data-edit="school">' + esc(p.school) + '</span></div>'
+          : '') +
         '</div>' +
         '<div class="bl-side-card"><div class="bl-side-title" data-edit="noticeTitle">' + esc(p.noticeTitle) + '</div>' +
         '<div class="bl-side-text" data-edit="noticeText">' + nl2br(p.noticeText) + '</div></div>' +
@@ -3836,26 +3841,22 @@
         changed++;
       });
     });
-    // 自动卡片统一收尾：内容跟源帖子保持一致，并按发帖时间「新 → 旧」从上往下排。
+    // 自动卡片统一收尾：内容跟源帖子保持一致；页面上所有帖子（含手动放的）
+    // 一律按发帖时间「新 → 旧」从上往下排。
     state.pages.forEach(function (page) {
       if (onlyPage && page.id !== onlyPage) return;
       if (page.topicAuto === false) return;
-      const cards = (page.nodes || []).filter(function (n) {
-        return n.type === 'post' && n.refId && n.autoSupertopic;
-      });
-      if (!cards.length) return;
+      const all = (page.nodes || []).filter(function (n) { return n.type === 'post'; });
+      const cards = all.filter(function (n) { return n.refId && n.autoSupertopic; });
+      if (!cards.length && !all.some(function (n) { return n.autoSupertopic; })) return;
       cards.forEach(function (c) {
         const src = sources.get(c.refId);
         if (src) c.props = JSON.parse(JSON.stringify(src.node.props));
       });
-      cards.sort(function (a, b) {
+      all.sort(function (a, b) {
         return postTimeKey(b.props && b.props.time).localeCompare(postTimeKey(a.props && a.props.time));
       });
-      let top = 260;
-      (page.nodes || []).forEach(function (n) {
-        if (n.type === 'post' && !n.autoSupertopic) top = Math.max(top, num(n.y, 0) + 400);
-      });
-      cards.forEach(function (c, i) { c.y = top + i * 400; });
+      all.forEach(function (n, i) { n.y = 260 + i * 400; });
     });
     return changed;
   };
