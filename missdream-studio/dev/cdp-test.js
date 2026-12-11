@@ -2742,6 +2742,117 @@ async function getTarget() {
   const fwExport = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
   check('导出文件包含转发帖内嵌卡片', fwExport.indexOf('wj-embed') >= 0);
 
+  /* ---------- 搜索三把锁：分区 / 账号 / 登录状态（2026-12-11） ---------- */
+  const kwMig = await evalJS(`(function(){
+    var fake = { version: 4, width: 1000, sections: MD.defaultSections(), activePage: 'w1', pages: [
+      { id: 'w1', section: 'weijie', name: '微界页', nodes: [] },
+      { id: 'b1', section: 'bili', name: '空间页', nodes: [] },
+      { id: 'f1', section: 'forum', name: '论坛页', nodes: [] }
+    ], searchKeywords: [ { keys: ['甲'], page: 'w1' }, { keys: ['乙'], page: 'b1' }, { keys: ['丙'], page: 'f1' } ] };
+    var out = MD.migrateProject(fake);
+    return out.searchKeywords.map(function (k) { return [k.section, k.account, !!k.loginOnly]; });
+  })()`);
+  check('搜索关键词迁移：补分区/账号/登录锁，论坛默认要登录', kwMig.length === 3 && kwMig[0][0] === '' && kwMig[0][1] === '' && kwMig[1][0] === '' && kwMig[2][2] === true, JSON.stringify(kwMig));
+
+  await evalJS("var kt=document.querySelector('[data-tab]'); if(kt)kt.click(); true");
+  await sleep(500);
+  const kwPanel = await evalJS(`(function(){
+    return {
+      keys: document.querySelectorAll('[data-kw="keys"]').length,
+      sections: document.querySelectorAll('[data-kw="section"]').length,
+      accounts: document.querySelectorAll('[data-kw="account"]').length,
+      logins: document.querySelectorAll('[data-kw="loginOnly"]').length
+    };
+  })()`);
+  check('关键词面板：每行都有分区锁 / 账号锁 / 登录锁控件', kwPanel.keys > 0 && kwPanel.sections === kwPanel.keys && kwPanel.accounts === kwPanel.keys && kwPanel.logins === kwPanel.keys, JSON.stringify(kwPanel));
+
+  const kwBuild = await evalJS(`(function(){
+    var src = MD.Store.get();
+    function grab(sec, n) {
+      var out = [];
+      src.pages.forEach(function (p) { if (p.section === sec && out.length < n) out.push(JSON.parse(JSON.stringify(p))); });
+      return out;
+    }
+    var base = grab('weijie', 1)[0];
+    function clone(section, account, name, id) {
+      var p = JSON.parse(JSON.stringify(base));
+      p.id = id; p.name = name; p.section = section; p.account = account || ''; p.url = 'kx/' + id + '.html';
+      return p;
+    }
+    window.__kwFake = {
+      version: 4, name: '搜索锁测试', width: src.width, sections: MD.defaultSections(),
+      activePage: 'kx1',
+      pages: [
+        clone('weijie', '', '锁测试0', 'kx0'),
+        clone('bili', 'accA', '锁测试1', 'kx1'),
+        clone('bili', 'accA', '锁测试2', 'kx2'),
+        clone('bili', 'accB', '锁测试3', 'kx3'),
+        clone('forum', '', '锁测试4', 'kx4')
+      ],
+      searchKeywords: [
+        { keys: ['同号'], page: 'kx2', label: '同号' },
+        { keys: ['异号'], page: 'kx3', label: '异号' },
+        { keys: ['微界词'], page: 'kx0', label: '微界词' },
+        { keys: ['论坛词'], page: 'kx4', label: '论坛词' }
+      ]
+    };
+    return window.__kwFake.pages.length;
+  })()`);
+  check('锁测试工程：微界 1 + 噼哩 3 + 论坛 1 页', kwBuild === 5, JSON.stringify(kwBuild));
+
+  /* 用真导出文件 + 点搜索框的方式验运行时（导出运行时是 IIFE，不能直接调函数） */
+  async function kwStart(startId) {
+    await evalJS(`(function(){
+      var f = document.getElementById('kwLockFrame');
+      if (!f) {
+        f = document.createElement('iframe');
+        f.id = 'kwLockFrame';
+        f.style.cssText = 'position:fixed;left:-4000px;top:0;width:1000px;height:700px;';
+        document.body.appendChild(f);
+      }
+      /* 清掉上一个用例留下的登录态，保证「未登录」的前提 */
+      try { sessionStorage.removeItem('mdforum'); sessionStorage.removeItem('mdweibo'); sessionStorage.removeItem('mdweiboname'); } catch (e) {}
+      f.srcdoc = MD.Exporter.buildGameHTML(window.__kwFake, ${JSON.stringify(startId)});
+      return true;
+    })()`);
+    await sleep(1500);
+  }
+
+  async function kwSearch(startId, query) {
+    await kwStart(startId);
+    return evalJS(`(function(){
+      var d = document.getElementById('kwLockFrame').contentDocument;
+      var hot = d.querySelector('[data-region="search"]');
+      if (!hot) return { error: 'no-search-region' };
+      hot.click();
+      var ov = d.getElementById('md-search-overlay');
+      if (!ov) return { error: 'no-overlay' };
+      var title = ov.querySelector('h3').textContent;
+      ov.querySelector('#md-search-input').value = ${JSON.stringify(query)};
+      ov.querySelector('[data-go]').click();
+      var msg = ov.querySelector('#md-search-msg');
+      return { title: title, msg: msg ? msg.textContent : '', after: d.title, closed: !d.getElementById('md-search-overlay') };
+    })()`);
+  }
+
+  const kwSame = await kwSearch('kx1', '同号');
+  check('搜索框标题带当前分区名', kwSame.title === '搜索噼哩噼哩', JSON.stringify(kwSame));
+  check('同账号同分区：命中后跳到目标页', kwSame.after === '锁测试2' && kwSame.closed === true, JSON.stringify(kwSame));
+
+  const kwOtherAcc = await kwSearch('kx1', '异号');
+  check('别的账号的内容：不跳转，提示换个账号', kwOtherAcc.after === '锁测试1' && kwOtherAcc.closed === false && kwOtherAcc.msg.indexOf('另一个账号') >= 0, JSON.stringify(kwOtherAcc));
+
+  const kwOtherSec = await kwSearch('kx0', '同号');
+  check('别的分区的关键词：不命中，停在原地', kwOtherSec.title === '搜索微界' && kwOtherSec.after === '锁测试0' && kwOtherSec.msg.indexOf('没有找到') >= 0, JSON.stringify(kwOtherSec));
+
+  const kwLogin = await kwSearch('kx4', '论坛词');
+  check('论坛词未登录：提示登录后才能搜到', kwLogin.after === '锁测试4' && kwLogin.msg.indexOf('登录') >= 0, JSON.stringify(kwLogin));
+
+  const kwPartial = await kwSearch('kx1', '同');
+  check('搜索支持只输入关键词的一部分', kwPartial.after === '锁测试2', JSON.stringify(kwPartial));
+
+  await evalJS("var kf=document.getElementById('kwLockFrame'); if(kf&&kf.parentNode)kf.parentNode.removeChild(kf); delete window.__kwFake; true");
+
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();

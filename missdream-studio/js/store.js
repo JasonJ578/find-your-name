@@ -46,6 +46,42 @@
     ];
   }
 
+  /* 搜索关键词的三把锁（2026-12-11）：分区锁 / 账号锁 / 登录锁。
+     旧工程的关键词只有 keys + page；分区与账号留空表示「跟随目标页面」，
+     导出时再按目标页面推出来（页面换了分区，关键词跟着走，不会卡在旧分区）。
+     账号标识 = 页面里第一个带 space 的组件（噼哩空间侧栏 / 横幅 / 标签栏）。
+     论坛未登录时整站是「请先登录后浏览帖子」，所以论坛关键词默认要登录后才算命中。 */
+  function pageAccountTag(p) {
+    const nodes = (p && p.nodes) || [];
+    for (let i = 0; i < nodes.length; i++) {
+      const sp = nodes[i] && nodes[i].props ? nodes[i].props.space : '';
+      if (sp) return String(sp);
+    }
+    return '';
+  }
+
+  function defaultLoginOnly(section) {
+    return section === 'forum';
+  }
+
+  function upgradeSearchKeywords(s) {
+    if (!s || !Array.isArray(s.pages)) return s;
+    if (!Array.isArray(s.searchKeywords)) s.searchKeywords = [];
+    const byId = {};
+    s.pages.forEach(function (p) {
+      byId[p.id] = p;
+    });
+    s.searchKeywords.forEach(function (k) {
+      if (!k || typeof k !== 'object') return;
+      const p = byId[k.page];
+      const sec = p ? p.section || '' : '';
+      if (k.section === undefined || k.section === null) k.section = '';
+      if (k.account === undefined || k.account === null) k.account = '';
+      if (k.loginOnly === undefined || k.loginOnly === null) k.loginOnly = defaultLoginOnly(k.section || sec);
+    });
+    return s;
+  }
+
   /* 旧工程迁移：补分区、补 page.section、修正 activePage / activeSection。
      只做增量，不删任何页面。 */
   function migrate(s) {
@@ -63,6 +99,7 @@
       const first = s.pages.find(function (p) { return p.section === s.activeSection; }) || s.pages[0];
       s.activePage = first ? first.id : '';
     }
+    upgradeSearchKeywords(s);
     return s;
   }
 
@@ -1523,6 +1560,7 @@
     ensureWeiboLoginPage(project);
     syncOOContacts(project);
     upgradeDetailBackLinks(project);
+    upgradeSearchKeywords(project);
     return project;
   }
 
@@ -2431,6 +2469,8 @@
   MD.makeNode = makeNode;
   MD.defaultSections = defaultSections;
   MD.migrateProject = migrate;
+  MD.upgradeSearchKeywords = upgradeSearchKeywords;
+  MD.pageAccountTag = pageAccountTag;
   MD.Store = {
     load: load,
     get: function () {

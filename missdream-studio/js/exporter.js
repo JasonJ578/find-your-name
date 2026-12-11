@@ -33,6 +33,19 @@
     if (MD.Store && MD.Store.syncBiliChrome) MD.Store.syncBiliChrome(state);
   }
 
+  /* 页面「账号标识」：手填优先，否则从噼哩空间外壳（横幅 / 标签栏 / 侧栏）的 space 读。
+     用于搜索的账号锁：同一个账号只搜得到自己的内容（2026-12-11）。 */
+  function accountOfPage(p) {
+    if (!p) return '';
+    if (p.account) return String(p.account);
+    const nodes = p.nodes || [];
+    for (let i = 0; i < nodes.length; i++) {
+      const sp = nodes[i] && nodes[i].props ? nodes[i].props.space : '';
+      if (sp) return String(sp);
+    }
+    return '';
+  }
+
   /* 一次性收集整个工程：页面 HTML、每个节点的动作/交互区域、动态索引、登录配置 */
   function collect(state) {
     normalize(state);
@@ -121,6 +134,7 @@
       pages[p.id] = {
         name: p.name,
         section: p.section || '',
+        account: accountOfPage(p),
         width: state.width,
         bg: p.background || '#f2f3f5',
         html: MD.renderPage(p),
@@ -134,7 +148,23 @@
       actions: actions,
       regions: regions,
       dyn: dyn,
-      keywords: state.searchKeywords || [],
+      /* 关键词补齐三把锁：分区 / 账号留空表示跟随目标页面（旧工程没有这两个字段也能跑）；
+         论坛未登录整站不可见，所以论坛词默认要登录才算命中。 */
+      keywords: (state.searchKeywords || []).map(function (k) {
+        const tp = pages[k.page] || {};
+        const sec = k.section || tp.section || '';
+        return {
+          keys: (k.keys || []).slice(),
+          page: k.page,
+          label: k.label || '',
+          section: sec,
+          account: k.account || tp.account || '',
+          loginOnly: k.loginOnly === undefined || k.loginOnly === null ? sec === 'forum' : !!k.loginOnly,
+        };
+      }),
+      sections: (state.sections || []).map(function (x) {
+        return { id: x.id, name: x.name };
+      }),
       users: users,
       ooGroups: ooGroups,
       forum: forum,
@@ -170,6 +200,7 @@
       actions: actions,
       regions: regions,
       keywords: col.keywords,
+      sections: col.sections || [],
       users: col.users || {},
       dyn: dyn,
       ooGroups: ooGroups,
@@ -199,7 +230,12 @@
       'function biliGo(el){var n=el&&el.getAttribute?el.getAttribute("data-bili-user"):"";if(!n)return false;var tp=(D.biliUsers||{})[n];if(!tp)return false;show(tp);return true;}' +
       'function markHot(){var els=root.querySelectorAll("[data-region]");for(var i=0;i<els.length;i++){var el=els[i];var n=el.closest("[data-node-id]");if(!n)continue;var id=n.getAttribute("data-node-id");var key=el.getAttribute("data-region");var acts=D.regions[id]&&D.regions[id][key];if(acts&&acts.length){el.classList.add("md-hot");el.setAttribute("tabindex","0");}}var us=root.querySelectorAll("[data-user]");for(var k2=0;k2<us.length;k2++){var un2=us[k2].getAttribute("data-user");if(D.users&&D.users[un2])us[k2].classList.add("md-userlink");}var bs=root.querySelectorAll("[data-bili-user]");for(var k3=0;k3<bs.length;k3++){var bn=bs[k3].getAttribute("data-bili-user");if(D.biliUsers&&D.biliUsers[bn])bs[k3].classList.add("md-userlink");}}' +
       'function closeSearch(){var x=document.getElementById("md-search-overlay");if(x&&x.parentNode)x.parentNode.removeChild(x);}' +
-      'function openSearch(scope){closeSearch();var ov=document.createElement("div");ov.className="md-search-overlay";ov.id="md-search-overlay";var title=scope==="mine"?"搜索我的微博":"搜索微界";ov.innerHTML=\'<div class="md-search-card"><h3>\'+title+\'</h3><input class="md-search-input" id="md-search-input" placeholder="输入关键词，例如：捕梦网 / 林晚 / 消防通道"><div class="md-search-hint">试试：捕梦网、林晚、消防通道、向日葵</div><div class="md-search-msg" id="md-search-msg"></div><div class="md-search-actions"><button class="md-search-btn" data-cancel>取消</button><button class="md-search-btn primary" data-go>搜索</button></div></div>\';document.body.appendChild(ov);var input=ov.querySelector("#md-search-input");function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);}function go(){var q=(input.value||"").trim().toLowerCase();if(!q){ov.querySelector("#md-search-msg").textContent="请输入关键词";return;}var hit=null;var kws=D.keywords||[];for(var i=0;i<kws.length;i++){var keys=kws[i].keys||[];for(var j=0;j<keys.length;j++){if(q.indexOf(String(keys[j]).toLowerCase())>=0){hit=kws[i];break;}}if(hit)break;}if(hit&&D.pages[hit.page]){close();show(hit.page);}else{ov.querySelector("#md-search-msg").textContent="没有找到相关结果，换个词试试";}}ov.addEventListener("click",function(e){if(e.target===ov){close();return;}if(e.target.closest("[data-cancel]")){close();return;}if(e.target.closest("[data-go]")){go();return;}});input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}if(e.key==="Escape"){close();}});setTimeout(function(){input.focus();},30);}' +
+      'function loggedInFor(sec){if(sec==="forum")return !!forumAuthed;if(sec==="oo")return !!ooAuthed;if(sec==="weijie")return !!weiboAuthed;return true;}' +
+      'function sectionNameOf(id){var ss=D.sections||[];for(var i=0;i<ss.length;i++){if(ss[i].id===id)return String(ss[i].name||"");}return id?String(id):"";}' +
+      'function pageTag(id){var p=id?D.pages[id]:null;return p&&p.account?String(p.account):"";}' +
+      'function identityOf(sec){if(sec==="weijie")return weiboAuthed?String(weiboName||((D.weibo&&D.weibo.userName)||"")):"";if(sec==="oo"){if(!ooAuthed)return "";if(ooAccount==="target")return String((D.oo&&D.oo.targetName)||"");if(ooAccount==="initial")return String((D.oo&&D.oo.initialName)||"");return "";}if(sec==="forum")return forumAuthed?String((D.forum&&D.forum.account)||""):"";return "";}' +
+      'function kwState(r,scope,curSec,curAcc){if(scope==="mine"&&r.section&&r.section!=="weijie")return "skip";if(r.section&&curSec&&r.section!==curSec)return "skip";var idn=identityOf(r.section||curSec);if(r.account&&curAcc&&String(r.account)!==curAcc)return "account";if(r.account&&idn&&String(r.account)!==idn)return "account";if(r.loginOnly&&!loggedInFor(r.section||curSec))return "login";return "ok";}' +
+      'function openSearch(scope){closeSearch();scope=scope||"all";var cur=D.pages[current]||{};var curSec=cur.section||"";var curAcc=pageTag(current);var secName=sectionNameOf(curSec);if(scope==="mine"&&!weiboAuthed){toast("登录后才能搜索我的微博");return;}var kws=D.keywords||[];var title=scope==="mine"?"搜索我的微博":(secName?"搜索"+secName:"搜索");var ov=document.createElement("div");ov.className="md-search-overlay";ov.id="md-search-overlay";ov.innerHTML=\'<div class="md-search-card"><h3>\'+title+\'</h3><input class="md-search-input" id="md-search-input" placeholder="输入关键词，回车搜索"><div class="md-search-msg" id="md-search-msg"></div><div class="md-search-actions"><button class="md-search-btn" data-cancel>取消</button><button class="md-search-btn primary" data-go>搜索</button></div></div>\';document.body.appendChild(ov);var input=ov.querySelector("#md-search-input");var msg=ov.querySelector("#md-search-msg");function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);}function go(){var q=(input.value||"").trim().toLowerCase();if(!q){msg.textContent="请输入关键词";return;}var hit=null;var why="";for(var i=0;i<kws.length&&!hit;i++){var r=kws[i];var st=kwState(r,scope,curSec,curAcc);if(st==="skip")continue;var ks=r.keys||[];var matched=false;for(var j=0;j<ks.length;j++){var key=String(ks[j]).toLowerCase();if(!key)continue;if(q.indexOf(key)>=0||key.indexOf(q)>=0){matched=true;break;}}if(!matched)continue;if(st==="ok")hit=r;else if(!why)why=st;}if(hit&&D.pages[hit.page]){close();show(hit.page);return;}if(why==="login")msg.textContent="这一条要登录后才能搜到";else if(why==="account")msg.textContent="这一条属于另一个账号，换个账号再搜";else msg.textContent="没有找到相关结果，换个词试试";}ov.addEventListener("click",function(e){if(e.target===ov){close();return;}if(e.target.closest("[data-cancel]")){close();return;}if(e.target.closest("[data-go]")){go();return;}});input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}if(e.key==="Escape"){close();}});setTimeout(function(){input.focus();},30);}' +
       'function openDynSearch(action){closeSearch();var pageId=(action&&action.page)||"";if(!D.pages[pageId]){toast("没有配置目标动态页");return;}var ov=document.createElement("div");ov.className="md-search-overlay";ov.id="md-search-overlay";ov.innerHTML=\'<div class="md-search-card"><h3>搜索动态</h3><input class="md-search-input" id="md-search-input" placeholder="输入关键词，只搜索动态正文"><div class="md-search-hint">留空提交 = 显示全部；命中后只显示相关动态</div><div class="md-search-msg" id="md-search-msg"></div><div class="md-search-actions"><button class="md-search-btn" data-cancel>取消</button><button class="md-search-btn" data-all>显示全部</button><button class="md-search-btn primary" data-go>搜索</button></div></div>\';document.body.appendChild(ov);var input=ov.querySelector("#md-search-input");function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);}function restoreAll(){var els=root.querySelectorAll(".md-node");for(var k=0;k<els.length;k++)els[k].hidden=false;reflow();}function apply(q){show(pageId);var list=(D.dyn&&D.dyn[pageId])||[];var hits=0;for(var i=0;i<list.length;i++){var el=root.querySelector(\'[data-node-id="\'+list[i].id+\'"]\');if(!el)continue;var hit=!q||String(list[i].text||"").toLowerCase().indexOf(q)>=0;el.hidden=!hit;if(hit)hits++;}reflow();if(!q)toast("已显示全部动态");else if(hits)toast("找到 "+hits+" 条动态");else{restoreAll();toast("没有找到匹配的动态，已显示全部");}}function go(){var q=(input.value||"").trim().toLowerCase();close();apply(q);}ov.addEventListener("click",function(e){if(e.target===ov){close();return;}if(e.target.closest("[data-cancel]")){close();return;}if(e.target.closest("[data-all]")){close();apply("");return;}if(e.target.closest("[data-go]")){go();return;}});input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go();}if(e.key==="Escape"){close();}});setTimeout(function(){input.focus();},30);}' +
       'function closeForumGate(){var g=document.getElementById("md-forum-gate");if(g&&g.parentNode)g.parentNode.removeChild(g);}' +
       'function forumGate(p){closeForumGate();if(!p||p.section!=="forum"||forumAuthed)return;var els=root.querySelectorAll(".md-node");var head=root.querySelector(\'[data-type="forumHeader"]\');for(var i=0;i<els.length;i++){if(head&&els[i]===head)continue;els[i].hidden=true;}var top=head?(head.offsetTop+head.offsetHeight+40):140;var d=document.createElement("div");d.id="md-forum-gate";d.className="md-forum-gate";d.style.top=top+"px";d.innerHTML="<b>请先登录后浏览帖子</b><span>在右上角输入账号和密码，点「登录」后即可浏览。</span>";root.appendChild(d);reflow();}' +

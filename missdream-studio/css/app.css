@@ -363,7 +363,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .region-card.open .region-count { color: var(--accent-2); }
 .region-body { padding: 0 9px 9px; border-top: 1px solid var(--line); }
 
-.kw-row { display: flex; gap: 5px; align-items: center; margin-bottom: 6px; }
+.kw-row { display: flex; gap: 5px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .kw-row input {
   flex: 1; min-width: 0; height: 27px; border-radius: 5px;
   border: 1px solid var(--line); background: #101116; color: var(--text);
@@ -375,6 +375,15 @@ button:disabled { opacity: 0.35; cursor: default; }
   font-size: 10.5px; outline: none;
 }
 .kw-row input:focus, .kw-row select:focus { border-color: var(--accent); }
+/* 关键词第二行：分区锁 / 账号锁 / 登录锁 */
+.kw-sub { flex: 1 1 100%; display: flex; gap: 5px; align-items: center; }
+.kw-sub select { flex: 0 0 92px; }
+.kw-sub input { flex: 1; }
+.kw-login {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 3px;
+  font-size: 10px; color: var(--muted); white-space: nowrap; cursor: pointer;
+}
+.kw-login input { flex: 0 0 auto; width: 12px; height: 12px; margin: 0; }
 
 .page-list { margin-bottom: 8px; }
 .page-group { margin-bottom: 7px; }

@@ -1455,6 +1455,19 @@
     return (emptyLabel ? '<option value=""' + (!selected ? ' selected' : '') + '>' + MD.esc(emptyLabel) + '</option>' : '') + groups;
   }
 
+  /* 搜索关键词的分区锁：空值 = 跟随目标页面所在分区。 */
+  function sectionOptionsHTML(selected) {
+    const s = state();
+    return (
+      '<option value=""' + (!selected ? ' selected' : '') + '>跟随页面分区</option>' +
+      s.sections
+        .map(function (sec) {
+          return '<option value="' + sec.id + '"' + (sec.id === selected ? ' selected' : '') + '>' + MD.esc(sec.name) + '</option>';
+        })
+        .join('')
+    );
+  }
+
   function renderSectionBar() {
     const host = $('#sections');
     if (!host) return;
@@ -1887,6 +1900,11 @@
         '<h4>当前页面 · ' + MD.esc(curSec ? curSec.name : '') + '</h4>' +
         '<label class="fld"><span>页面名称</span><input type="text" data-page="name" value="' + MD.esc(p.name) + '"></label>' +
         '<label class="fld"><span>页面地址</span><input type="text" data-page="url" value="' + MD.esc(p.url || '') + '"></label>' +
+        '<label class="fld"><span>账号标识</span><input type="text" data-page="account" value="' + MD.esc(p.account || '') +
+        '" placeholder="' + MD.esc(MD.pageAccountTag(p) ? '自动：' + MD.pageAccountTag(p) : '留空 = 自动从页面组件读') + '"></label>' +
+        (p.section === 'bili' && !p.account && !MD.pageAccountTag(p)
+          ? '<p class="hint">⚠ 这页读不到账号标识：搜索的账号锁在这页不生效。要锁就填一个，例如 linwan。</p>'
+          : '') +
         '<label class="fld"><span>所属分区</span><select data-page="section">' +
         s.sections
           .map(function (x) {
@@ -1903,7 +1921,7 @@
     const keywords =
       '<div class="insp-section">' +
       '<h4>搜索关键词</h4>' +
-      '<p class="hint">玩家在搜索框输入这些词时，跳到对应页面（可跨分区）。</p>' +
+      '<p class="hint">玩家在搜索框输入这些词时跳到对应页面。只有和当前页面同分区、同账号、同登录状态的条目才会命中。</p>' +
       ((s.searchKeywords || []).length
         ? s.searchKeywords
             .map(function (k, i) {
@@ -1913,6 +1931,13 @@
                 MD.esc((k.keys || []).join(' / ')) + '" placeholder="关键词，用 / 分隔">' +
                 '<select data-kw="page" data-kw-index="' + i + '">' + pageOptionsHTML(k.page) + '</select>' +
                 '<button class="mini danger" data-kw-del="' + i + '">×</button>' +
+                '<div class="kw-sub">' +
+                '<select data-kw="section" data-kw-index="' + i + '" title="分区锁：留空 = 跟随目标页面所在分区">' + sectionOptionsHTML(k.section) + '</select>' +
+                '<input type="text" data-kw="account" data-kw-index="' + i + '" value="' +
+                MD.esc(k.account || '') + '" placeholder="账号（留空=跟随页面）" title="账号锁：留空 = 跟随目标页面上的账号标识，噼哩用">' +
+                '<label class="kw-login"><input type="checkbox" data-kw="loginOnly" data-kw-index="' + i + '"' +
+                (k.loginOnly ? ' checked' : '') + '>登录后才搜到</label>' +
+                '</div>' +
                 '</div>'
               );
             })
@@ -2634,7 +2659,7 @@
     const s = state();
     pushUndo(JSON.stringify(s));
     s.searchKeywords = s.searchKeywords || [];
-    s.searchKeywords.push({ keys: ['新关键词'], page: s.pages[0].id, label: '' });
+    s.searchKeywords.push({ keys: ['新关键词'], page: s.pages[0].id, label: '', section: '', account: '', loginOnly: false });
     MD.Store.saveSoon();
     renderInspector();
   }
@@ -2653,12 +2678,25 @@
     const i = Number(t.getAttribute('data-kw-index'));
     const row = (s.searchKeywords || [])[i];
     if (!row) return;
+    const field = t.getAttribute('data-kw');
+    /* 勾选框会同时触发 input + change，值没变就别刷撤销记录 */
+    if (field !== 'keys') {
+      const next = field === 'loginOnly' ? !!t.checked : String(t.value || '');
+      const cur = field === 'loginOnly' ? !!row.loginOnly : field === 'account' ? String(row.account || '') : field === 'section' ? String(row.section || '') : String(row.page || '');
+      if (next === cur) return;
+    }
     ensureChange(t);
-    if (t.getAttribute('data-kw') === 'keys') {
+    if (field === 'keys') {
       row.keys = t.value
         .split(/[|/、,，]/)
         .map(function (x) { return x.trim(); })
         .filter(Boolean);
+    } else if (field === 'loginOnly') {
+      row.loginOnly = !!t.checked;
+    } else if (field === 'section') {
+      row.section = t.value;
+    } else if (field === 'account') {
+      row.account = String(t.value || '').trim();
     } else {
       row.page = t.value;
     }
