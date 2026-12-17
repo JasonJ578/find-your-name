@@ -202,6 +202,12 @@ async function getTarget() {
   const detailInList = await evalJS("(function(){var btns=Array.from(document.querySelectorAll('[data-page-switch]')).map(function(b){return b.textContent;});var tabs=Array.from(document.querySelectorAll('[data-tab]')).map(function(b){return b.textContent;});return { list: btns.filter(function(t){return t.indexOf('详情')===0;}).length, tabs: tabs.filter(function(t){return t.indexOf('详情')>=0;}).length };})()");
   check('详情页收进页面列表、不占标签栏', detailInList.list >= 6 && detailInList.tabs === 0, JSON.stringify(detailInList));
 
+  const topicKicker = await evalJS(`(function(){
+    var h = MD.renderNode({ id: 't_topic_kicker', type: 'topicHeader', x: 0, y: 0, w: 600, props: { tag: '#测试#', heat: '', desc: '' } });
+    return { ok: h.indexOf('wj-topic-kicker">微界词条<') >= 0, old: h.indexOf('wj-topic-kicker">微界热搜<') >= 0 };
+  })()`);
+  check('热搜词条头显示「微界词条」', topicKicker.ok && !topicKicker.old, JSON.stringify(topicKicker));
+
   /* ---------- 干净导出样例 ---------- */
   const sample = await evalJS("MD.Exporter.buildGameHTML(MD.Store.get(), 'p1')");
   const samplePath = path.join(ROOT, '示例导出-微界.html');
@@ -1076,6 +1082,10 @@ async function getTarget() {
   await pvClick('[data-region="replies.0"]');
   await sleep(500);
   check('视频页楼中楼可展开', (await pvHidden('[data-panel="replies.0"]')) === false);
+  await pvClick('[data-region="replies.2"]');
+  await sleep(500);
+  const replyMulti = { first: await pvHidden('[data-panel="replies.0"]'), second: await pvHidden('[data-panel="replies.2"]') };
+  check('视频页另一条楼中楼也能展开', replyMulti.second === false && replyMulti.first === true, JSON.stringify(replyMulti));
   await pvClick('[data-region="creator.0"]');
   await sleep(800);
   check('创作团队头像进空间页', (await pvTitle()) === '个人主页 · 林晚', await pvTitle());
@@ -1214,6 +1224,13 @@ async function getTarget() {
     return { hidden: panel ? panel.hidden : null, cls: txt ? txt.className : '' };
   })()`);
   check('楼中楼按富文本渲染', vReplyPanel && vReplyPanel.hidden === false && vReplyPanel.cls.indexOf('is-rich') >= 0, JSON.stringify(vReplyPanel));
+
+  const replyActPanel = await evalJS(`(function(){
+    var sel = document.querySelector('#inspector [data-act-field="panel"]');
+    if (!sel) return null;
+    return { value: sel.value, options: Array.prototype.map.call(sel.options, function(o){ return o.value; }) };
+  })()`);
+  check('编辑器里楼中楼动作指向这条评论', replyActPanel && replyActPanel.value === 'replies.0' && replyActPanel.options.length === 1 && replyActPanel.options[0] === 'replies.0', JSON.stringify(replyActPanel));
 
   /* ---------- 标签栏搜索动作与旧工程升级 ---------- */
   const tabActs = await evalJS(`(function(){

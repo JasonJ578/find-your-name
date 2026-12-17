@@ -2226,11 +2226,18 @@
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
-              params =
-                '<select data-act-field="panel" data-act-index="' + i + '"' + attr + '>' +
-                '<option value="repost"' + (a.panel === 'repost' ? ' selected' : '') + '>转发列表</option>' +
-                '<option value="comment"' + (a.panel !== 'repost' ? ' selected' : '') + '>评论列表</option>' +
-                '</select>';
+              if (/^replies\.\d+$/.test(regionKey || '')) {
+                params =
+                  '<select data-act-field="panel" data-act-index="' + i + '"' + attr + '>' +
+                  '<option value="' + MD.esc(regionKey) + '" selected>这条评论的楼中楼</option>' +
+                  '</select>';
+              } else {
+                params =
+                  '<select data-act-field="panel" data-act-index="' + i + '"' + attr + '>' +
+                  '<option value="repost"' + (a.panel === 'repost' ? ' selected' : '') + '>转发列表</option>' +
+                  '<option value="comment"' + (a.panel !== 'repost' ? ' selected' : '') + '>评论列表</option>' +
+                  '</select>';
+              }
             }
             return (
               '<div class="act-row">' +
@@ -2512,12 +2519,12 @@
     const list = getActionList(node, regionKey, true);
     const i = Number(t.getAttribute('data-act-type'));
     ensureChange(t);
-    list[i] = defaultAction(t.value);
+    list[i] = defaultAction(t.value, regionKey);
     MD.Store.saveSoon();
     renderInspector();
   }
 
-  function defaultAction(type) {
+  function defaultAction(type, regionKey) {
     if (type === 'goto') return { type: 'goto', page: state().pages[0].id };
     if (type === 'toast') return { type: 'toast', text: '你发现了什么……' };
     if (type === 'search') return { type: 'search', scope: 'all' };
@@ -2555,7 +2562,9 @@
     }
     if (type === 'weibologout') return { type: 'weibologout', page: 'p1' };
     if (type === 'lightbox') return { type: 'lightbox' };
-    if (type === 'toggle') return { type: 'toggle', panel: 'comment' };
+    if (type === 'toggle') {
+      return { type: 'toggle', panel: /^replies\.\d+$/.test(regionKey || '') ? regionKey : 'comment' };
+    }
     return { type: 'setVar', name: 'clue_01', value: '1', text: '获得线索' };
   }
 

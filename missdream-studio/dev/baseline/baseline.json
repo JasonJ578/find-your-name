@@ -1,11 +1,11 @@
 {
-  "frozenAt": "2026-12-10T18:24:54.139Z",
+  "frozenAt": "2026-12-17T18:01:50.856Z",
   "schema": 2,
   "note": "上线保护基线（忽略随机 id）：页面名 / 分区 / 有序节点类型 / 区域 key / 去 id 内容 hash。有意改动时用 --update 重建并写变更记录。",
   "sample": {
     "file": "示例导出-微界.html",
-    "size": 760091,
-    "sha256": "5110a97fc97aa8c46f8aa4acfd7505749aa275c8f63145515923269c7d6a39f7"
+    "size": 772086,
+    "sha256": "45bb1bac51b373a234813227fc9a39faaefb0d6c376d662efc62f885f22a48d9"
   },
   "formatVersion": 2,
   "runtime": [
@@ -55,7 +55,7 @@
         "repost",
         "search"
       ],
-      "hash": "4bb4742d"
+      "hash": "3f726157"
     },
     {
       "name": "个人主页",
@@ -117,7 +117,7 @@
         "repost",
         "search"
       ],
-      "hash": "e17ad60d"
+      "hash": "c3bcc0b2"
     },
     {
       "name": "微界登录",
@@ -171,7 +171,7 @@
         "repost",
         "search"
       ],
-      "hash": "67dea162"
+      "hash": "6a7bc675"
     },
     {
       "name": "详情 · 瓜田速报 3",
@@ -329,7 +329,7 @@
         "upload",
         "video"
       ],
-      "hash": "2bf3d4ac"
+      "hash": "bffc3c4a"
     },
     {
       "name": "视频 · 捕梦网",
@@ -371,7 +371,7 @@
         "video.2",
         "video.3"
       ],
-      "hash": "948f66e0"
+      "hash": "664a44b6"
     },
     {
       "name": "合集 · 捕梦网·幕后",

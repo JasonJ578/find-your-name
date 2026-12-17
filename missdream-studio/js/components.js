@@ -475,7 +475,7 @@
       const multi = Array.isArray(p.fwImages) && p.fwImages.length > 1;
       media = '<div class="wj-embed-media' + (multi ? ' is-multi' : '') + '">' +
         images.map(function (src, i) {
-          return '<img src="' + esc(src) + '" data-img="' + (multi ? 'fwImages.' + i : 'fwImage') + '" alt="">';
+          return '<img src="' + esc(src) + '" data-img="' + (multi ? 'fwImages.' + i : 'fwImage') + '" data-lightbox-src="' + esc(src) + '" alt="">';
         }).join('') + '</div>';
     }
     return (
@@ -1142,7 +1142,7 @@
       const p = n.props || {};
       return (
         '<section class="wj-card wj-topic">' +
-        '<div class="wj-topic-kicker">微界热搜</div>' +
+        '<div class="wj-topic-kicker">微界词条</div>' +
         '<h2 class="wj-topic-tag" data-edit="tag">' + esc(p.tag) + '</h2>' +
         '<div class="wj-topic-heat" data-edit="heat">' + esc(p.heat) + '</div>' +
         '<p class="wj-topic-desc" data-edit="desc">' + nl2br(p.desc) + '</p>' +
@@ -1705,7 +1705,7 @@
         (p.pinned ? '<span class="bl-pin-badge">置顶</span>' : '') +
         '<span data-edit="date">' + esc(p.date) + '</span></div></div>' +
         '<div class="bl-dyn-text' + (p.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="content">' + postBodyHTML(p.content, p.contentFormat) + '</div>' +
-        (p.image ? '<div class="bl-dyn-media"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>' : '') +
+        (p.image ? '<div class="bl-dyn-media" data-lightbox-src="' + esc(p.image) + '"><img src="' + esc(p.image) + '" data-img="image" alt=""></div>' : '') +
         '<div class="bl-dyn-actions">' +
         '<span class="bl-act" data-region="repost">转发 <b data-edit="reposts">' + esc(p.reposts) + '</b></span>' +
         '<span class="bl-act" data-region="comment">评论 <b data-edit="comments">' + esc(p.comments) + '</b></span>' +
@@ -1963,7 +1963,7 @@
             '<span class="bl-level sm" data-edit="items.' + i + '.level">' + esc(c.level) + '</span>' +
             (c.pinned ? '<span class="bl-pin-badge">置顶</span>' : '') + '</div>' +
             '<div class="bl-c-text' + (c.contentFormat === 'html' ? ' is-rich' : '') + '" data-edit="items.' + i + '.content">' + richTextHTML(c.content, c.contentFormat) + '</div>' +
-            (c.image ? '<div class="bl-c-img" data-region="image.' + i + '"><img src="' + esc(c.image) + '" data-img="items.' + i + '.image" alt=""></div>' : '') +
+            (c.image ? '<div class="bl-c-img" data-region="image.' + i + '" data-lightbox-src="' + esc(c.image) + '"><img src="' + esc(c.image) + '" data-img="items.' + i + '.image" alt=""></div>' : '') +
             '<div class="bl-c-foot"><span data-edit="items.' + i + '.date">' + esc(c.date) + '</span>' +
             '<span>赞 <b data-edit="items.' + i + '.likes">' + esc(c.likes) + '</b></span><span>回复</span></div>' +
             (rc > 0
