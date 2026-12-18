@@ -146,6 +146,7 @@ button{cursor:pointer}
 .wj-post-panel{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
 .wj-panel-title{display:flex;align-items:center;gap:6px;padding:6px 0 2px;font-size:14px;font-weight:700}
 .wj-panel-title b{color:var(--brand);font-size:12px}
+.wj-panel-hot{font-size:11px;line-height:16px;color:#8a94a6;font-weight:400;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:#f7f8fa;white-space:nowrap}
 .wj-post-panel .wj-comment:first-of-type{border-top:0}
 
 /* 评论 */
@@ -343,6 +344,7 @@ button{cursor:pointer}
 .bl-panel{border-top:1px solid var(--bl-line);margin-top:8px;padding-top:4px}
 .bl-panel-title{font-size:12px;font-weight:700;color:var(--bl-sub);padding:5px 0 2px}
 .bl-panel-title b{color:var(--bl-pink);font-size:11px}
+.bl-panel-hot{font-size:10px;color:var(--bl-muted);font-weight:400;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:4px;white-space:nowrap}
 .bl-row{display:flex;gap:9px;padding:8px 0;border-top:1px solid var(--bl-line)}
 .bl-panel-title + .bl-row{border-top:0}
 .bl-row-body{flex:1;min-width:0}
@@ -389,6 +391,7 @@ button{cursor:pointer}
 .bl-comments{background:#fff;border:1px solid var(--bl-line);border-radius:10px;padding:14px 16px}
 .bl-c-head{display:flex;align-items:baseline;gap:14px;font-size:14px;font-weight:700}
 .bl-c-head em{font-style:normal;color:var(--bl-muted);font-size:12px;font-weight:400}
+.bl-c-hot{font-size:10px;color:var(--bl-muted);font-weight:400;border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
 .bl-c-sort{font-size:11px;color:var(--bl-muted);font-weight:400}
 .bl-c-input{margin-top:10px;background:var(--bl-bg);color:var(--bl-muted);border-radius:8px;padding:9px 12px;font-size:12px}
 .bl-comment{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--bl-line)}

@@ -513,12 +513,18 @@
       .join('');
   }
 
-  function postPanel(kind, items, mode, hidden) {
+  function postPanel(kind, items, mode, hidden, displayCount) {
     const list = Array.isArray(items) ? items : [];
     const title = kind === 'repost' ? '转发' : '评论';
+    const raw = (displayCount === undefined || displayCount === null) ? '' : String(displayCount).trim();
+    /* 只有列表已裁成“前 10 条精选”时，标题才改用帖子上的显示数，并标注热门精选；其他列表保持原显示方式。 */
+    const isHot = list.length === 10 && !!raw && raw !== String(list.length);
+    const shown = isHot ? raw : String(list.length);
     return (
       '<section class="wj-post-panel" data-panel="' + kind + '"' + (hidden ? ' hidden' : '') + '>' +
-      '<div class="wj-panel-title">' + title + ' <b>' + list.length + '</b></div>' +
+      '<div class="wj-panel-title">' + title + ' <b>' + esc(shown) + '</b>' +
+      (isHot ? '<span class="wj-panel-hot" title="只展示点赞最高的 10 条">热门精选</span>' : '') +
+      '</div>' +
       postRows(list, kind === 'repost' ? 'repostList' : 'commentList', mode) +
       '</section>'
     );
@@ -641,8 +647,8 @@
         '<span class="wj-act" data-region="comment">' + I.comment + '<span data-edit="comments">' + esc(p.comments) + '</span></span>' +
         '<span class="wj-act">' + I.like + '<span data-edit="likes">' + esc(p.likes) + '</span></span>' +
         '</div>' +
-        postPanel('repost', p.repostList, 'repost', n.openPanel !== 'repost') +
-        postPanel('comment', p.commentList, 'comment', n.openPanel !== 'comment') +
+        postPanel('repost', p.repostList, 'repost', n.openPanel !== 'repost', p.reposts) +
+        postPanel('comment', p.commentList, 'comment', n.openPanel !== 'comment', p.comments) +
         '</article>'
       );
     },
@@ -1224,11 +1230,17 @@
       .join('');
   }
 
-  function blPanel(kind, items, hidden) {
+  function blPanel(kind, items, hidden, displayCount) {
     const list = Array.isArray(items) ? items : [];
+    const raw = (displayCount === undefined || displayCount === null) ? '' : String(displayCount).trim();
+    /* 只有列表裁成前 10 条精选时，标题才改用帖子上的显示数，并标注热门精选；其他列表保持原显示方式。 */
+    const isHot = list.length === 10 && !!raw && raw !== String(list.length);
+    const shown = isHot ? raw : String(list.length);
     return (
       '<section class="bl-panel" data-panel="' + kind + '"' + (hidden ? ' hidden' : '') + '>' +
-      '<div class="bl-panel-title">' + (kind === 'repost' ? '转发' : '评论') + ' <b>' + list.length + '</b></div>' +
+      '<div class="bl-panel-title">' + (kind === 'repost' ? '转发' : '评论') + ' <b>' + esc(shown) + '</b>' +
+      (isHot ? '<span class="bl-panel-hot" title="只展示点赞最高的 10 条">热门精选</span>' : '') +
+      '</div>' +
       blRows(list, kind === 'repost' ? 'repostList' : 'commentList') +
       '</section>'
     );
@@ -1711,8 +1723,8 @@
         '<span class="bl-act" data-region="comment">评论 <b data-edit="comments">' + esc(p.comments) + '</b></span>' +
         '<span class="bl-act">赞</span>' +
         '</div>' +
-        blPanel('repost', p.repostList, n.openPanel !== 'repost') +
-        blPanel('comment', p.commentList, n.openPanel !== 'comment') +
+        blPanel('repost', p.repostList, n.openPanel !== 'repost', p.reposts) +
+        blPanel('comment', p.commentList, n.openPanel !== 'comment', p.comments) +
         '</article>'
       );
     },
@@ -1948,9 +1960,12 @@
     render(n) {
       const p = n.props || {};
       const items = Array.isArray(p.items) ? p.items : [];
+      const rawCount = (p.count === undefined || p.count === null) ? '' : String(p.count).trim();
+      const isHot = items.length === 10 && !!rawCount && rawCount !== String(items.length);
       return (
         '<section class="bl-comments">' +
         '<div class="bl-c-head"><b>评论 <em data-edit="count">' + esc(p.count) + '</em></b>' +
+        (isHot ? '<span class="bl-c-hot" title="只展示点赞最高的 10 条">热门精选</span>' : '') +
         '<span class="bl-c-sort" data-edit="sort">' + esc(p.sort) + '</span></div>' +
         '<div class="bl-c-input" data-edit="placeholder">' + esc(p.placeholder) + '</div>' +
         items.map(function (c, i) {

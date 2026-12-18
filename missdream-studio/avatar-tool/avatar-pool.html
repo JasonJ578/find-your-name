@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>头像池处理 · 捕梦网</title>
+  <style>
+    :root { --ink:#1f2a37; --muted:#667085; --line:#e4e7ec; --bg:#f5f7fb; --card:#fff; --blue:#2563eb; --green:#0f766e; --warn:#b45309; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; line-height:1.65; }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:18px 20px; }
+    header h1 { margin:0; font-size:20px; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+    main { max-width:1000px; margin:20px auto 60px; padding:0 16px; display:flex; flex-direction:column; gap:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+    .card h2 { margin:0 0 10px; font-size:15px; }
+    .row { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:flex-end; }
+    label { font-size:13px; color:#344054; display:flex; flex-direction:column; gap:5px; }
+    select, input[type=number] { min-width:170px; height:34px; border:1px solid #cfd5df; border-radius:8px; padding:0 9px; font-size:13px; background:#fff; color:var(--ink); }
+    input[type=file] { font-size:13px; max-width:100%; }
+    button { height:34px; border:1px solid #c9d2e0; border-radius:8px; background:#fff; padding:0 14px; font-size:13px; cursor:pointer; color:var(--ink); }
+    button:hover { background:#f6f8fc; }
+    button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+    button.primary:hover { background:#1d4ed8; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .spec { margin:10px 0 0; padding:10px 12px; background:#f8fafc; border:1px solid #e9edf3; border-radius:9px; font-size:13px; color:#344054; }
+    .spec b { color:#101828; }
+    .hint { font-size:12.5px; color:var(--muted); margin:8px 0 0; }
+    .status { font-size:13px; margin-top:10px; min-height:22px; color:#344054; }
+    .status.ok { color:var(--green); }
+    .status.err { color:#b42318; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(86px, 1fr)); gap:10px; margin-top:12px; }
+    .thumb { margin:0; font-size:11px; color:var(--muted); text-align:center; overflow-wrap:anywhere; }
+    .thumb img { width:100%; height:auto; display:block; border-radius:8px; background:#eef2f7; box-shadow:0 0 0 1px var(--line); }
+    .badge { display:inline-block; padding:1px 8px; border-radius:999px; background:#eef4ff; color:#1d4ed8; font-size:12px; }
+    .warn { color:var(--warn); }
+    .tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
+    .log { font-size:12.5px; color:#475467; white-space:pre-wrap; }
+    .check { display:flex; flex-direction:row; align-items:center; gap:6px; }
+    .check input { width:16px; height:16px; }
+    details { margin-top:10px; font-size:13px; color:#344054; }
+    summary { cursor:pointer; color:#1d4ed8; }
+    code { background:#f2f4f7; padding:1px 6px; border-radius:5px; font-size:12.5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>头像池处理工具 · 捕梦网</h1>
+    <p>本地处理，不联网。选图片 → 选保存文件夹 → 裁剪并保存。建议用 Chrome / Edge 打开。</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. 选好分区和用途</h2>
+      <div class="row">
+        <label>分区
+          <select id="section">
+            <option value="weijie">微界（池 50，圆形）</option>
+            <option value="bili">噼哩噼哩（池 30，圆形）</option>
+            <option value="oo">OO（池 30，圆形）</option>
+            <option value="forum">论坛（默认 7，圆角方形）</option>
+          </select>
+        </label>
+        <label>用途
+          <select id="kind">
+            <option value="pool">池子（循环使用的路人头像）</option>
+          </select>
+        </label>
+      </div>
+      <div id="spec" class="spec"></div>
+      <p class="hint">统一输出 <b>256 × 256 PNG（透明底）</b>。圆形 = 微界 / 噼哩 / OO；圆角方形 = 论坛。图片会自动居中裁剪成正方形再套形状，原图不会被修改。</p>
+    </section>
+
+    <section class="card">
+      <h2>2. 批量选图片</h2>
+      <div class="row">
+        <input id="files" type="file" accept="image/*" multiple>
+        <button id="clearBtn" type="button">清空已选</button>
+      </div>
+      <p class="hint" id="fileInfo">还没选图片。</p>
+    </section>
+
+    <section class="card">
+      <h2>3. 选保存文件夹并开始</h2>
+      <div class="row">
+        <button id="dirBtn" type="button">选择保存文件夹…</button>
+        <span id="dirName" class="badge">未选择</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label>起始编号
+          <input id="start" type="number" min="1" step="1" value="1">
+        </label>
+      </div>
+      <p class="hint" id="dirHint">选好文件夹后会自动查看里面已经有多少张本池图片，并给出建议起始编号。</p>
+      <div class="tools">
+        <button id="runBtn" class="primary" type="button">开始裁剪并保存</button>
+        <button id="fillBtn" type="button">补齐缺少的占位头像</button>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+      <div id="log" class="log"></div>
+      <div id="preview" class="grid" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>使用说明</h2>
+      <ol class="hint" style="padding-left:20px; margin:0">
+        <li>先选分区和用途。池子数量：微界 50，噼哩 30，OO 30；论坛默认 7。李林夕两张指定图单列，不在普通池里；旧的每区 5 张机动已停用。</li>
+        <li>一次可以选多张图片；工具会按你选的顺序处理，文件名按起始编号自动递增。</li>
+        <li>点「选择保存文件夹」，在弹窗里选一个空文件夹（或用专用文件夹）。同一个池子分批处理时，工具会自动接着已有序号往后排。</li>
+        <li>图片不够就先处理已有的，再点「补齐缺少的占位头像」。占位图以后可以再换成正式图。</li>
+        <li>如果浏览器不支持选文件夹，工具会改为逐个下载到默认下载文件夹；建议用 Chrome / Edge。</li>
+      </ol>
+      <details>
+        <summary>文件命名和数量</summary>
+        <p>池子：<code>weijie-01.png</code> … <code>weijie-50.png</code>；噼哩前缀是 <code>bili-</code>（30 张），OO 是 <code>oo-</code>（30 张），论坛是 <code>forum-</code>（7 张）。<br>
+        一共 117 张池子图；李林夕的微界 / 噼哩指定图单独存放。</p>
+      </details>
+    </section>
+  </main>
+
+  <script src="avatar-pool.js"></script>
+</body>
+</html>
