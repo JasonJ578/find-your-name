@@ -950,6 +950,89 @@ body{background:#0d131d}
 .md-bili-menu button{display:block;width:100%;padding:8px 12px;border:0;border-radius:7px;background:transparent;color:#18191c;font:13px/1.4 var(--font);text-align:left;cursor:pointer}
 .md-bili-menu button:hover{background:#f4f6f9;color:#fb7299}
 
+/* 底部应用任务栏：五个等宽位置；未解锁显示灰底问号，解锁后换成母网页风格图标与应用名 */
+.md-app-dock{
+  position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;
+  display:block;box-sizing:border-box;padding:6px 9px 5px;border-radius:22px;
+  border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(180deg,rgba(27,35,47,.94),rgba(13,19,29,.95));
+  box-shadow:0 14px 34px rgba(3,8,16,.38),inset 0 1px 0 rgba(255,255,255,.13);
+  -webkit-backdrop-filter:blur(16px) saturate(1.18);backdrop-filter:blur(16px) saturate(1.18);
+  font-family:system-ui,"Microsoft YaHei","PingFang SC",sans-serif;user-select:none;-webkit-user-select:none;
+}
+.md-app-dock[hidden]{display:none}
+.md-app-row{display:flex;align-items:flex-end;gap:2px}
+html.md-dock-on #md-toast-host{bottom:104px}
+html.md-dock-collapsed #md-toast-host{bottom:52px}
+.md-app-toggle{
+  appearance:none;-webkit-appearance:none;box-sizing:border-box;margin:0;padding:0;border:0;font:inherit;
+  color:#f7faff;cursor:pointer;align-items:center;justify-content:center;outline:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s ease,filter .12s ease,background .12s ease;
+}
+.md-app-toggle:focus-visible{box-shadow:0 0 0 2px rgba(116,196,255,.95)}
+.md-app-toggle:active{transform:scale(.92);filter:brightness(.72)}
+.md-app-toggle svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.md-app-collapse{
+  position:absolute;right:-11px;top:-13px;z-index:3;width:26px;height:26px;display:flex;border-radius:50%;
+  border:1px solid rgba(255,255,255,.26);
+  background:linear-gradient(180deg,#34435a,#1a2637);
+  box-shadow:0 4px 12px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.15);
+}
+.md-app-collapse svg{width:14px;height:14px;stroke-width:2.8}
+.md-app-expand{
+  width:68px;height:34px;display:none;border-radius:14px 14px 0 0;
+  background:linear-gradient(180deg,rgba(27,35,47,.86),rgba(13,19,29,.96));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
+}
+.md-app-expand svg{width:19px;height:19px;stroke-width:2.8}
+.md-app-dock.is-collapsed{
+  bottom:0;padding:0;border-bottom:0;border-radius:14px 14px 0 0;
+  background:linear-gradient(180deg,rgba(27,35,47,.9),rgba(13,19,29,.97));
+  box-shadow:0 -8px 24px rgba(3,8,16,.3),inset 0 1px 0 rgba(255,255,255,.13);
+}
+.md-app-dock.is-collapsed .md-app-row,.md-app-dock.is-collapsed .md-app-collapse{display:none}
+.md-app-dock.is-collapsed .md-app-expand{display:flex}
+.md-app-btn{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;
+  width:66px;height:58px;box-sizing:border-box;padding:0 2px;border:0;border-radius:14px;background:transparent;
+  color:#f6f8fb;font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  transition:background .16s ease,transform .12s ease,opacity .14s ease;
+}
+.md-app-btn:hover{background:rgba(255,255,255,.075)}
+.md-app-btn:focus-visible{box-shadow:0 0 0 2px rgba(116,196,255,.95);background:rgba(255,255,255,.08)}
+.md-app-slot{
+  width:40px;height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:center;border-radius:12px;
+  transition:transform .16s ease,filter .14s ease,opacity .14s ease,box-shadow .16s ease;
+}
+.md-app-slot svg{display:block;width:40px;height:40px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.md-app-lock{
+  width:40px;height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:center;border-radius:12px;
+  background:linear-gradient(145deg,#9ca6b3,#6c7786);border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.23),0 4px 12px rgba(0,0,0,.25);
+  color:#f8fafc;font:900 25px/1 Arial,sans-serif;text-shadow:0 1px 2px rgba(20,29,40,.35);
+}
+.md-app-name{
+  display:block;width:100%;height:14px;min-height:14px;line-height:14px;text-align:center;white-space:nowrap;
+  font-size:11px;font-weight:750;letter-spacing:.05px;color:rgba(247,250,255,.9);
+  text-shadow:0 1px 2px rgba(0,0,0,.45);transition:opacity .14s ease,color .14s ease;
+}
+.md-app-btn.is-locked .md-app-name{color:rgba(225,232,241,.72);font-weight:650;letter-spacing:1px}
+.md-app-btn:not(.is-locked):hover .md-app-slot{transform:translateY(-2px) scale(1.035);filter:saturate(1.08) brightness(1.05)}
+.md-app-btn.is-active::after{
+  content:"";position:absolute;left:50%;bottom:-2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;
+  background:#7fdcff;box-shadow:0 0 7px rgba(127,220,255,.9);
+}
+.md-app-btn:active{transform:translateY(1px)}
+.md-app-btn.is-pressed{transform:translateY(1px)}
+.md-app-btn.is-pressed .md-app-slot{filter:brightness(.56) saturate(.68);opacity:.74;transform:scale(.93)}
+.md-app-btn.is-pressed .md-app-name{opacity:.5}
+.md-app-btn.just-unlocked .md-app-slot{animation:md-app-unlock .42s cubic-bezier(.2,.85,.3,1.25)}
+@keyframes md-app-unlock{
+  0%{transform:scale(.82);filter:brightness(1.35) saturate(.6);opacity:.45}
+  62%{transform:scale(1.08);filter:brightness(1.1) saturate(1.15);opacity:1}
+  100%{transform:scale(1);filter:none;opacity:1}
+}
+
 /* 分区主题：背景只作氛围层，不盖住正文、卡片和点击区 */
 .md-theme-start,.md-theme-finale{
   --stage-bg:radial-gradient(circle at 50% 34%,#263a58 0,#131e31 34%,#090e18 76%,#060a11 100%);
@@ -1041,6 +1124,7 @@ body{background:#0d131d}
 @media (prefers-reduced-motion:reduce){
   #game.page-in{animation:none}
   .md-toast,.md-toast.out{animation:none;transition:none}
+  .md-app-btn,.md-app-slot,.md-app-name{transition:none;animation:none!important}
 }
 
 /* 省钱兼容模式：只有带 stage16x9 / stage:"16x9" 的新页面进入舞台，旧页面保持原布局。 */

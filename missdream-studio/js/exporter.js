@@ -222,11 +222,249 @@
     };
   }
 
+  /* 任务栏控制器：正常函数写法，导出时序列化进独立 HTML；不依赖外部资源。 */
+  function taskbarFactory(env) {
+    var APPS = [
+      {
+        id: 'oo',
+        name: 'OO',
+        icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="13" fill="#18b8f2"/><ellipse cx="24" cy="24.5" rx="11.3" ry="14.4" fill="#17233d"/><path d="M13.2 22.5c-4.4 2.3-5.6 8.4-2.1 11.1 1.8 1.4 4 .2 4.9-2.8M34.8 22.5c4.4 2.3 5.6 8.4 2.1 11.1-1.8 1.4-4 .2-4.9-2.8" fill="#17233d"/><ellipse cx="24" cy="28.1" rx="7.3" ry="10.1" fill="#f7fbff"/><ellipse cx="19.6" cy="18.9" rx="2.5" ry="3.2" fill="#fff"/><ellipse cx="28.4" cy="18.9" rx="2.5" ry="3.2" fill="#fff"/><circle cx="20.2" cy="19.2" r="1.25" fill="#17233d"/><circle cx="27.8" cy="19.2" r="1.25" fill="#17233d"/><path d="M20.8 23.2c1.7-1.4 4.7-1.4 6.4 0-1 2-2.1 2.9-3.2 3.4-1.1-.5-2.2-1.4-3.2-3.4z" fill="#ff9d28"/><path d="M16.5 37.4c1.6 2.7 4.2 3.7 7.5 3.7s5.9-1 7.5-3.7c-2.1.5-4.6.8-7.5.8s-5.4-.3-7.5-.8z" fill="#ff9d28"/></svg>'
+      },
+      {
+        id: 'bili',
+        name: '噼哩噼哩',
+        icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="13" fill="#fb7299"/><rect x="9.5" y="17" width="29" height="20" rx="6.5" fill="none" stroke="#fff" stroke-width="3.2"/><path d="M17 12.2l5.2 5.8M31 12.2l-5.2 5.8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M19.3 24.6v3.1M28.7 24.6v3.1" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M20.5 32.4c2.2 1.2 4.8 1.2 7 0" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg>'
+      },
+      {
+        id: 'weijie',
+        name: '微界',
+        icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="13" fill="#ff9918"/><path d="M8.4 30.1c1.5-7.5 8.2-13.1 16-13.1 6.3 0 10.7 3.3 10.7 8 0 5.8-7.2 10.4-15.7 10.4-5.2 0-10.2-1.4-11-5.3z" fill="#fff"/><ellipse cx="21.5" cy="27.1" rx="5.5" ry="4.6" fill="#ff8b12"/><circle cx="22.6" cy="26.5" r="2.15" fill="#fff"/><path d="M32.1 17.3c2.6 1.7 4.2 4.1 4.5 7.2M33.4 12.6c4.3 2.7 7 6.9 7.4 12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>'
+      },
+      {
+        id: 'forum',
+        name: '论坛',
+        icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="13" fill="#2f9474"/><path d="M10 15.4c0-3 2.4-5.4 5.4-5.4h17.2c3 0 5.4 2.4 5.4 5.4v12.4c0 3-2.4 5.4-5.4 5.4H22.3l-6.8 5.4.7-5.4h-.8c-3 0-5.4-2.4-5.4-5.4V15.4z" fill="#fff"/><circle cx="16.5" cy="21.5" r="2.1" fill="#2f9474"/><circle cx="24" cy="21.5" r="2.1" fill="#2f9474"/><circle cx="31.5" cy="21.5" r="2.1" fill="#2f9474"/></svg>'
+      },
+      {
+        id: 'official',
+        name: '官网',
+        icon: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="13" fill="#923b48"/><path d="M8.5 18.7L24 9.5l15.5 9.2v3H8.5v-3z" fill="#fff"/><path d="M12.4 22.5h4v13h-4zM22 22.5h4v13h-4zM31.6 22.5h4v13h-4zM9.5 36h29v3.2h-29z" fill="#fff"/><circle cx="24" cy="16.5" r="2.2" fill="#923b48"/></svg>'
+      }
+    ];
+    var byId = {};
+    var pages = (env && env.pages) || {};
+    var links = (env && env.links) || null;
+    var store = env && env.store;
+    var unlocked = {};
+    var lastPage = {};
+    var activeSection = '';
+    var collapsed = false;
+    var dock = document.createElement('nav');
+    var row = document.createElement('div');
+    var collapseBtn = document.createElement('button');
+    var expandBtn = document.createElement('button');
+    var buttons = {};
+    var STORE_KEY = 'mdappdock1';
+
+    function available(id) {
+      return !!(id && (pages[id] || (links && links[id])));
+    }
+
+    function isAppPage(id, p) {
+      if (!id || !p || !byId[p.section]) return false;
+      if (id === 'p_start' || id === 'ending_truth') return false;
+      if (/^(search_|we_search_)/.test(String(id)) || String(p.name || '').indexOf('搜索') === 0) return false;
+      return true;
+    }
+
+    function hideDock(id, p) {
+      if (id === 'p_start' || id === 'ending_truth') return true;
+      var name = String((p && p.name) || '');
+      return name.indexOf('开始 ·') === 0 || name.indexOf('结案') === 0 || name.indexOf('真相 ·') === 0;
+    }
+
+    function loadState() {
+      if (!store) return;
+      try {
+        var saved = JSON.parse(store.getItem(STORE_KEY) || 'null');
+        if (!saved) return;
+        APPS.forEach(function (a) {
+          var lp = saved.lastPage && saved.lastPage[a.id];
+          if (saved.unlocked && saved.unlocked[a.id] && available(lp)) {
+            unlocked[a.id] = true;
+            lastPage[a.id] = lp;
+          }
+        });
+      } catch (e) {}
+    }
+
+    function saveState() {
+      if (!store) return;
+      try {
+        store.setItem(STORE_KEY, JSON.stringify({ unlocked: unlocked, lastPage: lastPage }));
+      } catch (e) {}
+    }
+
+    function press(btn) {
+      if (!btn) return;
+      btn.classList.remove('is-pressed');
+      void btn.offsetWidth;
+      btn.classList.add('is-pressed');
+      clearTimeout(btn.__mdPressTimer);
+      btn.__mdPressTimer = setTimeout(function () { btn.classList.remove('is-pressed'); }, 190);
+    }
+
+    function openApp(id) {
+      if (!unlocked[id]) {
+        if (env && env.toast) env.toast('再去别的地方看看吧');
+        return;
+      }
+      var target = lastPage[id];
+      if (!available(target)) {
+        if (env && env.toast) env.toast('这个应用上次的页面不在这里');
+        return;
+      }
+      if (env && env.current && env.current() === target) return;
+      if (env && env.open) env.open(target);
+    }
+
+    function render(justUnlocked) {
+      APPS.forEach(function (a) {
+        var btn = buttons[a.id];
+        var on = !!unlocked[a.id];
+        var active = on && activeSection === a.id;
+        btn.classList.toggle('is-locked', !on);
+        btn.classList.toggle('is-unlocked', on);
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.setAttribute('aria-label', on ? a.name + (active ? '，当前应用' : '') : '未解锁应用');
+        var mode = on ? 'open' : 'lock';
+        if (btn.__mdMode !== mode) {
+          var slot = btn.querySelector('.md-app-slot');
+          var nm = btn.querySelector('.md-app-name');
+          slot.innerHTML = on ? a.icon : '<span class="md-app-lock" aria-hidden="true">?</span>';
+          nm.textContent = on ? a.name : '？？？';
+          btn.__mdMode = mode;
+        }
+        if (justUnlocked === a.id) {
+          btn.classList.remove('just-unlocked');
+          void btn.offsetWidth;
+          btn.classList.add('just-unlocked');
+          clearTimeout(btn.__mdUnlockTimer);
+          btn.__mdUnlockTimer = setTimeout(function () { btn.classList.remove('just-unlocked'); }, 520);
+        }
+      });
+    }
+
+    function syncPlacement() {
+      /* 任务栏始终挂在屏幕最上层：不再随旧页 / 16:9 舞台更换父容器。 */
+      if (dock.parentNode !== document.body) document.body.appendChild(dock);
+      var shown = !dock.hidden;
+      var open = shown && !collapsed;
+      dock.classList.toggle('is-collapsed', collapsed);
+      dock.setAttribute('data-collapsed', collapsed ? '1' : '0');
+      collapseBtn.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
+      expandBtn.setAttribute('aria-hidden', collapsed ? 'false' : 'true');
+      document.documentElement.classList.toggle('md-dock-on', open);
+      document.documentElement.classList.toggle('md-dock-collapsed', shown && collapsed);
+    }
+
+    function setCollapsed(next) {
+      collapsed = !!next;
+      syncPlacement();
+      try { if (env && env.reflow) env.reflow(); } catch (e) {}
+    }
+
+    function visit(id, p) {
+      var hidden = hideDock(id, p);
+      dock.hidden = hidden;
+      if (hidden) {
+        activeSection = '';
+        render();
+        syncPlacement();
+        return;
+      }
+      var sec = p && byId[p.section] ? p.section : '';
+      var just = '';
+      if (sec && isAppPage(id, p)) {
+        if (!unlocked[sec]) just = sec;
+        unlocked[sec] = true;
+        lastPage[sec] = id;
+        activeSection = sec;
+        saveState();
+      } else {
+        activeSection = '';
+      }
+      render(just);
+      syncPlacement();
+    }
+
+    row.className = 'md-app-row';
+    row.setAttribute('role', 'group');
+    APPS.forEach(function (a) {
+      byId[a.id] = a;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'md-app-btn is-locked';
+      btn.setAttribute('data-app', a.id);
+      /* 初始 HTML 就带完整未解锁 UI，不依赖后续脚本再补格子。 */
+      btn.innerHTML = '<span class="md-app-slot"><span class="md-app-lock" aria-hidden="true">?</span></span><span class="md-app-name">？？？</span>';
+      btn.__mdMode = 'lock';
+      btn.addEventListener('click', function () {
+        press(btn);
+        openApp(a.id);
+      });
+      buttons[a.id] = btn;
+      row.appendChild(btn);
+    });
+    collapseBtn.type = 'button';
+    collapseBtn.className = 'md-app-toggle md-app-collapse';
+    collapseBtn.setAttribute('aria-label', '收起任务栏');
+    collapseBtn.setAttribute('title', '收起任务栏');
+    collapseBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
+    collapseBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setCollapsed(true);
+    });
+    expandBtn.type = 'button';
+    expandBtn.className = 'md-app-toggle md-app-expand';
+    expandBtn.setAttribute('aria-label', '展开任务栏');
+    expandBtn.setAttribute('title', '展开任务栏');
+    expandBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg>';
+    expandBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setCollapsed(false);
+    });
+    dock.id = 'md-app-dock';
+    dock.className = 'md-app-dock';
+    dock.setAttribute('aria-label', '应用任务栏');
+    dock.hidden = true;
+    dock.appendChild(collapseBtn);
+    dock.appendChild(row);
+    dock.appendChild(expandBtn);
+    document.body.appendChild(dock);
+    loadState();
+    render();
+
+    return {
+      visit: visit,
+      syncPlacement: syncPlacement,
+      isVisible: function () { return !dock.hidden; },
+      isExpanded: function () { return !dock.hidden && !collapsed; },
+      isCollapsed: function () { return !!collapsed; },
+      getUnlocked: function () { return unlocked; },
+      getLastPages: function () { return lastPage; }
+    };
+  }
+
   function runtimeFor(payload) {
     const src =
       '(function(){' +
       'var D=' + JSON.stringify(payload).replace(/</g, '\\u003c') + ';' +
       'var SS=(function(){try{if(D.mode==="file"){localStorage.setItem("md__probe","1");localStorage.removeItem("md__probe");return localStorage;}}catch(e){}try{return sessionStorage;}catch(e){return {getItem:function(){return null;},setItem:function(){},removeItem:function(){}};}})();' +
+      'var __taskbarFactory=' + taskbarFactory.toString() + ';' +
       'var root=document.getElementById("game");var shell=document.getElementById("md-stage-shell");var stageWrap=document.getElementById("md-stage-wrap");var stage=document.getElementById("md-stage");var scroller=document.getElementById("md-stage-scroll");var STAGE_W=1000,STAGE_H=562.5,stageMode=false;' +
       'function fitStage(){if(!stageMode||!shell||!stageWrap||!stage)return;var cs=window.getComputedStyle?window.getComputedStyle(shell):null;var pl=cs?parseFloat(cs.paddingLeft)||0:0,pr=cs?parseFloat(cs.paddingRight)||0:0,pt=cs?parseFloat(cs.paddingTop)||0:0,pb=cs?parseFloat(cs.paddingBottom)||0:0;var vw=shell.clientWidth-pl-pr,vh=shell.clientHeight-pt-pb;if(window.visualViewport){vw=Math.min(vw,window.visualViewport.width-pl-pr);vh=Math.min(vh,window.visualViewport.height-pt-pb);}var scale=Math.max(.1,Math.min(vw/STAGE_W,vh/STAGE_H));var sw=STAGE_W*scale,sh=STAGE_H*scale;stageWrap.style.width=sw+"px";stageWrap.style.height=sh+"px";stage.style.transform="scale("+scale+")";var gapX=Math.max(0,vw-sw),gapY=Math.max(0,vh-sh);stageWrap.style.borderRadius=gapX+gapY<3?"0px":Math.max(0,Math.min(18,Math.min(gapX,gapY)/3))+"px";}' +
       'function themeFor(p){var th=String((p&&(p.theme||p.stageTheme))||"").toLowerCase();if(/^(start|finale|weijie|oo|bili|forum|official|search)$/.test(th))return th;if(!p)return "weijie";if(p.id==="p_start")return "start";if(p.id==="ending_truth"||String(p.name||"").indexOf("结案")>=0)return "finale";if(/^(search_|we_search_)/.test(String(p.id||""))||String(p.name||"").indexOf("搜索")>=0)return "search";if(p.section==="oo"||p.section==="bili"||p.section==="forum"||p.section==="official")return p.section;return "weijie";}' +
@@ -295,7 +533,10 @@
       'root.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.target&&e.target.getAttribute&&e.target.getAttribute("data-region")){e.preventDefault();e.target.click();}});' +
       'root.addEventListener("load",function(e){if(e.target&&e.target.tagName==="IMG"){reflow();}},true);' +
       'window.addEventListener("resize",function(){fitStage();reflow();});' +
-      'fitStage();show(D.start);' +
+      'var taskbar=null;var __baseReflow=reflow;reflow=function(){__baseReflow();if(taskbar&&taskbar.isExpanded()){var mh=parseFloat(root.style.minHeight)||0;var vh=stageMode?STAGE_H:window.innerHeight;if(mh>vh)root.style.minHeight=(mh+16)+"px";}};' +
+      'var __navBuckets={other:navStack};function __navKey(id){var p=id?D.pages[id]:null;if(!p)return "other";if(id==="p_start"||id==="ending_truth"||/^(search_|we_search_)/.test(String(id))||String(p.name||"").indexOf("搜索")===0)return "other";return p.section||"other";}' +
+      'var __baseShow=show;show=function(id,opts){opts=opts||{};var prev=current;var fromDock=!!opts.fromDock;var prevKey=prev?__navKey(prev):null;var destKey=id?__navKey(id):"other";if(prevKey&&navStack&&__navBuckets[prevKey]!==navStack)__navBuckets[prevKey]=navStack;var destStack=__navBuckets[destKey]||(__navBuckets[destKey]=[]);if(fromDock){navStack=destStack;navBack=true;__baseShow(id);}else{if(prevKey)navStack=__navBuckets[prevKey]||(__navBuckets[prevKey]=navStack);else navStack=destStack;__baseShow(id);navStack=destStack;__navBuckets[destKey]=destStack;updateBack();}if(!D.pages[id]){navBack=false;return;}if(taskbar){taskbar.syncPlacement();taskbar.visit(id,D.pages[id]);reflow();}};' +
+      'taskbar=__taskbarFactory({pages:D.pages,links:D.links||null,store:D.mode==="file"?SS:null,current:function(){return current;},toast:toast,reflow:function(){reflow();},open:function(id){show(id,{fromDock:true});}});fitStage();show(D.start);' +
       '})();';
     return src;
   }

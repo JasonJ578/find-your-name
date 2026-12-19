@@ -2870,6 +2870,169 @@ async function getTarget() {
 
   await evalJS("var kf=document.getElementById('kwLockFrame'); if(kf&&kf.parentNode)kf.parentNode.removeChild(kf); delete window.__kwFake; true");
 
+  /* ---------- 底部应用任务栏（五应用占位 / 解锁 / 末页记忆 / 点击态 / 安全区） ---------- */
+  const tbBuild = await evalJS(`(function(){
+    function btn(id, label, next) {
+      var n = MD.makeNode('button', 80, 90, 220, { label: label, style: 'ghost', align: 'center' });
+      n.id = id;
+      n.regionActions = { button: [{ type: 'goto', page: next }] };
+      return n;
+    }
+    var wl = MD.makeNode('weiboLogin', 260, 140, 480);
+    wl.id = 'tb_wlogin';
+    wl.props.account = 'tbuser';
+    wl.props.password = 'tbpass';
+    wl.props.userName = '测试用户';
+    wl.regionActions = { login: [{ type: 'weibologin', page: 'we_second' }] };
+    var fh = MD.makeNode('forumHeader', 0, 0, 1000);
+    fh.id = 'tb_fhead';
+    fh.props.account = '20160529';
+    fh.props.password = 'moyan0529';
+    fh.regionActions = { login: [{ type: 'forumlogin', page: 'f_home' }] };
+    var longText = MD.makeNode('text', 40, 330, 920, {
+      content: '任务栏安全区测试：这一段故意写得很长，让页面内容超过一屏，以确认任务栏不会挡住最下方的正文。'.repeat(70)
+    });
+    longText.id = 'tb_long';
+    var we2Next = btn('tb_we2_next', '去官网', 'o_school');
+    var fEnd = btn('tb_forum_end', '进入结案', 'ending_truth');
+    window.__tbFake = {
+      version: 4,
+      name: '任务栏隔离测试',
+      width: 1000,
+      sections: MD.defaultSections(),
+      activePage: 'p_start',
+      pages: [
+        { id: 'p_start', section: 'weijie', name: '开始 · 捕梦网', stage16x9: true, stageTheme: 'start', nodes: [btn('tb_start', '开始调查', 'p_tcnr7h')] },
+        { id: 'p_tcnr7h', section: 'oo', name: 'OO · 委托', nodes: [btn('tb_oo_next', '去噼哩', 'b_space')] },
+        { id: 'b_space', section: 'bili', name: '噼哩 · 空间', nodes: [btn('tb_b1_next', '去动态', 'b_dynamic')] },
+        { id: 'b_dynamic', section: 'bili', name: '噼哩 · 动态', stage16x9: true, stageTheme: 'bili', nodes: [btn('tb_b2_next', '去微界', 'we_linmu')] },
+        { id: 'we_linmu', section: 'weijie', name: '微界 · 主页', nodes: [btn('tb_w1_next', '去登录', 'we_login')] },
+        { id: 'we_login', section: 'weijie', name: '微界 · 登录', nodes: [wl] },
+        { id: 'we_second', section: 'weijie', name: '微界 · 第二页', stage16x9: true, stageTheme: 'weijie', nodes: [longText, we2Next] },
+        { id: 'o_school', section: 'official', name: '官网 · 首页', nodes: [btn('tb_o_next', '去论坛', 'f_home')] },
+        { id: 'f_home', section: 'forum', name: '论坛 · 首页', nodes: [fh, fEnd] },
+        { id: 'ending_truth', section: 'weijie', name: '真相 · 捕梦网', stage16x9: true, stageTheme: 'finale', nodes: [] },
+        { id: 'search_xx', section: 'weijie', name: '搜索 · 测试', stage16x9: true, stageTheme: 'search', nodes: [] }
+      ],
+      searchKeywords: []
+    };
+    return { pages: window.__tbFake.pages.length, login: !!wl.props.account, forum: !!fh.props.account };
+  })()`);
+  check('任务栏测试工程含 11 个最小页面与两套登录母本', tbBuild.pages === 11 && tbBuild.login && tbBuild.forum, JSON.stringify(tbBuild));
+
+  async function tbStart(startId) {
+    await evalJS(`(function(){
+      var f = document.getElementById('tbFrame');
+      if (!f) {
+        f = document.createElement('iframe');
+        f.id = 'tbFrame';
+        f.style.cssText = 'position:fixed;left:-4200px;top:0;width:1180px;height:760px;border:0;';
+        document.body.appendChild(f);
+      }
+      try { sessionStorage.removeItem('mdforum'); sessionStorage.removeItem('mdweibo'); sessionStorage.removeItem('mdweiboname'); sessionStorage.removeItem('mdappdock1'); } catch (e) {}
+      f.srcdoc = MD.Exporter.buildGameHTML(window.__tbFake, ${JSON.stringify(startId)});
+      return true;
+    })()`);
+    await sleep(1500);
+  }
+  async function tbEval(code) {
+    return evalJS(`(function(){var f=document.getElementById('tbFrame');var d=f.contentDocument;${code}})()`);
+  }
+  async function tbClick(sel) {
+    return tbEval(`var el=d.querySelector(${JSON.stringify(sel)});if(!el)return false;el.click();return true;`);
+  }
+  async function tbState() {
+    return tbEval(`var dock=d.getElementById('md-app-dock');var bs=dock?Array.prototype.slice.call(dock.querySelectorAll('.md-app-btn')):[];var dr=dock?dock.getBoundingClientRect():null;var row=dock&&dock.querySelector('.md-app-row');var cb=dock&&dock.querySelector('.md-app-collapse');var eb=dock&&dock.querySelector('.md-app-expand');return { exists:!!dock, hidden:dock?dock.hidden:null, count:bs.length, order:bs.map(function(b){return b.getAttribute('data-app');}), locked:bs.filter(function(b){return b.classList.contains('is-locked');}).length, active:(dock&&dock.querySelector('.is-active')||{getAttribute:function(){return '';}}).getAttribute('data-app')||'', names:bs.map(function(b){return b.querySelector('.md-app-name').textContent;}), slots:bs.map(function(b){var cs=d.defaultView.getComputedStyle(b.querySelector('.md-app-slot'));return cs.width+'x'+cs.height;}), parent:dock&&dock.parentNode?dock.parentNode.id:'' , inStage:!!(dock&&dock.classList.contains('is-in-stage')), htmlOn:d.documentElement.classList.contains('md-dock-on'), unlockSvg:dock?dock.querySelectorAll('.md-app-slot svg').length:0, lockQ:dock?dock.querySelectorAll('.md-app-lock').length:0, collapsed:!!(dock&&dock.classList.contains('is-collapsed')), rowDisp:row?d.defaultView.getComputedStyle(row).display:'', collapseDisp:cb?d.defaultView.getComputedStyle(cb).display:'', expandDisp:eb?d.defaultView.getComputedStyle(eb).display:'', bottomGap:dr?Math.round(d.defaultView.innerHeight-dr.bottom):null, dockW:dr?Math.round(dr.width):0, dockH:dr?Math.round(dr.height):0 };`);
+  }
+
+  await tbStart('p_start');
+  const tb0 = await tbState();
+  check('任务栏：开始页隐藏，固定 5 个位置且顺序稳定', tb0.exists && tb0.hidden === true && tb0.count === 5 && tb0.order.join(',') === 'oo,bili,weijie,forum,official', JSON.stringify(tb0));
+  check('任务栏：未解锁均为灰底问号 + ？？？，五个槽位等大', tb0.locked === 5 && tb0.unlockSvg === 0 && tb0.lockQ === 5 && tb0.names.every(function(x){return x === '？？？';}) && new Set(tb0.slots).size === 1, JSON.stringify({ slots: tb0.slots, names: tb0.names }));
+
+  await tbClick('[data-node-id="tb_start"] [data-region="button"]');
+  await sleep(280);
+  const tb1 = await tbState();
+  check('任务栏：进入 OO 后出现并只解锁 OO，显示原色图标与名称', tb1.hidden === false && tb1.parent === '' && !tb1.inStage && tb1.htmlOn && tb1.active === 'oo' && tb1.unlockSvg === 1 && tb1.lockQ === 4 && tb1.names.join('|') === 'OO|？？？|？？？|？？？|？？？', JSON.stringify(tb1));
+
+  const tbLockedClick = await tbEval(`var b=d.querySelector('.md-app-btn[data-app="bili"]');b.click();return { pressed:b.classList.contains('is-pressed'), toast:(d.querySelector('#md-toast-host .md-toast')||{}).textContent||'', title:d.title, stillLocked:b.classList.contains('is-locked'), icon:b.querySelector('svg')?1:0 };`);
+  check('任务栏：点未解锁只飘字“再去别的地方看看吧”，不跳转不误解锁', tbLockedClick.pressed && tbLockedClick.toast === '再去别的地方看看吧' && tbLockedClick.title === 'OO · 委托' && tbLockedClick.stillLocked && tbLockedClick.icon === 0, JSON.stringify(tbLockedClick));
+
+  await tbClick('[data-node-id="tb_oo_next"] [data-region="button"]');
+  await sleep(220);
+  await tbClick('[data-node-id="tb_b1_next"] [data-region="button"]');
+  await sleep(220);
+  const tbBiliLast = await tbState();
+  check('任务栏：进入 16:9 噼哩动态后仍固定在屏幕层，未随舞台消失', tbBiliLast.active === 'bili' && tbBiliLast.names.join('|') === 'OO|噼哩噼哩|？？？|？？？|？？？' && tbBiliLast.unlockSvg === 2 && tbBiliLast.parent === '' && !tbBiliLast.inStage, JSON.stringify(tbBiliLast));
+
+  const tbPress = await tbEval(`var b=d.querySelector('.md-app-btn[data-app="oo"]');b.click();return { pressed:b.classList.contains('is-pressed'), activeAfter:b.classList.contains('is-active') };`);
+  await sleep(280);
+  const tbOoBack = await tbState();
+  check('任务栏：点已解锁应用有按下变暗类，切回 OO 记忆页', tbPress.pressed && tbPress.activeAfter && tbOoBack.active === 'oo' && (await tbEval("return d.title;")) === 'OO · 委托', JSON.stringify({ press: tbPress, state: tbOoBack }));
+
+  await tbClick('#md-app-dock .md-app-btn[data-app="bili"]');
+  await sleep(260);
+  check('任务栏：从 OO 再切回噼哩，回到上次所在的动态页而非应用首页', (await tbEval("return d.title;")) === '噼哩 · 动态', await tbEval("return d.title;"));
+
+  await tbClick('[data-node-id="tb_b2_next"] [data-region="button"]');
+  await sleep(220);
+  await tbClick('[data-node-id="tb_w1_next"] [data-region="button"]');
+  await sleep(220);
+  const tbWeLogin = await tbEval(`var u=d.querySelector('.wj-user'),p=d.querySelector('.wj-pass');if(!u||!p)return { ok:false };u.value='tbuser';p.value='tbpass';var reg=d.querySelector('[data-node-id="tb_wlogin"] [data-region="login"]');if(!reg)return { ok:false, why:'no-region' };reg.click();return { ok:true, title:d.title, auth:(function(){try{return d.defaultView.sessionStorage.getItem('mdweibo');}catch(e){return 'x';}})() };`);
+  await sleep(320);
+  const tbStage = await tbState();
+  const tbSafe = await tbEval(`var r=d.getElementById('game');var bottom=0;var ns=r.querySelectorAll('.md-node');for(var i=0;i<ns.length;i++){if(!ns[i].hidden)bottom=Math.max(bottom,ns[i].offsetTop+ns[i].offsetHeight);}return { title:d.title, bottom:bottom, minHeight:parseFloat(r.style.minHeight)||0, safe:(parseFloat(r.style.minHeight)||0)-bottom };`);
+  check('任务栏：微界登录成功并在 16:9 页保持屏幕底部固定，不触发额外解锁', tbWeLogin.ok && tbWeLogin.auth === '1' && tbStage.active === 'weijie' && !tbStage.inStage && tbStage.parent === '' && tbStage.names.join('|') === 'OO|噼哩噼哩|微界|？？？|？？？', JSON.stringify({ login: tbWeLogin, stage: tbStage }));
+  check('任务栏：长内容在底部为悬浮栏额外留出 96px 安全区', tbSafe.title === '微界 · 第二页' && tbSafe.bottom > 562.5 && tbSafe.safe >= 96, JSON.stringify(tbSafe));
+
+  const tbCollapse = await tbEval(`var b=d.querySelector('.md-app-collapse');var r=b.getBoundingClientRect();b.click();var dock=d.getElementById('md-app-dock');var dr=dock.getBoundingClientRect();var eb=dock.querySelector('.md-app-expand');var er=eb.getBoundingClientRect();return { cls:dock.classList.contains('is-collapsed'), row:d.defaultView.getComputedStyle(dock.querySelector('.md-app-row')).display, cb:d.defaultView.getComputedStyle(b).display, eb:d.defaultView.getComputedStyle(eb).display, bottomGap:Math.round(d.defaultView.innerHeight-dr.bottom), expandW:Math.round(er.width), expandH:Math.round(er.height), on:d.documentElement.classList.contains('md-dock-on'), collapsedClass:d.documentElement.classList.contains('md-dock-collapsed') };`);
+  check('任务栏：点右上角向下箭头折叠到屏幕最底边，只留下向上箭头', tbCollapse.cls && tbCollapse.row === 'none' && tbCollapse.cb === 'none' && tbCollapse.eb === 'flex' && tbCollapse.bottomGap === 0 && tbCollapse.expandW >= 60 && tbCollapse.expandH >= 30 && !tbCollapse.on && tbCollapse.collapsedClass, JSON.stringify(tbCollapse));
+
+  await tbClick('[data-node-id="tb_we2_next"] [data-region="button"]');
+  await sleep(250);
+  const tbCollapsedSwitch = await tbState();
+  check('任务栏：折叠状态跨普通页面切换保持，只留下底部向上箭头', tbCollapsedSwitch.collapsed && tbCollapsedSwitch.rowDisp === 'none' && tbCollapsedSwitch.expandDisp === 'flex' && tbCollapsedSwitch.bottomGap === 0 && tbCollapsedSwitch.parent === '', JSON.stringify(tbCollapsedSwitch));
+
+  await tbClick('#md-app-dock .md-app-expand');
+  await sleep(180);
+  const tbExpand = await tbState();
+  check('任务栏：点向上箭头恢复完整任务栏，五格与折叠按钮重新可见', !tbExpand.collapsed && tbExpand.rowDisp === 'flex' && tbExpand.collapseDisp === 'flex' && tbExpand.expandDisp === 'none' && tbExpand.parent === '' && tbExpand.unlockSvg === 4, JSON.stringify(tbExpand));
+
+  await tbClick('[data-node-id="tb_o_next"] [data-region="button"]');
+  await sleep(260);
+  const tbAll = await tbState();
+  check('任务栏：官网、论坛依次由正常链接解锁，五个位置显示各自图标与游戏内名称', tbAll.active === 'forum' && tbAll.unlockSvg === 5 && tbAll.lockQ === 0 && tbAll.names.join('|') === 'OO|噼哩噼哩|微界|论坛|官网' && new Set(tbAll.slots).size === 1, JSON.stringify(tbAll));
+
+  const tbForumLogin = await tbEval(`var u=d.querySelector('.fm-user'),p=d.querySelector('.fm-pass');if(!u||!p)return { ok:false, why:'no-inputs' };u.value='20160529';p.value='moyan0529';var reg=d.querySelector('[data-node-id="tb_fhead"] [data-region="login"]');if(!reg)return { ok:false, why:'no-region' };reg.click();return { ok:true };`);
+  await sleep(260);
+  const tbForumAuth = await tbEval(`try{return d.defaultView.sessionStorage.getItem('mdforum')||'';}catch(e){return 'x';}`);
+  check('任务栏测试：论坛登录母本身份验证成功', tbForumLogin.ok && tbForumAuth === '1', JSON.stringify({ login: tbForumLogin, auth: tbForumAuth }));
+
+  await tbClick('#md-app-dock .md-app-btn[data-app="oo"]');
+  await sleep(220);
+  await tbClick('#md-app-dock .md-app-btn[data-app="bili"]');
+  await sleep(220);
+  await tbClick('#md-app-dock .md-app-btn[data-app="weijie"]');
+  await sleep(260);
+  const tbMem = await tbEval(`return { title:d.title, weibo:(function(){try{return d.defaultView.sessionStorage.getItem('mdweibo')||'';}catch(e){return 'x';}})(), forum:(function(){try{return d.defaultView.sessionStorage.getItem('mdforum')||'';}catch(e){return 'x';}})() };`);
+  check('任务栏：逐个切应用仍各回上次页，微界与论坛登录态未被清除', tbMem.title === '微界 · 第二页' && tbMem.weibo === '1' && tbMem.forum === '1', JSON.stringify(tbMem));
+
+  await tbClick('#md-app-dock .md-app-btn[data-app="forum"]');
+  await sleep(220);
+  await tbClick('[data-node-id="tb_forum_end"] [data-region="button"]');
+  await sleep(280);
+  const tbEnd = await tbState();
+  check('任务栏：进入结案页后隐藏，且不覆盖微界上次停留页', tbEnd.hidden === true && !tbEnd.htmlOn && tbEnd.parent === '', JSON.stringify(tbEnd));
+  await tbClick('#not-visible'); /* 结案页任务栏不应存在可点击项；下一行验证隐藏状态仍保持 */
+  const tbEndStill = await tbState();
+  check('任务栏：结案页保持隐藏、不响应任务栏切换', tbEndStill.hidden === true && tbEndStill.htmlOn === false, JSON.stringify(tbEndStill));
+
+  await tbStart('search_xx');
+  const tbSearch = await tbState();
+  check('任务栏：独立搜索页不算新应用，五格仍全未解锁且固定在屏幕层', tbSearch.hidden === false && tbSearch.locked === 5 && tbSearch.active === '' && !tbSearch.inStage && tbSearch.parent === '', JSON.stringify(tbSearch));
+
+  await evalJS("var tbf=document.getElementById('tbFrame'); if(tbf&&tbf.parentNode)tbf.parentNode.removeChild(tbf); try{sessionStorage.removeItem('mdforum');sessionStorage.removeItem('mdweibo');sessionStorage.removeItem('mdweiboname');sessionStorage.removeItem('mdappdock1');}catch(e){} delete window.__tbFake; true");
+
   const failed = results.filter((r) => !r.ok);
   console.log('\nRESULT ' + (failed.length ? 'FAIL' : 'OK') + ' total=' + results.length + ' failed=' + failed.length);
   ws.close();
