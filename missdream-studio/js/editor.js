@@ -2160,6 +2160,7 @@
       '<option value="oologout">OO 退出登录</option>' +
       '<option value="weibologin">微界登录校验</option>' +
       '<option value="weibologout">微界退出登录</option>' +
+      '<option value="biliavatar">噼哩头像（未登录去登录 / 已登录回主页）</option>' +
       '<option value="lightbox">图片放大</option>' +
       '<option value="toggle">展开/收起列表</option>';
     const rows = acts.length
@@ -2223,6 +2224,8 @@
                 '<select data-act-field="page" data-act-index="' + i + '"' + attr + '>' +
                 pageOptionsHTML(a.page) +
                 '</select><span class="act-hint">清掉登录状态并隐藏非公开内容，回到所选页面</span>';
+            } else if (a.type === 'biliavatar') {
+              params = '<span class="act-hint">未登录进入噼哩登录页；已登录显示账号头像并回到该账号主页</span>';
             } else if (a.type === 'lightbox') {
               params = '<span class="act-hint">点击后放大该区域图片</span>';
             } else if (a.type === 'toggle') {
@@ -2561,6 +2564,7 @@
       return { type: 'weibologin', page: profile ? profile.id : '' };
     }
     if (type === 'weibologout') return { type: 'weibologout', page: 'p1' };
+    if (type === 'biliavatar') return { type: 'biliavatar', page: 'b_elephant_private', loginPage: 'b_elephant_login' };
     if (type === 'lightbox') return { type: 'lightbox' };
     if (type === 'toggle') {
       return { type: 'toggle', panel: /^replies\.\d+$/.test(regionKey || '') ? regionKey : 'comment' };

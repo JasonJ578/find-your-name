@@ -345,9 +345,10 @@
         '<span class="off" data-region="phoneTab" data-edit="phoneTab">' + esc(p.phoneTab) + '</span></div>' +
         '<label class="wj-login-field"><span data-edit="accountLabel">' + esc(p.accountLabel) + '</span>' +
         '<input class="wj-user" type="text" autocomplete="off"></label>' +
-        '<label class="wj-login-field"><span data-edit="passwordLabel">' + esc(p.passwordLabel) + '</span>' +
-        '<input class="wj-pass" type="password" autocomplete="off">' +
-        '<em class="wj-login-forgot" data-region="forgot" data-edit="forgotText">' + esc(p.forgotText) + '</em></label>' +
+        '<div class="wj-login-field wj-login-pass"><span data-edit="passwordLabel">' + esc(p.passwordLabel) + '</span>' +
+        '<div class="wj-pass-row"><input class="wj-pass" type="password" autocomplete="off">' +
+        '<button type="button" class="pw-eye" data-pw-eye="wj-pass" aria-label="显示密码" aria-pressed="false"><span class="pw-eye-ico" aria-hidden="true">👁</span><span data-pw-eye-label>显示</span></button></div>' +
+        '<em class="wj-login-forgot" data-region="forgot" data-edit="forgotText">' + esc(p.forgotText) + '</em></div>' +
         '<div class="wj-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></div>' +
         '<p class="wj-login-agree"><span data-edit="agreeText">' + esc(p.agreeText) + '</span> ' +
         '<b data-region="terms" data-edit="termsText">' + esc(p.termsText) + '</b>' +
@@ -1274,7 +1275,7 @@
       { key: 'logo', label: 'Logo（回空间主页）' },
       { key: 'search', label: '搜索框' },
       { key: 'upload', label: '投稿按钮' },
-      { key: 'avatar', label: '头像（空间主页）' },
+      { key: 'avatar', label: '头像（登录 / 账号主页）' },
     ],
     fields: [
       { key: 'logo', label: '站点名', type: 'text' },
@@ -1304,7 +1305,7 @@
         '<div class="bl-search" data-region="search">' + BICON.search + '<span data-edit="search">' + esc(p.search) + '</span></div>' +
         '<div class="bl-tools"><span>大会员</span><span>消息</span><span>动态</span><span>收藏</span><span>历史</span><span>创作中心</span></div>' +
         '<span class="bl-upload" data-region="upload">' + BICON.upload + '<span data-edit="upload">' + esc(p.upload) + '</span></span>' +
-        '<img class="bl-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" alt="">' +
+        '<img class="bl-avatar sm" src="' + esc(p.avatar) + '" data-img="avatar" data-region="avatar" role="button" aria-label="账号" alt="账号">' +
         '</div></header>'
       );
     },
@@ -2114,7 +2115,8 @@
         '<b data-edit="site">' + esc(p.site) + '</b><em data-edit="sub">' + esc(p.sub) + '</em></div>' +
         '<div class="fm-login" data-forum-guest>' +
         '<span class="fm-login-field"><label>账号</label><input class="fm-user" type="text" autocomplete="off" placeholder="' + esc(p.userPlaceholder) + '"></span>' +
-        '<span class="fm-login-field"><label>密码</label><input class="fm-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '"></span>' +
+        '<span class="fm-login-field fm-pass-field"><label>密码</label><input class="fm-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '">' +
+        '<button type="button" class="pw-eye" data-pw-eye="fm-pass" aria-label="显示密码" aria-pressed="false"><span class="pw-eye-ico" aria-hidden="true">👁</span><span data-pw-eye-label>显示</span></button></span>' +
         '<span class="fm-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></span>' +
         '<span class="fm-register" data-region="register" data-edit="registerText">' + esc(p.registerText) + '</span>' +
         '</div>' +
@@ -2662,11 +2664,12 @@
         '<div class="oo-switch-row"><span class="oo-switch" data-region="switch"><span data-edit="switchText">' + esc(p.switchText) + '</span> ›</span></div>' +
         '<div class="oo-field"><span class="oo-field-ico">👤</span><input class="oo-user" type="text" autocomplete="off" placeholder="' + esc(p.userPlaceholder) + '"><span class="oo-field-arrow">▾</span></div>' +
         '<div class="oo-field"><span class="oo-field-ico">🔒</span><input class="oo-pass" type="password" autocomplete="off" placeholder="' + esc(p.passPlaceholder) + '">' +
+        '<button type="button" class="pw-eye" data-pw-eye="oo-pass" aria-label="显示密码" aria-pressed="false"><span class="pw-eye-ico" aria-hidden="true">👁</span><span data-pw-eye-label>显示</span></button>' +
         '<span class="oo-forgot off" data-region="forgot" data-edit="forgot">' + esc(p.forgot) + '</span></div>' +
         '<div class="oo-login-opts"><span class="oo-opt off"><i></i><em data-edit="autoLogin">' + esc(p.autoLogin) + '</em></span>' +
         '<span class="oo-opt on"><i>✓</i><em data-edit="remember">' + esc(p.remember) + '</em></span></div>' +
         '<div class="oo-login-btn" data-region="login"><span data-edit="loginText">' + esc(p.loginText) + '</span></div>' +
-        '<div class="oo-agree"><i></i><span data-edit="agreement">' + esc(p.agreement) + '</span> ' +
+        '<div class="oo-agree on" role="checkbox" aria-checked="true"><i>✓</i><span data-edit="agreement">' + esc(p.agreement) + '</span> ' +
         '<b data-region="terms">服务协议</b> 和 <b data-region="privacy">隐私政策</b></div>' +
         '<div class="oo-accounts" data-panel="accounts" hidden>' +
         '<div class="oo-acc-head"><b data-edit="accountsTitle">' + esc(p.accountsTitle) + '</b><span data-region="accClose">×</span></div>' +
@@ -2711,13 +2714,14 @@
       const p = n.props || {};
       return (
         '<header class="oo-titlebar">' +
-        '<div class="oo-tb-left"><span class="oo-tb-mark" data-edit="brand">' + esc(p.brand) + '</span>' +
+        '<div class="oo-tb-left">' +
+        (String(p.homeText || '').trim()
+          ? '<span class="oo-tb-nav oo-tb-home" data-region="home"><span data-edit="homeText">' + esc(p.homeText) + '</span></span>'
+          : '') +
+        '<span class="oo-tb-mark" data-edit="brand">' + esc(p.brand) + '</span>' +
         '<b data-edit="title">' + esc(p.title) + '</b></div>' +
         '<div class="oo-tb-right"><span class="oo-tb-user" data-region="avatar"><i></i><span data-edit="user">' + esc(p.user) + '</span>' +
         '<em data-edit="status">' + esc(p.status) + '</em></span>' +
-        (String(p.homeText || '').trim()
-          ? '<span class="oo-tb-nav" data-region="home"><span data-edit="homeText">' + esc(p.homeText) + '</span></span>'
-          : '') +
         '<span class="oo-tb-logout" data-region="logout"><span data-edit="logoutText">' + esc(p.logoutText) + '</span></span>' +
         '<span class="oo-win-btns"><span data-region="win.min">—</span><span data-region="win.max">□</span><span class="close" data-region="win.close">×</span></span></div>' +
         '</header>'

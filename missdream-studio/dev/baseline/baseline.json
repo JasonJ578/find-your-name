@@ -1,11 +1,11 @@
 {
-  "frozenAt": "2026-12-17T18:01:50.856Z",
+  "frozenAt": "2026-12-19T11:12:23.358Z",
   "schema": 2,
   "note": "上线保护基线（忽略随机 id）：页面名 / 分区 / 有序节点类型 / 区域 key / 去 id 内容 hash。有意改动时用 --update 重建并写变更记录。",
   "sample": {
     "file": "示例导出-微界.html",
-    "size": 772086,
-    "sha256": "45bb1bac51b373a234813227fc9a39faaefb0d6c376d662efc62f885f22a48d9"
+    "size": 791944,
+    "sha256": "ca00514e7ae9e5cfa5deac409870841b924c6e1e4f75a77a37160c4e2fe2ecac"
   },
   "formatVersion": 2,
   "runtime": [
@@ -133,7 +133,7 @@
         "privacy",
         "terms"
       ],
-      "hash": "3573e28b"
+      "hash": "a62ae64"
     },
     {
       "name": "详情 · 林晚 1",
@@ -291,7 +291,7 @@
         "video.4",
         "video.5"
       ],
-      "hash": "3fe5f8af"
+      "hash": "89c602e3"
     },
     {
       "name": "动态 · 林晚",
@@ -329,7 +329,7 @@
         "upload",
         "video"
       ],
-      "hash": "bffc3c4a"
+      "hash": "a9de73fe"
     },
     {
       "name": "视频 · 捕梦网",
@@ -371,7 +371,7 @@
         "video.2",
         "video.3"
       ],
-      "hash": "664a44b6"
+      "hash": "22e2886a"
     },
     {
       "name": "合集 · 捕梦网·幕后",
@@ -402,7 +402,7 @@
         "video.4",
         "video.5"
       ],
-      "hash": "db2b3763"
+      "hash": "21778397"
     },
     {
       "name": "论坛首页",
@@ -432,7 +432,7 @@
         "topic.3",
         "topic.4"
       ],
-      "hash": "dba87534"
+      "hash": "a1065f0c"
     },
     {
       "name": "最新发帖",
@@ -461,7 +461,7 @@
         "topic.8",
         "topic.9"
       ],
-      "hash": "86f98b7"
+      "hash": "abdb0b8f"
     },
     {
       "name": "帖子 · 打群架口号",
@@ -500,7 +500,7 @@
         "reply",
         "submit"
       ],
-      "hash": "578a6b58"
+      "hash": "8065d630"
     },
     {
       "name": "帖子 · 二手吉他",
@@ -539,7 +539,7 @@
         "reply",
         "submit"
       ],
-      "hash": "30bec4a9"
+      "hash": "a667bd81"
     },
     {
       "name": "停站公告",
@@ -577,7 +577,7 @@
         "reply",
         "submit"
       ],
-      "hash": "53a84012"
+      "hash": "fc6a99ea"
     },
     {
       "name": "OO 登录",
@@ -596,7 +596,7 @@
         "useInitial",
         "useTarget"
       ],
-      "hash": "20115783"
+      "hash": "bd39e59a"
     },
     {
       "name": "OO 主界面",

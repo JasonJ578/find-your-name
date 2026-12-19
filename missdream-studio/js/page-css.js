@@ -68,6 +68,13 @@ button{cursor:pointer}
 .wj-login-field{position:relative;display:block;border-bottom:1px solid #eee;padding:8px 0;margin-bottom:6px}
 .wj-login-field>span{display:block;font-size:10px;color:#bbb;margin-bottom:2px}
 .wj-login-field input{width:100%;box-sizing:border-box;border:0;outline:0;background:transparent;font-size:14px;color:#333;padding:3px 0;font-family:inherit}
+.wj-pass-row{display:flex;align-items:center;gap:6px}
+.wj-pass-row input{flex:1;min-width:0}
+.wj-login-pass .wj-login-forgot{right:48px;bottom:9px}
+.pw-eye{display:inline-flex;align-items:center;gap:2px;border:0;background:transparent;padding:2px;color:#3d8fdb;font:600 10px/1.2 var(--font);white-space:nowrap;cursor:pointer}
+.pw-eye:hover,.pw-eye.is-on{color:#1667b7}
+.pw-eye-ico{font-size:11px;line-height:1}
+input[type="password"]::-ms-reveal,input[type="password"]::-ms-clear{display:none}
 .wj-login-forgot{position:absolute;right:0;bottom:12px;font-style:normal;font-size:11px;color:#4c8fe0}
 .wj-login-btn{margin-top:18px;background:#ff8200;color:#fff;text-align:center;padding:10px;border-radius:22px;font-size:15px;font-weight:600}
 .wj-login-agree{font-size:10px;color:#9b9b9b;line-height:1.7;margin:10px 0 0}
@@ -437,6 +444,8 @@ button{cursor:pointer}
 .fm-login-field{display:flex;align-items:center;gap:4px;background:#fff;border-radius:2px;padding:2px 6px}
 .fm-login-field label{font-size:10px;color:#5c6b66;white-space:nowrap}
 .fm-login-field input{border:0;outline:0;width:92px;font-size:11px;color:#233;padding:3px 2px;background:transparent}
+.fm-pass-field input{width:68px}
+.fm-pass-field .pw-eye{color:#21796b;font-size:9.5px;padding:1px}
 .fm-login-btn{background:#e9c46a;color:#4a3510;font-size:12px;font-weight:700;padding:6px 14px;border-radius:2px;white-space:nowrap}
 .fm-register{font-size:10.5px;color:#e9f5f1;text-decoration:underline;white-space:nowrap}
 .fm-nav{display:flex;align-items:center;background:#0a594d;padding:0 18px}
@@ -584,6 +593,7 @@ button{cursor:pointer}
 .oo-field{display:flex;align-items:center;gap:8px;background:#f2f5f9;border-radius:8px;padding:10px 12px;margin-bottom:12px}
 .oo-field-ico{font-size:13px;opacity:.7}
 .oo-field input{flex:1;border:0;outline:0;background:transparent;font-size:13px;color:#22303f}
+.oo-field .pw-eye{flex:none;color:#3d8fdb}
 .oo-field-arrow{color:#9aa4b2;font-size:11px}
 .oo-forgot{color:#3d9df0;font-size:11px;white-space:nowrap}
 .oo-forgot.off{color:#b3bcc8}
@@ -595,6 +605,7 @@ button{cursor:pointer}
 .oo-login-btn{background:#3d9df0;color:#fff;text-align:center;padding:11px;border-radius:8px;font-size:14px;font-weight:700}
 .oo-agree{margin-top:16px;font-size:10.5px;color:#8a94a2;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .oo-agree i{width:12px;height:12px;border-radius:50%;border:1px solid #c9d2dd;display:inline-block}
+.oo-agree.on i{display:inline-flex;align-items:center;justify-content:center;background:#3d9df0;border-color:#3d9df0;color:#fff;font:700 9px/1 var(--font);font-style:normal}
 .oo-agree b{color:#3d9df0;font-weight:500}
 
 .oo-titlebar{height:46px;background:linear-gradient(180deg,#4aa8f0,#3897e6);color:#fff;display:flex;align-items:center;padding:0 14px;border-radius:6px 6px 0 0}
@@ -683,6 +694,8 @@ button{cursor:pointer}
 .oo-conv-meta i{font-style:normal;background:#f04b4b;color:#fff;font-size:9px;border-radius:8px;padding:0 5px;line-height:14px}
 .oo-cfoot{border-top:1px solid #eef3f8;padding:6px 12px;color:#8a94a2;font-size:13px}
 .oo-tb-nav{font-size:10.5px;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:8px;color:#fff}
+.oo-tb-left .oo-tb-home{background:#ffb21c;color:#172b43;font-size:12px;font-weight:800;padding:5px 12px;border-radius:9px;box-shadow:0 2px 8px rgba(12,45,78,.25);letter-spacing:.04em}
+.oo-tb-left .oo-tb-home:hover{background:#ffc24b}
 
 /* ---- OO 群消息 ---- */
 /* 群成员抽屉（宽 240，覆盖在聊窗右侧，点 👥 展开/收起） */
@@ -858,12 +871,36 @@ body.md-dragging *{cursor:grabbing !important}
 `;
 
   MD.GAME_CSS = `
-html,body{min-height:100%}
-body{background:#e9ebee}
-#game{position:relative;margin:0 auto;min-height:100vh;background:#f2f3f5}
+html,body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
+body{background:#0d131d}
+
+/* 16:9 游戏舞台：外层铺满主题环境，内层保持固定逻辑尺寸并等比缩放 */
+.md-stage-shell{
+  --stage-bg:linear-gradient(145deg,#101722,#182337 55%,#0b111b);
+  --stage-art:none;
+  --stage-accent:rgba(201,163,106,.24);
+  --stage-paper:#f2f3f5;
+  position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;
+  box-sizing:border-box;overflow:hidden;isolation:isolate;background:var(--stage-bg);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.md-stage-shell::before,.md-stage-shell::after{content:"";position:absolute;inset:-12%;pointer-events:none}
+.md-stage-shell::before{background:var(--stage-bg);filter:saturate(1.08) blur(18px);transform:scale(1.12);z-index:-2}
+.md-stage-shell::after{background:var(--stage-art);opacity:.85;filter:blur(2px);transform:scale(1.02);z-index:-1}
+.md-stage-wrap{position:relative;z-index:2;flex:none;overflow:hidden;background:var(--stage-paper);box-shadow:0 24px 80px rgba(4,9,17,.38),0 0 0 1px rgba(255,255,255,.12)}
+.md-stage{position:absolute;left:0;top:0;width:1000px;height:562.5px;transform-origin:0 0;overflow:hidden;background:var(--stage-bg);isolation:isolate}
+.md-stage::before,.md-stage::after{content:"";position:absolute;inset:0;pointer-events:none}
+.md-stage::before{background:var(--stage-art);z-index:0}
+.md-stage::after{z-index:1;background:linear-gradient(180deg,rgba(255,255,255,.08),transparent 22%,transparent 78%,rgba(9,14,24,.07))}
+.md-stage-scroll{position:absolute;inset:0;z-index:2;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(100,112,132,.55) transparent}
+.md-stage-scroll::-webkit-scrollbar{width:7px}
+.md-stage-scroll::-webkit-scrollbar-track{background:transparent}
+.md-stage-scroll::-webkit-scrollbar-thumb{border-radius:99px;background:rgba(100,112,132,.48);border:2px solid transparent;background-clip:padding-box}
+.md-stage-scroll::-webkit-scrollbar-thumb:hover{background:rgba(82,94,113,.72);border:1px solid transparent;background-clip:padding-box}
+#game{position:relative;width:1000px;min-height:562.5px;margin:0;background:transparent}
 #game.page-in{animation:md-page-in .18s ease}
 @keyframes md-page-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-#md-toast-host{position:fixed;left:50%;bottom:42px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+#md-toast-host{position:fixed;left:50%;bottom:42px;transform:translateX(-50%);z-index:20000;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
 .md-toast{
   max-width:520px;background:rgba(18,20,26,.94);color:#fff;padding:10px 18px;border-radius:22px;
   font:13px/1.5 system-ui,"Microsoft YaHei",sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.28);
@@ -904,9 +941,121 @@ body{background:#e9ebee}
 .md-lightbox-close{position:absolute;top:18px;right:22px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;cursor:pointer}
 
 /* 返回上一页 */
-#md-back-btn{position:fixed;left:18px;bottom:18px;z-index:10000;height:36px;padding:0 16px;border-radius:999px;border:1px solid #e5e6eb;background:rgba(255,255,255,.96);color:#1d2129;font-size:13px;font-family:inherit;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+#md-back-btn{position:absolute;left:14px;bottom:14px;z-index:100;height:34px;padding:0 15px;border-radius:999px;border:1px solid rgba(222,226,234,.9);background:rgba(255,255,255,.94);color:#1d2129;font-size:13px;font-family:inherit;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.16);backdrop-filter:blur(8px)}
 #md-back-btn:hover{border-color:#ff8200;color:#ff8200}
 #md-back-btn[hidden]{display:none}
+
+/* 噼哩登录态头像菜单 */
+.md-bili-menu{position:fixed;z-index:20050;width:136px;box-sizing:border-box;padding:6px;border:1px solid #e5e6eb;border-radius:10px;background:#fff;box-shadow:0 10px 30px rgba(16,24,40,.18);font-family:var(--font)}
+.md-bili-menu button{display:block;width:100%;padding:8px 12px;border:0;border-radius:7px;background:transparent;color:#18191c;font:13px/1.4 var(--font);text-align:left;cursor:pointer}
+.md-bili-menu button:hover{background:#f4f6f9;color:#fb7299}
+
+/* 分区主题：背景只作氛围层，不盖住正文、卡片和点击区 */
+.md-theme-start,.md-theme-finale{
+  --stage-bg:radial-gradient(circle at 50% 34%,#263a58 0,#131e31 34%,#090e18 76%,#060a11 100%);
+  --stage-art:
+    radial-gradient(circle at 16% 24%,rgba(224,173,95,.24) 0 2px,transparent 3px),
+    radial-gradient(circle at 81% 28%,rgba(169,190,230,.25) 0 1.5px,transparent 3px),
+    radial-gradient(circle at 72% 76%,rgba(224,173,95,.2) 0 2px,transparent 4px),
+    radial-gradient(circle at 27% 72%,rgba(167,192,236,.16) 0 1px,transparent 3px),
+    radial-gradient(ellipse at 50% 42%,rgba(92,127,180,.26),transparent 42%),
+    repeating-linear-gradient(112deg,transparent 0 52px,rgba(229,201,152,.055) 53px,transparent 54px 110px),
+    linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  --stage-accent:rgba(222,181,112,.38);
+  --stage-paper:#101722;
+}
+.md-theme-finale{
+  --stage-bg:radial-gradient(circle at 50% 42%,#3a2d39 0,#1d2032 35%,#0c111c 78%);
+  --stage-art:
+    radial-gradient(circle at 50% 50%,rgba(226,174,101,.2),transparent 34%),
+    linear-gradient(135deg,transparent 47%,rgba(226,174,101,.09) 48%,rgba(226,174,101,.09) 48.4%,transparent 48.6%),
+    linear-gradient(45deg,transparent 47%,rgba(226,174,101,.07) 48%,rgba(226,174,101,.07) 48.4%,transparent 48.6%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 40px);
+  --stage-paper:#151725;
+}
+.md-theme-weijie{
+  --stage-bg:linear-gradient(145deg,#f7f2e8 0,#eef1f5 48%,#ece5da 100%);
+  --stage-art:
+    radial-gradient(circle at 8% 18%,rgba(255,198,126,.32),transparent 24%),
+    radial-gradient(circle at 91% 76%,rgba(255,220,176,.32),transparent 27%),
+    linear-gradient(115deg,transparent 0 61%,rgba(255,255,255,.5) 61.2% 61.8%,transparent 62%),
+    linear-gradient(115deg,transparent 0 68%,rgba(235,166,92,.08) 68.2% 68.9%,transparent 69.1%),
+    repeating-linear-gradient(0deg,rgba(105,92,75,.035) 0 1px,transparent 1px 42px);
+  --stage-accent:rgba(255,130,0,.28);
+  --stage-paper:#f4f1eb;
+}
+.md-theme-oo{
+  --stage-bg:linear-gradient(145deg,#e9f0f8 0,#cfddec 48%,#b8cce0 100%);
+  --stage-art:
+    radial-gradient(circle at 12% 20%,rgba(255,255,255,.9) 0 2px,transparent 5px),
+    radial-gradient(ellipse at 18% 24%,rgba(255,255,255,.62),transparent 27%),
+    radial-gradient(ellipse at 84% 78%,rgba(105,158,215,.28),transparent 30%),
+    linear-gradient(135deg,transparent 0 67%,rgba(255,255,255,.28) 67.2% 67.5%,transparent 67.7%),
+    repeating-linear-gradient(90deg,rgba(69,108,151,.045) 0 1px,transparent 1px 64px);
+  --stage-accent:rgba(71,133,196,.35);
+  --stage-paper:#dbe7f3;
+}
+.md-theme-bili{
+  --stage-bg:linear-gradient(145deg,#fce8f0 0,#eaf6fb 48%,#dbe9ff 100%);
+  --stage-art:
+    radial-gradient(circle at 9% 22%,rgba(251,114,153,.23),transparent 23%),
+    radial-gradient(circle at 91% 20%,rgba(0,174,236,.21),transparent 25%),
+    radial-gradient(circle at 78% 82%,rgba(251,114,153,.18),transparent 25%),
+    linear-gradient(118deg,transparent 0 60%,rgba(255,255,255,.56) 60.3% 62%,transparent 62.4%),
+    linear-gradient(62deg,transparent 0 73%,rgba(0,174,236,.07) 73.2% 75%,transparent 75.3%);
+  --stage-accent:rgba(251,114,153,.38);
+  --stage-paper:#f5f8fb;
+}
+.md-theme-forum{
+  --stage-bg:linear-gradient(145deg,#f0f3eb 0,#e5eee3 50%,#d8e4d7 100%);
+  --stage-art:
+    linear-gradient(90deg,rgba(48,107,81,.075) 1px,transparent 1px),
+    linear-gradient(0deg,rgba(48,107,81,.06) 1px,transparent 1px),
+    radial-gradient(ellipse at 12% 12%,rgba(255,255,255,.74),transparent 30%),
+    radial-gradient(ellipse at 88% 80%,rgba(93,152,120,.18),transparent 32%);
+  --stage-accent:rgba(46,121,85,.35);
+  --stage-paper:#eef2eb;
+}
+.md-theme-official{
+  --stage-bg:linear-gradient(145deg,#f3ece1 0,#e8d8c7 48%,#d5b9a6 100%);
+  --stage-art:
+    radial-gradient(ellipse at 14% 18%,rgba(255,247,229,.86),transparent 31%),
+    radial-gradient(ellipse at 87% 76%,rgba(125,38,45,.21),transparent 32%),
+    repeating-linear-gradient(135deg,transparent 0 38px,rgba(122,43,48,.05) 39px 40px),
+    linear-gradient(90deg,transparent 0 87%,rgba(255,248,230,.45) 87.2% 87.5%,transparent 87.7%);
+  --stage-accent:rgba(133,45,50,.36);
+  --stage-paper:#efe7dc;
+}
+.md-theme-search{
+  --stage-bg:linear-gradient(145deg,#e9eef4 0,#d8e1eb 48%,#c8d5e2 100%);
+  --stage-art:
+    repeating-linear-gradient(0deg,rgba(46,65,88,.055) 0 1px,transparent 1px 34px),
+    radial-gradient(ellipse at 17% 20%,rgba(255,255,255,.78),transparent 28%),
+    radial-gradient(ellipse at 84% 80%,rgba(93,133,177,.24),transparent 31%),
+    linear-gradient(125deg,transparent 0 66%,rgba(255,255,255,.4) 66.2% 67%,transparent 67.2%);
+  --stage-accent:rgba(75,120,170,.35);
+  --stage-paper:#edf1f6;
+}
+.md-stage-wrap .md-search-overlay,.md-stage-wrap .md-lightbox{padding-top:8vh}
+.md-stage-wrap #md-reward{padding:18px}
+@media (prefers-reduced-motion:reduce){
+  #game.page-in{animation:none}
+  .md-toast,.md-toast.out{animation:none;transition:none}
+}
+
+/* 省钱兼容模式：只有带 stage16x9 / stage:"16x9" 的新页面进入舞台，旧页面保持原布局。 */
+html:not(.md-stage-active),html:not(.md-stage-active) body{width:auto;height:auto;min-height:100%;overflow:auto}
+html:not(.md-stage-active) body{background:#e9ebee}
+html:not(.md-stage-active) .md-stage-shell{position:static;display:block;padding:0;overflow:visible;background:transparent}
+html:not(.md-stage-active) .md-stage-shell::before,
+html:not(.md-stage-active) .md-stage-shell::after,
+html:not(.md-stage-active) .md-stage::before,
+html:not(.md-stage-active) .md-stage::after{display:none}
+html:not(.md-stage-active) .md-stage-wrap{display:block;width:auto!important;height:auto!important;overflow:visible;border-radius:0!important;background:transparent;box-shadow:none}
+html:not(.md-stage-active) .md-stage{position:relative;width:auto;height:auto;overflow:visible;transform:none!important;background:transparent}
+html:not(.md-stage-active) .md-stage-scroll{position:static;overflow:visible}
+html:not(.md-stage-active) #game{margin:0 auto;min-height:100vh}
+html:not(.md-stage-active) #md-back-btn{position:fixed;left:18px;bottom:18px;z-index:10000}
 
 .md-userlink{cursor:pointer}
 .md-userlink:hover{color:#eb7350;text-decoration:underline}

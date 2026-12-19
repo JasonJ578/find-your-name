@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网页工坊 · 多人协作改动清单（B 方案）</title>
+<style>
+  :root{
+    --bg:#f4f6fb;
+    --card:#ffffff;
+    --text:#1f2937;
+    --muted:#6b7280;
+    --line:#e5e7eb;
+    --blue:#2563eb;
+    --blue-soft:#eff6ff;
+    --purple:#7c3aed;
+    --purple-soft:#f5f3ff;
+    --amber:#b45309;
+    --amber-soft:#fffbeb;
+    --green:#15803d;
+    --green-soft:#f0fdf4;
+    --teal:#0f766e;
+    --teal-soft:#f0fdfa;
+    --red:#dc2626;
+    --red-soft:#fef2f2;
+    --slate:#475569;
+    --slate-soft:#f1f5f9;
+    --shadow:0 10px 30px rgba(15,23,42,.08);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC","Hiragino Sans GB",sans-serif;
+    line-height:1.75;
+  }
+  .page{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+  .hero{
+    position:relative;
+    overflow:hidden;
+    padding:38px 40px;
+    border-radius:22px;
+    color:#fff;
+    background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#3b82f6);
+    box-shadow:var(--shadow);
+  }
+  .hero::after{
+    content:"";
+    position:absolute;
+    right:-80px;
+    top:-90px;
+    width:280px;
+    height:280px;
+    border-radius:50%;
+    background:rgba(255,255,255,.12);
+  }
+  .hero h1{margin:0 0 10px;font-size:34px;line-height:1.3;letter-spacing:.4px}
+  .hero p{margin:0;max-width:840px;color:#dbeafe;font-size:16px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{
+    padding:4px 12px;
+    border:1px solid rgba(255,255,255,.3);
+    border-radius:999px;
+    background:rgba(255,255,255,.15);
+    color:#fff;
+    font-size:13px;
+  }
+  .print-btn{
+    position:absolute;
+    right:32px;
+    bottom:28px;
+    z-index:2;
+    padding:10px 16px;
+    border:0;
+    border-radius:10px;
+    background:#fff;
+    color:#1e3a8a;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,.18);
+  }
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+  .legend span{
+    padding:4px 10px;
+    border-radius:8px;
+    font-size:13px;
+    border:1px solid transparent;
+  }
+  .lg-blue{background:var(--blue-soft);color:var(--blue);border-color:#bfdbfe}
+  .lg-purple{background:var(--purple-soft);color:var(--purple);border-color:#ddd6fe}
+  .lg-amber{background:var(--amber-soft);color:var(--amber);border-color:#fde68a}
+  .lg-green{background:var(--green-soft);color:var(--green);border-color:#bbf7d0}
+  .lg-teal{background:var(--teal-soft);color:var(--teal);border-color:#99f6e4}
+  .lg-red{background:var(--red-soft);color:var(--red);border-color:#fecaca}
+  .lg-mark{background:#fef9c3;color:#854d0e;border-color:#fde68a}
+  .toc{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 14px;
+    align-items:center;
+    margin-top:18px;
+    padding:16px 20px;
+  }
+  .toc b{margin-right:6px}
+  .toc a{
+    color:var(--blue);
+    text-decoration:none;
+    font-size:14px;
+    padding:2px 6px;
+    border-radius:6px;
+  }
+  .toc a:hover{background:var(--blue-soft)}
+  .section{margin-top:34px}
+  .section-head{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+  .section-head .bar{width:6px;height:26px;border-radius:3px;background:var(--blue);flex:none}
+  .section-head h2{margin:0;font-size:24px;line-height:1.35}
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:22px 24px;
+    margin-bottom:14px;
+    box-shadow:0 4px 16px rgba(15,23,42,.045);
+  }
+  .change{border-left:6px solid var(--blue)}
+  .change.editor{border-left-color:var(--purple)}
+  .change.upload{border-left-color:#f59e0b}
+  .change.download{border-left-color:#22c55e}
+  .change.log{border-left-color:#14b8a6}
+  .change.publish{border-left-color:var(--red)}
+  .change.doc{border-left-color:#64748b}
+  .change-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .num{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:34px;
+    height:34px;
+    flex:none;
+    border-radius:10px;
+    background:var(--blue-soft);
+    color:var(--blue);
+    font-weight:800;
+    font-size:14px;
+  }
+  .change.editor .num{background:var(--purple-soft);color:var(--purple)}
+  .change.upload .num{background:var(--amber-soft);color:var(--amber)}
+  .change.download .num{background:var(--green-soft);color:var(--green)}
+  .change.log .num{background:var(--teal-soft);color:var(--teal)}
+  .change.publish .num{background:var(--red-soft);color:var(--red)}
+  .change.doc .num{background:var(--slate-soft);color:var(--slate)}
+  .change h3{margin:0;font-size:18px;flex:1;line-height:1.45}
+  .tag{
+    flex:none;
+    padding:3px 10px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:700;
+    background:var(--blue-soft);
+    color:var(--blue);
+  }
+  .change.editor .tag{background:var(--purple-soft);color:var(--purple)}
+  .change.upload .tag{background:var(--amber-soft);color:var(--amber)}
+  .change.download .tag{background:var(--green-soft);color:var(--green)}
+  .change.log .tag{background:var(--teal-soft);color:var(--teal)}
+  .change.publish .tag{background:var(--red-soft);color:var(--red)}
+  .change.doc .tag{background:var(--slate-soft);color:var(--slate)}
+  dl{margin:0}
+  dl > div{
+    display:grid;
+    grid-template-columns:112px 1fr;
+    gap:12px;
+    padding:8px 0;
+    border-top:1px dashed var(--line);
+  }
+  dl > div:first-child{border-top:0}
+  dt{color:var(--muted);font-weight:700;font-size:14px}
+  dd{margin:0;min-width:0}
+  .hl{
+    background:linear-gradient(transparent 55%,#fde68a 55%);
+    padding:0 2px;
+    font-weight:700;
+  }
+  .warn{
+    margin-top:12px;
+    padding:13px 16px;
+    border:1px solid #fecaca;
+    border-radius:12px;
+    background:var(--red-soft);
+    color:#991b1b;
+  }
+  .ok{
+    margin-top:12px;
+    padding:13px 16px;
+    border:1px solid #bbf7d0;
+    border-radius:12px;
+    background:var(--green-soft);
+    color:#166534;
+  }
+  code{
+    padding:1px 6px;
+    border:1px solid #e2e8f0;
+    border-radius:6px;
+    background:#f1f5f9;
+    color:#0f172a;
+    font-family:Consolas,"Courier New",monospace;
+    font-size:.92em;
+    word-break:break-word;
+  }
+  .table-wrap{overflow-x:auto;border-radius:12px}
+  table{
+    width:100%;
+    border-collapse:collapse;
+    background:#fff;
+    border-radius:12px;
+    overflow:hidden;
+    box-shadow:0 2px 10px rgba(15,23,42,.04);
+  }
+  th,td{
+    padding:12px 14px;
+    border-bottom:1px solid var(--line);
+    text-align:left;
+    vertical-align:top;
+  }
+  th{background:var(--blue-soft);color:#1e3a8a;font-size:14px;white-space:nowrap}
+  tr:nth-child(even) td{background:#fafbff}
+  tr:last-child td{border-bottom:0}
+  .table-now{color:#991b1b}
+  .table-next{color:#166534;font-weight:600}
+  .check{list-style:none;margin:0;padding:0}
+  .check li{
+    position:relative;
+    padding:7px 0 7px 28px;
+    border-bottom:1px dashed var(--line);
+  }
+  .check li:last-child{border-bottom:0}
+  .check li::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:13px;
+    width:14px;
+    height:14px;
+    border:2px solid var(--blue);
+    border-radius:4px;
+    background:#fff;
+  }
+  .flow{display:grid;gap:10px}
+  .step{
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:#fff;
+  }
+  .dot{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:28px;
+    height:28px;
+    flex:none;
+    border-radius:50%;
+    background:var(--blue);
+    color:#fff;
+    font-size:13px;
+    font-weight:800;
+  }
+  .step b{display:block;margin-bottom:2px}
+  .step small{color:var(--muted)}
+  .footer{
+    margin-top:38px;
+    padding:18px 22px;
+    border-radius:14px;
+    background:#e8eefc;
+    color:#1e3a8a;
+    text-align:center;
+    font-size:14px;
+  }
+  @media (max-width:760px){
+    .page{padding:18px 12px 48px}
+    .hero{padding:26px 22px 72px}
+    .hero h1{font-size:26px}
+    .print-btn{left:22px;right:auto;bottom:20px}
+    .section-head h2{font-size:21px}
+    .card{padding:18px 16px}
+    dl > div{grid-template-columns:1fr;gap:2px}
+    dt{font-size:13px}
+    th,td{padding:10px 10px;font-size:14px}
+  }
+  @media print{
+    body{background:#fff}
+    .page{max-width:none;padding:0}
+    .hero{
+      background:#fff !important;
+      color:#000 !important;
+      border:1px solid #ccc;
+      box-shadow:none;
+    }
+    .hero::after{display:none}
+    .hero p,.chip{color:#333 !important}
+    .chip{border-color:#ccc}
+    .print-btn{display:none}
+    .card,table,.step{box-shadow:none;break-inside:avoid}
+    .section{break-inside:avoid}
+    a{color:#000;text-decoration:none}
+    .toc{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <h1>网页工坊 · 多人协作改动清单</h1>
+    <p>B 方案：工程原稿按页拆成 JSON；成品 HTML 仍是一整包；上传只交你实际改的页和直接相关详情页；日志每人独立，主日志每周日汇总。</p>
+    <div class="chips">
+      <span class="chip">B 方案</span>
+      <span class="chip">已定 1A / 2A / 3B</span>
+      <span class="chip">页面级拆 JSON</span>
+      <span class="chip">成品 HTML 不变</span>
+      <span class="chip">2026-12-13</span>
+    </div>
+    <button class="print-btn" type="button" onclick="window.print()">打印 / 存为 PDF</button>
+  </header>
+
+  <div class="legend">
+    <span class="lg-blue">蓝色：工程结构</span>
+    <span class="lg-purple">紫色：工坊改动</span>
+    <span class="lg-amber">橙色：上传与选择</span>
+    <span class="lg-green">绿色：下载与安全</span>
+    <span class="lg-teal">青色：日志</span>
+    <span class="lg-red">红色：发布与边界</span>
+    <span class="lg-mark">黄色高亮：重点</span>
+  </div>
+
+  <nav class="card toc">
+    <b>快速跳转</b>
+    <a href="#overview">一页看懂</a>
+    <a href="#changes">完整改动清单</a>
+    <a href="#manual">协作者手动清单</a>
+    <a href="#workflow">日常流程</a>
+    <a href="#diff">与现在的区别</a>
+    <a href="#boundary">不做的 / 边界</a>
+    <a href="#accept">试运行与验收</a>
+    <a href="#decisions">已确认的决定</a>
+  </nav>
+
+  <section class="section" id="overview">
+    <div class="section-head"><span class="bar"></span><h2>一页看懂</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>场景</th><th>现在</th><th>改后</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>工程保存</td><td class="table-now">根目录一整份 JSON</td><td class="table-next">每页一个 JSON，另有总目录</td></tr>
+          <tr><td>开工</td><td class="table-now">拉取后直接打开工坊</td><td class="table-next">拉取后拼 <code>dist/拼好的工程.json</code>，导入再编辑</td></tr>
+          <tr><td>收工</td><td class="table-now">导出到下载，再手动搬</td><td class="table-next">直接写 <code>导出/&lt;你&gt;/待上传工程.json</code></td></tr>
+          <tr><td>上传</td><td class="table-now">所有改动一起提交，冲突在拉取时发现</td><td class="table-next">勾选表选页面，同页冲突提前拦</td></tr>
+          <tr><td>下载</td><td class="table-now">直接覆盖，本地改动会丢</td><td class="table-next">1/2/3：停止 / 备份后覆盖 / 直接覆盖</td></tr>
+          <tr><td>日志</td><td class="table-now">共用两份日志，容易撞</td><td class="table-next">每人独立 MD，主日志每周日汇总</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="changes">
+    <div class="section-head"><span class="bar"></span><h2>完整改动清单</h2></div>
+
+    <article class="card change">
+      <div class="change-head"><span class="num">1</span><h3>整份原稿拆页</h3><span class="tag">工程</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd><code>微界 · 交互界面.mdproj.json</code> 拆成 <code>project/project.json</code> + <code>project/pages/&lt;页面id&gt;.json</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd>Git 里不同页是不同文件；<strong class="hl">两人改不同页可合并，改同一页才拦</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>无。不要手改页 JSON，回工坊改。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change">
+      <div class="change-head"><span class="num">2</span><h3>拼回整份工程</h3><span class="tag">工程</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>下载脚本生成 <code>dist/拼好的工程.json</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd>开工导入这份，<strong class="hl">不再用上次浏览器里的旧内容</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>打开工坊 → <code>⋯</code> → 导入工程 JSON → 选 <code>dist/拼好的工程.json</code>。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change">
+      <div class="change-head"><span class="num">3</span><h3>根目录 JSON 退役</h3><span class="tag">工程</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>根目录 <code>微界 · 交互界面.mdproj.json</code> 不再作为源文件；<code>dist/</code>、<code>导出/</code> 不进 Git。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">不再有三份同名 JSON 混淆</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>记住“开工导入 <code>dist</code>，收工导出 <code>待上传工程.json</code>”。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change">
+      <div class="change-head"><span class="num">4</span><h3>迁移先在 <code>迁移/</code> 试</h3><span class="tag">工程</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>新文件夹 <code>迁移/</code>，放副本、拆页结果、报告；不参与 Git。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">正式改工作区前先验证</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>看试运行报告，确认后再正式迁移。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change editor">
+      <div class="change-head"><span class="num">5</span><h3>记录实际改了哪几页</h3><span class="tag">工坊</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>工坊记录你这次真正编辑的页；导出 JSON 带上这个记录。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">上传只检查这些页</strong>；自动同步副本不算你的改动。</dd></div>
+        <div><dt>手动做什么</dt><dd>正常编辑，无额外操作。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change editor">
+      <div class="change-head"><span class="num">6</span><h3>导入后补同步</h3><span class="tag">工坊</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>导入 JSON 后也跑 OO 联系人、噼哩空间头、详情引用、超话卡片同步。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">导入后其他页立刻是最新</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>无。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change editor">
+      <div class="change-head"><span class="num">7</span><h3>导出到固定文件夹</h3><span class="tag">工坊</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>第一次选 <code>导出/&lt;用户名&gt;</code>；以后导出直接写 <code>待上传工程.json</code>；浏览器不支持时退回“下载 + 自动搬”。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">不再去下载文件夹找、不再复制</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>第一次设置一次导出文件夹。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change editor">
+      <div class="change-head"><span class="num">8</span><h3>导出文件名</h3><span class="tag">工坊</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>手动导出固定叫 <code>待上传工程.json</code>；拼好的叫 <code>拼好的工程.json</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">两个名字分开，不会导错</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>记住这两个名字。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">9</span><h3>上传读固定文件</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>上传脚本固定读 <code>导出/&lt;用户名&gt;/待上传工程.json</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">不需要选 JSON、不需要确认多个 JSON</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>双击上传即可。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">10</span><h3>勾选表</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>弹出 Windows 勾选窗口，列页面/文件、类型、状态、是否上传。</dd></div>
+        <div><dt>工作流变化</dt><dd>默认推荐已勾好；<strong class="hl">冲突行标红</strong>；可全选、全不选、按推荐。</dd></div>
+        <div><dt>手动做什么</dt><dd>看表，取消不想传的，点确定。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">11</span><h3>只交直接改的页 + 详情页</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>只提交你直接改的页和直接相关详情页；其他自动同步副本不管。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">减少误报</strong>；未提交副本可能暂时旧，工坊会同步。</dd></div>
+        <div><dt>手动做什么</dt><dd>无；表格会标类型。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">12</span><h3>冲突提前拦</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>同页、顶层字段、二进制/代码同文件冲突时，提交前停。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">不会留下“拉到一半”的状态</strong>；提示具体页面/文件。</dd></div>
+        <div><dt>手动做什么</dt><dd>取消冲突行或先协调，再重试。</dd></div>
+      </dl>
+      <div class="warn"><b>会阻断：</b>同一页被两个人改；同一个顶层字段被两个人改；同一页里的同一张图、同一个表格、同一个代码文件被两个人改。</div>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">13</span><h3>提交与署名</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>保留提交说明 + <code>Uploaded-by</code>；合并线上最新版再推送。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">Git 记录不变，仍可核查</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>输入这次改了什么。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change download">
+      <div class="change-head"><span class="num">14</span><h3>1/2/3 单键选择</h3><span class="tag">下载</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>本地有未提交/未上传内容时，按 1/2/3。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">1 停止；2 备份后覆盖；3 直接覆盖</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>按一个数字，不用打字。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change download">
+      <div class="change-head"><span class="num">15</span><h3>自动拼总稿</h3><span class="tag">下载</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>拉取后生成 <code>dist/拼好的工程.json</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">开工有最新总稿可导入</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>导入它。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change log">
+      <div class="change-head"><span class="num">16</span><h3>每人独立 MD</h3><span class="tag">日志</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd><code>logs/&lt;用户名&gt;.md</code>，初始复制 <code>Ai开发日志.md</code>；只自己改。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">日常不再抢同一份日志</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>维护自己的 MD。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change log">
+      <div class="change-head"><span class="num">17</span><h3>自动追加</h3><span class="tag">日志</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>上传时在本人 MD 末尾追加“时间、用户名、提交说明”。</dd></div>
+        <div><dt>工作流变化</dt><dd>不用手写也有记录；<strong class="hl">Git 提交说明仍是权威</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>无；可手动补充。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change log">
+      <div class="change-head"><span class="num">18</span><h3>每周日汇总</h3><span class="tag">日志</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>主 <code>Ai开发日志.md</code> 加 <code>汇总日期：YYYY-MM-DD</code>；每周日检查。</dd></div>
+        <div><dt>工作流变化</dt><dd>周日没汇总时，下载/上传<strong class="hl">红字提醒；不阻断</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>负责人每周日把四份 MD 汇总进总纲。</dd></div>
+      </dl>
+      <div class="warn"><b>红字提醒示例：</b>本周日还没汇总开发日志。请负责人把四份 <code>logs/*.md</code> 汇总到 <code>Ai开发日志.md</code>，并加一行 <code>汇总日期：YYYY-MM-DD</code>。</div>
+    </article>
+
+    <article class="card change publish">
+      <div class="change-head"><span class="num">19</span><h3>发布成品单独</h3><span class="tag">发布</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd><code>发布成品.bat</code>；只发布 <code>示例导出-微界.html</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">日常上传不碰成品</strong>；建议一人发布。</dd></div>
+        <div><dt>手动做什么</dt><dd>只由指定的人运行。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change doc">
+      <div class="change-head"><span class="num">20</span><h3>更新说明</h3><span class="tag">文档</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd><code>docs/Git同步策略.md</code>、<code>tools/project/README.md</code>、<code>网页工坊使用手册.md</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">四个人按同一套流程</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>上线后读一遍。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change editor">
+      <div class="change-head"><span class="num">21</span><h3>旧存档 / 旧工程兼容</h3><span class="tag">工坊</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>工坊内部仍保存整份工程，localStorage 的 key 和 version 不变；拆页只发生在磁盘/Git 层。旧浏览器存档、旧 <code>.mdproj.json</code> 都能打开、编辑、导出。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">升级不会把浏览器里的工程当成“没有”</strong>，不会退回示例工程。</dd></div>
+        <div><dt>手动做什么</dt><dd>升级前先导出一次备份；升级后打开确认自己的工程还在。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change doc">
+      <div class="change-head"><span class="num">22</span><h3>升级前每人导出一次</h3><span class="tag">上线</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>上线清单加一条：每人先点「导出工程 JSON」，存到 <code>导出/&lt;自己&gt;/升级前备份-日期.json</code>。</dd></div>
+        <div><dt>工作流变化</dt><dd>浏览器里的内容不动，但多一份 <strong class="hl">100% 保险</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>每个人做一次。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">23</span><h3>旧工程没有“改了哪几页”</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>旧导出没有 <code>modifiedPages</code>；上传工具发现缺失时，把所有页列出来，按“可能都改过”处理。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">勾选表不会空</strong>；你手动取消没改的页。</dd></div>
+        <div><dt>手动做什么</dt><dd>第一次上传旧工程时，检查勾选表。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">24</span><h3>保存时间 <code>savedAt</code></h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>比较、合并时忽略 <code>savedAt</code>；只把它用于判断“这份是不是刚导出的”。</dd></div>
+        <div><dt>工作流变化</dt><dd>不会因为同一天保存两次就冲突；上传前会提醒“这份可能不是最新导出”。</dd></div>
+        <div><dt>手动做什么</dt><dd>看到“不是最新导出”提示时，重新导出。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change editor">
+      <div class="change-head"><span class="num">25</span><h3>导出文件夹与 Git 用户名一致</h3><span class="tag">工坊</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>脚本读 <code>git config user.name</code>，自动建 <code>导出/&lt;用户名&gt;/</code>；工坊第一次选的文件夹必须同名。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">不会因为文件夹名和身份对不上而找不到文件</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>第一次设置时选脚本建好的文件夹。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change">
+      <div class="change-head"><span class="num">26</span><h3>根目录 JSON 留只读档案</h3><span class="tag">工程</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>迁移前提交一次，打 tag <code>pre-page-split</code>；<code>迁移/归档/</code> 留一份只读副本。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">旧版本、旧提交仍能找回</strong>；不再作为日常源文件。</dd></div>
+        <div><dt>手动做什么</dt><dd>负责人打 tag、留档。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">27</span><h3>图片清单报告（2A）</h3><span class="tag">图片</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>只生成只读报告：张数、大小、重复、所在页；<strong class="hl">不抽独立图片文件</strong>。</dd></div>
+        <div><dt>工作流变化</dt><dd>图片仍跟页面走；同页才拦；共用图需要手动同步；报告提示大图和重复。</dd></div>
+        <div><dt>手动做什么</dt><dd>换共用图时，按报告把用到它的页都改一遍。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">28</span><h3>热页协调（3B）</h3><span class="tag">协调</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>首页、OO 主界面等热页不指定主负责人；改前在群里说一声，影响面脚本辅助。</dd></div>
+        <div><dt>工作流变化</dt><dd>仍按页拦；靠沟通减少撞车。</dd></div>
+        <div><dt>手动做什么</dt><dd>改热页前发一句“我改首页 / OO 主界面”。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change publish">
+      <div class="change-head"><span class="num">29</span><h3><code>html/</code> 与发布人（1A）</h3><span class="tag">发布</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd>保留单页 / 批量导出功能；日常上传不提交 <code>html/</code>；发布人固定为 tonariyama 或 JasonJ578。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">日常不受 <code>html/</code> 归属检查影响</strong>；需要发布时由全权的人更新。</dd></div>
+        <div><dt>手动做什么</dt><dd>只有指定发布人运行 <code>发布成品.bat</code>；其他人不用管。</dd></div>
+      </dl>
+    </article>
+
+    <article class="card change upload">
+      <div class="change-head"><span class="num">30</span><h3>导出清单不进日常上传</h3><span class="tag">上传</span></div>
+      <dl>
+        <div><dt>改什么</dt><dd><code>_manifest.json</code> 每次导出都重写；明确不进 Git / 日常上传。</dd></div>
+        <div><dt>工作流变化</dt><dd><strong class="hl">不会因为两个人先后导出清单而冲突</strong>。</dd></div>
+        <div><dt>手动做什么</dt><dd>不用管清单；发布时由发布人本地生成。</dd></div>
+      </dl>
+    </article>
+  </section>
+
+  <section class="section" id="manual">
+    <div class="section-head"><span class="bar"></span><h2>四个协作者手动清单</h2></div>
+
+    <article class="card">
+      <h3>一次性</h3>
+      <ul class="check">
+        <li>每个人登记协作者身份证。</li>
+        <li>每个人第一次在工坊里设置导出文件夹：<code>导出/&lt;你的用户名&gt;</code>。</li>
+        <li>正式迁移时生成四份 <code>logs/&lt;用户名&gt;.md</code>，每份先复制现有 <code>Ai开发日志.md</code> 的内容。</li>
+        <li>拉取最新脚本和说明。</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>每天开工</h3>
+      <ul class="check">
+        <li>双击 <code>同步线上.bat</code>。</li>
+        <li>如果本地有未上传内容，按 <code>1/2/3</code> 选择。</li>
+        <li>打开工坊，导入 <code>dist/拼好的工程.json</code>。</li>
+        <li>可选：在群里说一声“我今天改哪几页”。</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>每天收工</h3>
+      <ul class="check">
+        <li>工坊 <code>⋯</code> →「导出工程 JSON」→ 自动写到 <code>导出/&lt;你&gt;/待上传工程.json</code>。</li>
+        <li>双击 <code>上传修改.bat</code>。</li>
+        <li>看勾选表：默认推荐已勾好；不要的取消；冲突行标红。</li>
+        <li>确定后自动提交、合并线上最新版、上传。</li>
+        <li>可选：在自己的 <code>logs/&lt;你&gt;.md</code> 补充说明。</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>每周日</h3>
+      <ul class="check">
+        <li>负责人把四份 <code>logs/*.md</code> 的重要内容汇总进 <code>Ai开发日志.md</code>。</li>
+        <li>在 <code>Ai开发日志.md</code> 加一行：<code>汇总日期：YYYY-MM-DD</code>。</li>
+        <li>其他人正常维护自己的 MD。</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>遇到冲突</h3>
+      <ul class="check">
+        <li>先看表格里是哪一页/哪个文件。</li>
+        <li>同页冲突：和对方商量，或先取消那一页，传其他页。</li>
+        <li>不要强制覆盖别人的页；上传不做强制推送。</li>
+      </ul>
+    </article>
+
+    <article class="card">
+      <h3>发布成品</h3>
+      <ul class="check">
+        <li>只由指定的人双击 <code>发布成品.bat</code>。</li>
+        <li>日常上传不碰成品。</li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="section" id="workflow">
+    <div class="section-head"><span class="bar"></span><h2>更改后的日常流程</h2></div>
+    <div class="card">
+      <div class="flow">
+        <div class="step"><span class="dot">1</span><div><b>开工：同步线上</b><small>有本地改动先按 1/2/3；拉取后自动拼出 <code>dist/拼好的工程.json</code>。</small></div></div>
+        <div class="step"><span class="dot">2</span><div><b>导入工坊</b><small>打开工坊 → <code>⋯</code> → 导入工程 JSON → 选 <code>dist/拼好的工程.json</code>。</small></div></div>
+        <div class="step"><span class="dot">3</span><div><b>编辑</b><small>正常改页面；工坊自动记“实际改了哪几页”。</small></div></div>
+        <div class="step"><span class="dot">4</span><div><b>收工导出</b><small>工坊导出 → 直接写 <code>导出/&lt;你&gt;/待上传工程.json</code>。</small></div></div>
+        <div class="step"><span class="dot">5</span><div><b>上传</b><small>双击上传 → 读固定文件 → 勾选表 → 提交 + 合并 + 上传。</small></div></div>
+        <div class="step"><span class="dot">6</span><div><b>发布成品（仅一人）</b><small>双击 <code>发布成品.bat</code>，更新 <code>示例导出-微界.html</code>。</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="diff">
+    <div class="section-head"><span class="bar"></span><h2>与现在的区别</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>场景</th><th>现在</th><th>改后</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>工程保存</td><td class="table-now">根目录一整份 2MB JSON</td><td class="table-next">每页一个 JSON；总目录单独</td></tr>
+          <tr><td>开工</td><td class="table-now">拉取后直接打开工坊</td><td class="table-next">拉取后拼 <code>dist/拼好的工程.json</code>，导入再编辑</td></tr>
+          <tr><td>收工导出</td><td class="table-now">导出到下载，再手动搬</td><td class="table-next">直接写 <code>导出/&lt;你&gt;/待上传工程.json</code></td></tr>
+          <tr><td>上传</td><td class="table-now"><code>git add .</code>，先提交再拉取</td><td class="table-next">读固定文件，先比较，再提交/合并</td></tr>
+          <tr><td>同页冲突</td><td class="table-now">可能留下拉到一半的状态</td><td class="table-next">表格标红，明确说哪一页/哪个文件</td></tr>
+          <tr><td>下载覆盖</td><td class="table-now">直接 <code>reset --hard</code>，本地改动会丢</td><td class="table-next">1/2/3：停止 / 备份后覆盖 / 直接覆盖</td></tr>
+          <tr><td>日志</td><td class="table-now">共用两份日志，容易撞</td><td class="table-next">每人独立 MD；主日志每周日汇总</td></tr>
+          <tr><td>根目录 JSON</td><td class="table-now">是工程源文件</td><td class="table-next">退役；源文件在 <code>project/pages/</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="boundary">
+    <div class="section-head"><span class="bar"></span><h2>不做的 / 边界</h2></div>
+    <div class="card">
+      <div class="warn"><b>不做 C：</b>成品不拆成每页 HTML，不做外置 JS/CSS。</div>
+      <div class="warn"><b>不做组件级合并、页面组、归属表门槛。</b></div>
+      <div class="warn"><b>同一页里不同帖子仍算同一页；</b>两人都改首页就会拦。</div>
+      <div class="warn"><b>工具不自动重建</b>详情页、超话卡片、共用块；交给工坊原来的同步。</div>
+      <div class="warn"><b>不做强制推送；</b>冲突只能人工协调。</div>
+      <div class="warn"><b>Git 里没提交的自动同步副本可能暂时旧，</b>但不影响工坊显示和导出成品。</div>
+      <div class="warn"><b>图片不抽独立文件（2A）：</b>共用图片要手动同步；同页才拦。</div>
+      <div class="warn"><b><code>html/</code> 日常不传（1A）：</b>发布人固定为 tonariyama 或 JasonJ578。</div>
+      <div class="warn"><b>热页不指定主负责人（3B）：</b>改前群里说一声。</div>
+    </div>
+  </section>
+
+  <section class="section" id="accept">
+    <div class="section-head"><span class="bar"></span><h2>试运行与验收</h2></div>
+    <div class="card">
+      <div class="ok"><b>先在 <code>迁移/</code> 文件夹试，不直接改工作区。</b></div>
+      <ul class="check">
+        <li>三次“导入→导出”往返，确认没有虚假差异。</li>
+        <li>拆页再拼回，逐字段和原 40 页工程一致。</li>
+        <li>旧浏览器存档、旧 <code>.mdproj.json</code> 能打开、编辑、导出。</li>
+        <li>旧工程没有 <code>modifiedPages</code> 时，勾选表列出全部页。</li>
+        <li>上传过期文件时，会红字提醒“不是最新导出”。</li>
+        <li>导入后其他页是最新。</li>
+        <li>勾选表能正确显示“直接改 / 连带详情页 / 自动同步副本 / 冲突”。</li>
+        <li>图片清单能列出张数、大小、重复、所在页。</li>
+        <li>两人试运行：不同页能合并；同页被拦；下载 1/2/3 正常。</li>
+        <li><code>跑回归.cmd</code> 310 项 + 兼容检查通过。</li>
+        <li>不改导出内容就不更新兼容基线。</li>
+      </ul>
+      <div class="ok">全部通过后，才正式把 <code>迁移/project/</code> 搬进 <code>missdream-studio/</code>，改脚本和文档。</div>
+    </div>
+  </section>
+
+  <section class="section" id="decisions">
+    <div class="section-head"><span class="bar"></span><h2>已确认的决定</h2></div>
+    <div class="card">
+      <ul class="check">
+        <li>只做 B；C 废弃。</li>
+        <li>页面级拆 JSON，不拆组件。</li>
+        <li>日志 A：主 <code>Ai开发日志.md</code> 做总纲；四份个人 MD 独立维护；每周日汇总。</li>
+        <li>周日没汇总时，下载/上传红字提醒，不阻断。</li>
+        <li>上传时自动在本人 MD 末尾追加一行。</li>
+        <li>开工手动导入 <code>dist/拼好的工程.json</code>；以后再加自动读固定文件夹。</li>
+        <li>手动导出叫 <code>待上传工程.json</code>；拼好的叫 <code>拼好的工程.json</code>。</li>
+        <li>上传用 Windows 勾选窗口。</li>
+        <li>下载用 1/2/3 单键选择。</li>
+        <li>迁移先在 <code>迁移/</code> 试运行。</li>
+        <li>成品由一个人用 <code>发布成品.bat</code> 发布。</li>
+        <li>根目录 <code>微界 · 交互界面.mdproj.json</code> 退役。</li>
+        <li>1A：保留 <code>html/</code> 单页导出功能，日常不传；发布人固定为 tonariyama 或 JasonJ578。</li>
+        <li>2A：图片只出清单 / 大小 / 重复报告，不抽独立文件；共用图手动同步。</li>
+        <li>3B：热页不指定主负责人；改前群里说一声。</li>
+        <li>工坊内部保存格式不变；旧浏览器存档、旧工程文件都能打开。</li>
+        <li>升级前每人先导出一次工程 JSON 备份。</li>
+        <li>旧工程没有“改了哪几页”时，勾选表列出全部页。</li>
+        <li><code>savedAt</code> 不参与冲突判断；只用于检查导出是否最新。</li>
+        <li>导出文件夹自动按 <code>git config user.name</code> 建，并校验同名。</li>
+        <li>根目录 JSON 退役前留只读归档和 tag。</li>
+        <li><code>_manifest.json</code> 不进日常上传。</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="footer">
+    这份文件可直接转发。有异议按改动编号提；核查以 Git 提交记录和 <code>Uploaded-by</code> 为准。
+  </footer>
+
+</div>
+</body>
+</html>
