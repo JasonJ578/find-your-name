@@ -2870,6 +2870,94 @@ async function getTarget() {
 
   await evalJS("var kf=document.getElementById('kwLockFrame'); if(kf&&kf.parentNode)kf.parentNode.removeChild(kf); delete window.__kwFake; true");
 
+  /* ---------- 评论 / 转发 / 视频评论 / 论坛楼层：每页最多 10 条 ---------- */
+  const pgBuild = await evalJS(`(function(){
+    function rows(n, prefix, dateMode) {
+      var out = [];
+      for (var i = 0; i < n; i++) {
+        out.push({ avatar:'', name:prefix+(i+1), time:(i+1)+' 分钟前', date:(dateMode?'2026-09-'+String(10+Math.floor(i/24)).padStart(2,'0')+' '+String(8+Math.floor(i/6)).padStart(2,'0')+':'+String((i*7)%60).padStart(2,'0'):'12月5日 03:'+String(i%60).padStart(2,'0')), content:'与音乐主题相关的第 '+(i+1)+' 条内容', contentFormat:'text', likes:String(i), likedBy:'', replies:[] });
+      }
+      return out;
+    }
+    var post = MD.makeNode('post', 140, 80, 600);
+    post.id = 'pg_post_node';
+    post.props.name = '测试作者'; post.props.content = '一首关于音乐与夏天的歌'; post.props.comments = '25'; post.props.reposts = '22'; post.props.commentList = rows(25,'评论者',false); post.props.repostList = rows(22,'转发者',false);
+    var dyn = MD.makeNode('biliDynamicCard', 140, 80, 600);
+    dyn.id = 'pg_dyn_node'; dyn.props.name = '测试UP'; dyn.props.content = '新歌发布'; dyn.props.image = ''; dyn.props.comments = '25'; dyn.props.reposts = '22'; dyn.props.commentList = rows(25,'动态评论',false); dyn.props.repostList = rows(22,'动态转发',false);
+    var vc = MD.makeNode('biliComments', 140, 720, 600);
+    vc.id = 'pg_vc_node'; vc.props.count = '25'; vc.props.items = rows(25,'视频评论',true);
+    var wide = MD.makeNode('biliComments', 140, 80, 600);
+    wide.id = 'pg_wide_node'; wide.props.count = '550'; wide.props.items = rows(550,'长评论',true);
+    var forumNodes = [MD.makeNode('forumThreadBar',140,40,600)];
+    forumNodes[0].id='pg_bar';
+    for (var k=0;k<25;k++) {
+      var fl = MD.makeNode('forumFloor',140,120+k*110,600);
+      fl.id='pg_floor_'+(k+1); fl.props.no=String(k+1); fl.props.host=false; fl.props.author='楼友'+(k+1); fl.props.time='2026-12-05 '+String(10+Math.floor(k/6)).padStart(2,'0')+':'+String((k*9)%60).padStart(2,'0'); fl.props.text='第 '+(k+1)+' 层论坛回复'; fl.props.avatar=''; fl.props.level='Lv.3';
+      forumNodes.push(fl);
+    }
+    window.__pgFake = { version:4, name:'分页测试', width:1000, sections:MD.defaultSections(), activePage:'pg_post', pages:[
+      { id:'pg_post', section:'weijie', name:'分页·微博', nodes:[post] },
+      { id:'pg_bili', section:'bili', name:'分页·噼哩', nodes:[dyn,vc] },
+      { id:'pg_wide', section:'bili', name:'分页·55页评论', nodes:[wide] },
+      { id:'pg_forum', section:'forum', name:'分页·论坛', nodes:forumNodes }
+    ], searchKeywords:[] };
+    return { post:!!post.id, floors:forumNodes.length-1 };
+  })()`);
+  check('分页测试工程：25 条评论/转发、视频评论与论坛楼层', pgBuild.post && pgBuild.floors === 25, JSON.stringify(pgBuild));
+
+  async function pgStart(startId) {
+    await evalJS(`(function(){
+      var f=document.getElementById('pgFrame');
+      if(!f){f=document.createElement('iframe');f.id='pgFrame';f.style.cssText='position:fixed;left:-4300px;top:0;width:1180px;height:900px;border:0';document.body.appendChild(f);}
+      try{sessionStorage.setItem('mdforum','1');}catch(e){}
+      f.srcdoc=MD.Exporter.buildGameHTML(window.__pgFake,${JSON.stringify(startId)});return true;
+    })()`);
+    await sleep(1500);
+  }
+  async function pgEval(code) {
+    return evalJS(`(function(){var f=document.getElementById('pgFrame');var d=f.contentDocument;${code}})()`);
+  }
+
+  await pgStart('pg_post');
+  const pgPost0 = await pgEval(`var box=d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-paginated]');if(!box)return {box:false};var gs=Array.from(box.querySelectorAll('[data-md-page-group]'));return {box:true,pages:gs.length,visible:gs.filter(function(g){return !g.hidden;}).length,firstRows:gs[0].querySelectorAll('.wj-comment').length,lastRows:gs[gs.length-1].querySelectorAll('.wj-comment').length,nums:Array.from(box.querySelectorAll('.md-pager-num')).map(function(b){return b.textContent;}),first:!!box.querySelector('[data-md-page-first]'),last:!!box.querySelector('[data-md-page-last]'),ellipsis:!!box.querySelector('.md-pager-ellipsis')};`);
+  check('微博评论每页最多10条：25条3页，首页不显示“首页”，数字为1/2/3', pgPost0.box && pgPost0.pages===3 && pgPost0.visible===1 && pgPost0.firstRows===10 && pgPost0.lastRows===5 && pgPost0.nums.join(',')==='1,2,3' && !pgPost0.first && pgPost0.last && !pgPost0.ellipsis, JSON.stringify(pgPost0));
+  await pgEval(`d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-page-go="1"]').click();return true;`);
+  const pgPost1 = await pgEval(`var box=d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-paginated]');var gs=Array.from(box.querySelectorAll('[data-md-page-group]'));return {visible:gs.findIndex(function(g){return !g.hidden;}),rows:gs.find(function(g){return !g.hidden;}).querySelectorAll('.wj-comment').length,nums:Array.from(box.querySelectorAll('.md-pager-num')).map(function(b){return b.textContent;}),first:!!box.querySelector('[data-md-page-first]'),last:!!box.querySelector('[data-md-page-last]')};`);
+  await pgEval(`d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-page-last]').click();return true;`);
+  const pgPost2 = await pgEval(`var box=d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-paginated]');var gs=Array.from(box.querySelectorAll('[data-md-page-group]'));return {visible:gs.findIndex(function(g){return !g.hidden;}),rows:gs.find(function(g){return !g.hidden;}).querySelectorAll('.wj-comment').length,nums:Array.from(box.querySelectorAll('.md-pager-num')).map(function(b){return b.textContent;}),first:!!box.querySelector('[data-md-page-first]'),last:!!box.querySelector('[data-md-page-last]')};`);
+  check('微博评论点数字到第2页、点尾页到第3页；第一页无首页、末页无尾页', pgPost1.visible===1 && pgPost1.rows===10 && pgPost1.nums.join(',')==='1,2,3' && pgPost1.first && pgPost1.last && pgPost2.visible===2 && pgPost2.rows===5 && pgPost2.nums.join(',')==='1,2,3' && pgPost2.first && !pgPost2.last, JSON.stringify({p1:pgPost1,p2:pgPost2}));
+  await pgEval(`d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-page-first]').click();return true;`);
+  const pgPostBack = await pgEval(`var box=d.querySelector('.wj-post-panel[data-panel="comment"] [data-md-paginated]');var gs=Array.from(box.querySelectorAll('[data-md-page-group]'));return {visible:gs.findIndex(function(g){return !g.hidden;}),nums:Array.from(box.querySelectorAll('.md-pager-num')).map(function(b){return b.textContent;}),first:!!box.querySelector('[data-md-page-first]')};`);
+  check('微博评论点首页直接回第1页', pgPostBack.visible===0 && pgPostBack.nums.join(',')==='1,2,3' && !pgPostBack.first, JSON.stringify(pgPostBack));
+  const pgRepost = await pgEval(`var box=d.querySelector('.wj-post-panel[data-panel="repost"] [data-md-paginated]');return {pages:box?box.querySelectorAll('[data-md-page-group]').length:0,first:box?box.querySelector('[data-md-page-group]').querySelectorAll('.wj-comment').length:0,nums:box?Array.from(box.querySelectorAll('.md-pager-num')).map(function(b){return b.textContent;}).join(','):''};`);
+  check('微博转发同样分页并复用同一套数字/首页/尾页组件', pgRepost.pages===3 && pgRepost.first===10 && pgRepost.nums==='1,2,3', JSON.stringify(pgRepost));
+
+  await pgStart('pg_bili');
+  const pgBili0 = await pgEval(`var boxes=Array.from(d.querySelectorAll('[data-md-paginated]'));var dynBoxes=Array.from(d.querySelectorAll('.bl-dyn [data-md-paginated]'));var vcBox=d.querySelector('.bl-comments [data-md-paginated]');return {boxes:boxes.length,dyn:dynBoxes.length,dynNums:dynBoxes.map(function(b){return Array.from(b.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(',');}),dynFirst:dynBoxes.map(function(b){return b.querySelector('[data-md-page-group]').children.length;}),vc:!!vcBox,vcPages:vcBox?vcBox.querySelectorAll('[data-md-page-group]').length:0,vcNums:vcBox?Array.from(vcBox.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','):''};`);
+  check('噼哩动态评论/转发与视频评论统一数字分页', pgBili0.boxes===3 && pgBili0.dyn===2 && pgBili0.dynNums.join('|')==='1,2,3|1,2,3' && pgBili0.dynFirst.join('|')==='10|10' && pgBili0.vc && pgBili0.vcPages===3 && pgBili0.vcNums==='1,2,3', JSON.stringify(pgBili0));
+  await pgEval(`d.querySelector('.bl-dyn [data-md-paginated] [data-md-page-go="1"]').click();d.querySelector('.bl-comments [data-md-paginated] [data-md-page-go="1"]').click();return true;`);
+  const pgBili1 = await pgEval(`var a=d.querySelector('.bl-dyn [data-md-paginated]'),b=d.querySelector('.bl-comments [data-md-paginated]');return {a:Array.from(a.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','),b:Array.from(b.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','),aFirst:!!a.querySelector('[data-md-page-first]'),bFirst:!!b.querySelector('[data-md-page-first]')};`);
+  check('噼哩动态与视频评论点击数字2后按居中窗口显示1/2/3', pgBili1.a==='1,2,3' && pgBili1.b==='1,2,3' && pgBili1.aFirst && pgBili1.bFirst, JSON.stringify(pgBili1));
+
+  await pgStart('pg_wide');
+  const pgWide0 = await pgEval(`var box=d.querySelector('.bl-comments [data-md-paginated]');var pg=box.querySelector('.md-pager');return {nums:Array.from(pg.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','),active:(pg.querySelector('.md-pager-num.on')||{}).textContent||'',ellipsis:!!pg.querySelector('.md-pager-ellipsis'),first:!!pg.querySelector('[data-md-page-first]'),last:!!pg.querySelector('[data-md-page-last]')};`);
+  check('55页评论第1页：显示1/2/3……尾页，第1页无首页', pgWide0.nums==='1,2,3' && pgWide0.active==='1' && pgWide0.ellipsis && !pgWide0.first && pgWide0.last, JSON.stringify(pgWide0));
+  await pgEval(`d.querySelector('.bl-comments [data-md-page-go="2"]').click();return true;`);
+  await pgEval(`d.querySelector('.bl-comments [data-md-page-go="4"]').click();return true;`);
+  const pgWide5 = await pgEval(`var pg=d.querySelector('.bl-comments .md-pager');var on=pg.querySelector('.md-pager-num.on');var other=pg.querySelector('.md-pager-num:not(.on)');var co=d.defaultView.getComputedStyle(on),cn=d.defaultView.getComputedStyle(other);return {nums:Array.from(pg.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','),active:on.textContent,ellipsis:!!pg.querySelector('.md-pager-ellipsis'),first:!!pg.querySelector('[data-md-page-first]'),last:!!pg.querySelector('[data-md-page-last]'),weight:Number(co.fontWeight),colorDiff:co.color!==cn.color,bgDiff:co.backgroundColor!==cn.backgroundColor};`);
+  check('第5页窗口显示3/4/5/6/7……首页尾页，当前5加粗且特殊颜色', pgWide5.nums==='3,4,5,6,7' && pgWide5.active==='5' && pgWide5.ellipsis && pgWide5.first && pgWide5.last && pgWide5.weight>=700 && pgWide5.colorDiff && pgWide5.bgDiff, JSON.stringify(pgWide5));
+
+  await pgStart('pg_forum');
+  const pgForum0 = await pgEval(`var fs=Array.from(d.querySelectorAll('.md-node[data-type="forumFloor"]'));var pg=d.getElementById('md-forum-pager');return {floors:fs.length,visible:fs.filter(function(x){return !x.hidden;}).length,pager:!!pg,nums:pg?Array.from(pg.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','):'',first:!!(pg&&pg.querySelector('[data-forum-first]')),last:!!(pg&&pg.querySelector('[data-forum-last]')),bar:(d.querySelector('.fm-threadbar [data-edit="pageInfo"]')||{}).textContent||''};`);
+  check('论坛25层数字分页：第一页无首页，数字1/2/3', pgForum0.floors===25 && pgForum0.visible===10 && pgForum0.pager && pgForum0.nums==='1,2,3' && !pgForum0.first && pgForum0.last && pgForum0.bar==='1 / 3 页', JSON.stringify(pgForum0));
+  await pgEval(`d.querySelector('#md-forum-pager [data-forum-go="1"]').click();return true;`);
+  const pgForum1 = await pgEval(`var fs=Array.from(d.querySelectorAll('.md-node[data-type="forumFloor"]'));var pg=d.getElementById('md-forum-pager');return {visible:fs.filter(function(x){return !x.hidden;}).length,first:fs.findIndex(function(x){return !x.hidden;}),nums:Array.from(pg.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','),firstBtn:!!pg.querySelector('[data-forum-first]'),lastBtn:!!pg.querySelector('[data-forum-last]'),bar:d.querySelector('.fm-threadbar [data-edit="pageInfo"]').textContent};`);
+  await pgEval(`d.querySelector('.fm-threadbar [data-region="next"]').click();return true;`);
+  const pgForum2 = await pgEval(`var fs=Array.from(d.querySelectorAll('.md-node[data-type="forumFloor"]'));var pg=d.getElementById('md-forum-pager');return {visible:fs.filter(function(x){return !x.hidden;}).length,first:fs.findIndex(function(x){return !x.hidden;}),nums:Array.from(pg.querySelectorAll('.md-pager-num')).map(function(x){return x.textContent;}).join(','),firstBtn:!!pg.querySelector('[data-forum-first]'),lastBtn:!!pg.querySelector('[data-forum-last]'),bar:d.querySelector('.fm-threadbar [data-edit="pageInfo"]').textContent};`);
+  check('论坛可点数字2或顶部下一页翻到末页；第2页显示1/2/3，末页无尾页', pgForum1.visible===10 && pgForum1.first===10 && pgForum1.nums==='1,2,3' && pgForum1.firstBtn && pgForum1.lastBtn && pgForum1.bar==='2 / 3 页' && pgForum2.visible===5 && pgForum2.first===20 && pgForum2.nums==='1,2,3' && pgForum2.firstBtn && !pgForum2.lastBtn && pgForum2.bar==='3 / 3 页', JSON.stringify({p1:pgForum1,p2:pgForum2}));
+
+  await evalJS("var pgf=document.getElementById('pgFrame');if(pgf&&pgf.parentNode)pgf.parentNode.removeChild(pgf);try{sessionStorage.removeItem('mdforum');}catch(e){}delete window.__pgFake;true");
+
   /* ---------- 底部应用任务栏（五应用占位 / 解锁 / 末页记忆 / 点击态 / 安全区） ---------- */
   const tbBuild = await evalJS(`(function(){
     function btn(id, label, next) {

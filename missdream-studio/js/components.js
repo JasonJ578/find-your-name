@@ -12,6 +12,38 @@
       .replace(/"/g, '&quot;');
   const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const PAGE_SIZE = 10;
+
+  function pagerHTML(pageIndex, total, forum) {
+    var cur = pageIndex + 1;
+    var go = forum ? 'data-forum-go' : 'data-md-page-go';
+    var first = forum ? 'data-forum-first' : 'data-md-page-first';
+    var last = forum ? 'data-forum-last' : 'data-md-page-last';
+    var out = '';
+    for (var n = Math.max(1, cur - 2); n <= Math.min(total, cur + 2); n++) {
+      out += '<button type="button" class="md-pager-num' + (n === cur ? ' on' : '') + '" ' + go + '="' + (n - 1) + '">' + n + '</button>';
+    }
+    if (cur + 2 < total) out += '<span class="md-pager-ellipsis">……</span>';
+    if (cur > 1) out += '<button type="button" class="md-pager-jump" ' + first + '>首页</button>';
+    if (cur < total) out += '<button type="button" class="md-pager-jump" ' + last + '>尾页</button>';
+    return out;
+  }
+
+  /* 把已经渲染好的行按每页 10 条包装；不超过 10 条时保持旧 DOM 结构不变。 */
+  function paginateRows(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (list.length <= PAGE_SIZE) return list.join('');
+    const pages = [];
+    for (let i = 0; i < list.length; i += PAGE_SIZE) pages.push(list.slice(i, i + PAGE_SIZE));
+    return (
+      '<div class="md-paginated" data-md-paginated data-page="0" data-pages="' + pages.length + '">' +
+        pages.map(function (chunk, i) {
+          return '<div class="md-page-group" data-md-page-group="' + i + '"' + (i === 0 ? '' : ' hidden') + '>' + chunk.join('') + '</div>';
+        }).join('') +
+        '<div class="md-pager" data-md-pager>' + pagerHTML(0, pages.length, false) + '</div>' +
+      '</div>'
+    );
+  }
 
   /* ---------- 富文本净化 ----------
    * 正文允许的富文本只有：段落 / 换行 / span / 粗体斜体下划线，
@@ -496,7 +528,7 @@
 
 
   function postRows(items, base, mode) {
-    return (Array.isArray(items) ? items : [])
+    const rows = (Array.isArray(items) ? items : [])
       .map(function (c, i) {
         const k = base + '.' + i;
         return (
@@ -510,8 +542,8 @@
           '<b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div>' +
           '</div></div>'
         );
-      })
-      .join('');
+      });
+    return paginateRows(rows);
   }
 
   function postPanel(kind, items, mode, hidden, displayCount) {
@@ -701,7 +733,7 @@
     render(n) {
       const p = n.props || {};
       const items = Array.isArray(p.items) ? p.items : [];
-      const rows = items
+      const rows = paginateRows(items
         .map((c, i) => {
           const k = 'items.' + i;
           return (
@@ -714,8 +746,7 @@
             '<div class="wj-c-foot">' + (p.mode === 'repost' ? '转发 · 赞 ' : '回复 · 赞 ') + '<b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div>' +
             '</div></div>'
           );
-        })
-        .join('');
+        }));
       return (
         '<section class="wj-card wj-comments">' +
         '<h2 class="wj-c-title"><span data-edit="title">' + esc(p.title) + '</span><b>' + items.length + '</b></h2>' +
@@ -1209,7 +1240,7 @@
   };
 
   function blRows(items, base) {
-    return (Array.isArray(items) ? items : [])
+    const rows = (Array.isArray(items) ? items : [])
       .map(function (c, i) {
         const k = base + '.' + i;
         const reps = replyList(c.replies);
@@ -1227,8 +1258,8 @@
             : '') +
           '<div class="bl-row-foot">赞 <b data-edit="' + k + '.likes">' + esc(c.likes) + '</b></div></div></div>'
         );
-      })
-      .join('');
+      });
+    return paginateRows(rows);
   }
 
   function blPanel(kind, items, hidden, displayCount) {
@@ -1969,7 +2000,7 @@
         (isHot ? '<span class="bl-c-hot" title="只展示点赞最高的 10 条">热门精选</span>' : '') +
         '<span class="bl-c-sort" data-edit="sort">' + esc(p.sort) + '</span></div>' +
         '<div class="bl-c-input" data-edit="placeholder">' + esc(p.placeholder) + '</div>' +
-        items.map(function (c, i) {
+        paginateRows(items.map(function (c, i) {
           const replies = replyList(c.replies);
           const rc = replyCountOf(c);
           return '<div class="bl-comment">' +
@@ -1990,7 +2021,7 @@
                 }).join('') + '</div>'
               : '') +
             '</div></div>';
-        }).join('') +
+        })) +
         '</section>'
       );
     },

@@ -1033,6 +1033,34 @@ html.md-dock-collapsed #md-toast-host{bottom:52px}
   100%{transform:scale(1);filter:none;opacity:1}
 }
 
+/* 评论 / 转发 / 视频评论 / 论坛楼层：每页最多 10 条 */
+.md-paginated{display:block}
+.md-page-group[hidden]{display:none!important}
+.md-pager{
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;padding:9px 4px 2px;
+  border-top:1px solid rgba(126,137,151,.2);font:12px/1.4 system-ui,"Microsoft YaHei","PingFang SC",sans-serif;
+}
+.md-pager-btn{
+  min-width:58px;height:28px;padding:0 10px;border-radius:14px;border:1px solid #d9dee6;
+  background:#f7f9fc;color:#45505d;font:600 12px/1 inherit;cursor:pointer;transition:background .12s,border-color .12s,color .12s;
+}
+.md-pager-btn:hover:not([disabled]){background:#fff;border-color:#8ea4bf;color:#213247}
+.md-pager-btn:active:not([disabled]){background:#e8edf5}
+.md-pager-btn[disabled]{opacity:.38;cursor:default}
+.md-pager-info{color:#677383;font-weight:700;white-space:nowrap}
+.md-pager-num,.md-pager-jump{
+  min-width:32px;height:30px;padding:0 9px;border-radius:15px;border:1px solid #d6dde8;
+  background:#fff;color:#42536a;font:700 13px/1 system-ui,"Microsoft YaHei","PingFang SC",sans-serif;
+  cursor:pointer;transition:background .12s,border-color .12s,color .12s,transform .1s;
+}
+.md-pager-num:hover,.md-pager-jump:hover{background:#edf4ff;border-color:#7faaf0;color:#1e5bb8}
+.md-pager-num:active,.md-pager-jump:active{transform:scale(.94)}
+.md-pager-num.on{background:#3478e5;border-color:#3478e5;color:#fff;cursor:default;font-weight:800;box-shadow:0 3px 9px rgba(52,120,229,.28)}
+.md-pager-jump{padding:0 12px;background:#f2f6fb;color:#38506d;font-weight:600}
+.md-pager-ellipsis{color:#7b8797;font-weight:800;letter-spacing:1px;padding:0 2px;user-select:none}
+.md-forum-pager{position:absolute;z-index:20;padding:8px 0 10px;background:transparent}
+.md-forum-pager .md-pager{border-top:1px dashed rgba(46,121,85,.28)}
+
 /* 分区主题：背景只作氛围层，不盖住正文、卡片和点击区 */
 .md-theme-start,.md-theme-finale{
   --stage-bg:radial-gradient(circle at 50% 34%,#263a58 0,#131e31 34%,#090e18 76%,#060a11 100%);
